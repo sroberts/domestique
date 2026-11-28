@@ -219,6 +219,10 @@ func (a *API) registerBedtime(mux *http.ServeMux) {
 // need Whoop scores the next morning.
 const estimateKey = "bedtime:"
 
+// stepStartKey is the evening the stepped bedtime began. Not under
+// estimateKey, which is read back as a list of estimates.
+const stepStartKey = "sleep:step-start"
+
 func (a *API) wakeTimes(ctx context.Context) map[string]string {
 	out := map[string]string{}
 	if v, err := a.Store.Athlete(ctx, "wake_times"); err == nil {
@@ -255,17 +259,22 @@ func (a *API) getBedtime(w http.ResponseWriter, r *http.Request) {
 			today = &days[i]
 		}
 	}
-	b := sleep.PlanBedtime(sleep.BedtimeInput{Date: date, Nights: nights, Today: today, Wake: a.wakeTimes(ctx), Loc: loc})
+	// The stepped target counts weeks from the first evening it was given.
+	start, _ := a.Store.SyncState(ctx, stepStartKey)
+	b := sleep.PlanBedtime(sleep.BedtimeInput{Date: date, Nights: nights, Today: today, Wake: a.wakeTimes(ctx), StepStart: start, Loc: loc})
 	if b == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	// Keep the estimate: the last one asked for each evening. Only for
-	// tonight or last night (the card's 16:00 to 04:00 window): a GET for any
-	// other date mustn't add a key or rewrite a past evening's estimate.
+	// Keep the estimate (and the stepping's start): only for tonight or last
+	// night, the card's 16:00 to 04:00 window. A GET for any other date
+	// mustn't add a key or rewrite a past evening's estimate.
 	now := time.Now().In(loc)
 	if date == now.Format("2006-01-02") || date == now.AddDate(0, 0, -1).Format("2006-01-02") {
 		_ = a.Store.SetSyncState(ctx, estimateKey+date, strconv.Itoa(b.NeedS))
+		if start == "" && b.Stepped {
+			_ = a.Store.SetSyncState(ctx, stepStartKey, date)
+		}
 	}
 	writeJSON(w, http.StatusOK, b)
 }

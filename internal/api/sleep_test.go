@@ -138,8 +138,14 @@ func TestBedtimeAndWakeTimes(t *testing.T) {
 		t.Fatalf("set wake: %d %s", w.Code, w.Body.String())
 	}
 	w = call(t, h, "GET", "/v1/bedtime?date="+eve, "")
-	if !strings.Contains(w.Body.String(), `"bed_by":"21:25"`) || !strings.Contains(w.Body.String(), `"wake_from":"set"`) {
+	// Waking at 05:45 needs bed by 21:25, but the usual is 22:10: the
+	// target steps, 30 min before it, and the stepping's start is kept.
+	if !strings.Contains(w.Body.String(), `"full_bed_by":"21:25"`) || !strings.Contains(w.Body.String(), `"bed_by":"21:40"`) ||
+		!strings.Contains(w.Body.String(), `"stepped":true`) || !strings.Contains(w.Body.String(), `"wake_from":"set"`) {
 		t.Fatalf("with wake set: %s", w.Body.String())
+	}
+	if v, err := st.SyncState(ctx, "sleep:step-start"); err != nil || v != eve {
+		t.Fatalf("step start %q %v", v, err)
 	}
 	for _, bad := range []string{`{"wake_times":{"monday":"06:00"}}`, `{"wake_times":{"mon":"6:00"}}`, `{"wake_times":{"mon":"15:00"}}`} {
 		if w := call(t, h, "PUT", "/v1/wake-times", bad); w.Code != 400 {

@@ -48,8 +48,13 @@ func TestBedtimeDebtAndHeavyDay(t *testing.T) {
 		t.Fatalf("need %+v", b)
 	}
 	// 9:00 at 90% is 10:00 in bed: 20:30.
-	if b.BedBy != "20:30" || b.Why != "Hard training day, and 10h 30 short this week." {
-		t.Fatalf("%s %q", b.BedBy, b.Why)
+	if b.FullBedBy != "20:30" || b.Why != "Hard training day, and 10h 30 short this week." {
+		t.Fatalf("%s %q", b.FullBedBy, b.Why)
+	}
+	// Usually in bed at 23:50 (6 h asleep at 90% before 06:30): the first
+	// week's step is 23:20.
+	if !b.Stepped || b.UsualBed != "23:50" || b.BedBy != "23:20" || b.StepWeek != 1 {
+		t.Fatalf("step %+v", b)
 	}
 }
 
@@ -58,7 +63,7 @@ func TestBedtimeWakeSetInSettings(t *testing.T) {
 	eve, _ := time.ParseInLocation("2006-01-02", day(14), utc)
 	key := Weekdays[eve.AddDate(0, 0, 1).Weekday()]
 	b := PlanBedtime(BedtimeInput{Date: day(14), Nights: nightsWaking(14, "06:30", 7.5), Wake: map[string]string{key: "05:45"}, Loc: utc})
-	if b.Wake != "05:45" || b.WakeFrom != "set" || b.BedBy != "21:25" {
+	if b.Wake != "05:45" || b.WakeFrom != "set" || b.FullBedBy != "21:25" {
 		t.Fatalf("%+v", b)
 	}
 	if PlanBedtime(BedtimeInput{Date: day(14), Loc: utc}) != nil {
@@ -82,5 +87,29 @@ func TestCheckEstimates(t *testing.T) {
 	c := CheckEstimates(est, ns, utc)
 	if c.Nights != 3 || c.OffS != -500 {
 		t.Fatalf("%+v", c)
+	}
+}
+
+// Far from habit, the target steps: 30 min before the usual bedtime in the
+// first week, 15 min earlier each week after, never past the full need.
+func TestBedtimeSteps(t *testing.T) {
+	// Asleep 6:00 from 01:15 most nights, waking 07:30 (asleep at 90%).
+	ns := nightsWaking(14, "08:00", 6)
+	for i := range ns {
+		start := time.UnixMilli(ns[i].EndAt).Add(-6*time.Hour - 45*time.Minute)
+		ns[i].StartAt = start.UnixMilli()
+	}
+	plan := func(start string) *Bedtime {
+		return PlanBedtime(BedtimeInput{Date: day(14), Nights: ns, StepStart: start, Loc: utc})
+	}
+	b := plan("")
+	if b.UsualBed != "01:15" || !b.Stepped || b.BedBy != "00:45" || b.StepWeek != 1 {
+		t.Fatalf("week 1: %+v", b)
+	}
+	if b = plan(day(7)); b.BedBy != "00:30" || b.StepWeek != 2 { // a week on
+		t.Fatalf("week 2: %+v", b)
+	}
+	if b = plan("2026-01-01"); b.Stepped || b.BedBy != b.FullBedBy {
+		t.Fatalf("long since: %+v, want the full-need %s", b, b.FullBedBy)
 	}
 }

@@ -57,13 +57,14 @@
   let needWhy = $derived.by(() => {
     const n = last?.need;
     if (!n) return '';
-    // Whoop's own split of tonight's need; its "debt" part isn't the
-    // screen's seven-night debt below, so it's named as Whoop's.
-    const parts = [`Whoop's need: your usual ${hm(n.baseline_s)}`];
-    if (n.debt_s >= 300) parts.push(`plus ${hm(n.debt_s)} it adds for recent short nights`);
-    if (n.strain_s >= 300) parts.push(`${hm(n.strain_s)} for training`);
-    if (n.nap_s <= -300) parts.push(`less ${hm(-n.nap_s)} for a nap`);
-    return `${parts.join(', ')}.`;
+    // The screen measures against your usual need; Whoop's whole figure,
+    // which adds its own allowance for recent short nights and training,
+    // is a note.
+    const extra = [];
+    if (n.debt_s >= 300) extra.push(`${hm(n.debt_s)} for recent short nights`);
+    if (n.strain_s >= 300) extra.push(`${hm(n.strain_s)} for training`);
+    if (n.nap_s <= -300) extra.push(`less ${hm(-n.nap_s)} for a nap`);
+    return extra.length ? `Whoop put last night's need at ${hm(need)}, adding ${extra.join(' and ')}.` : '';
   });
   const dayOf = (d: string) => day(new Date(`${d}T12:00`).getTime());
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -102,9 +103,9 @@
       <p class="headline">
         <span class="num big">{hm(last.asleep_s)}</span>
         <span class="unit">asleep</span>
-        {#if need}<span class="num of">of {hm(need)}</span><span class="unit">Whoop's need</span>{/if}
+        {#if baseline}<span class="num of">of {hm(baseline)}</span><span class="unit">your usual need</span>{/if}
       </p>
-      {#if need && baseline}
+      {#if needWhy}
         <p class="small muted need-why">{needWhy}</p>
       {/if}
       <SleepStages night={last} norms={data.norms} />
@@ -146,7 +147,7 @@
       <section class="block" aria-labelledby="asleep-h">
         <h2 id="asleep-h" class="block-h">
           Asleep against need
-          <span class="mono muted">{hm(data.avg_asleep_s)} a night{#if data.avg_need_s}, Whoop's need {hm(data.avg_need_s)}{/if}</span>
+          <span class="mono muted">{hm(data.avg_asleep_s)} a night{#if data.avg_baseline_s}, your usual need {hm(data.avg_baseline_s)}{/if}</span>
         </h2>
         <SleepNights nights={data.nights} bind:selected={picked} />
       </section>

@@ -10,7 +10,8 @@
   let width = $state(0);
   const H = 168;
   const PAD = { top: 8, right: 16, bottom: 22, left: 28 }; // room for the last date
-  let top = $derived(niceMax(Math.max(8, ...nights.map((n) => Math.max(n.asleep_s, n.need_s ?? 0) / 3600))));
+  // Measured against the usual need (Whoop's baseline), as the rest of the screen is.
+  let top = $derived(niceMax(Math.max(8, ...nights.map((n) => Math.max(n.asleep_s, n.baseline_s ?? 0) / 3600))));
   let slot = $derived((width - PAD.left - PAD.right) / Math.max(1, nights.length));
   let bw = $derived(Math.min(18, Math.max(2, slot - 2)));
   const y = (h: number) => PAD.top + (1 - h / top) * (H - PAD.top - PAD.bottom);
@@ -50,20 +51,20 @@
 <div class="nights" bind:clientWidth={width}>
   <div class="legend" aria-hidden="true">
     <span class="key"><span class="sw"></span>Asleep</span>
-    <span class="key"><span class="tick-key"></span>Whoop's need</span>
+    <span class="key"><span class="tick-key"></span>Your usual need</span>
   </div>
   {#if cur}
     <p class="read" aria-live="polite">
       <span class="mono when">{hover == null ? 'Last night' : dayOf(cur.date)}</span>
-      <strong class="num">{hm(cur.asleep_s)}</strong> {cur.need_s ? `asleep · Whoop's need ${hm(cur.need_s)}` : 'asleep'}
+      <strong class="num">{hm(cur.asleep_s)}</strong> {cur.baseline_s ? `asleep · your usual need ${hm(cur.baseline_s)}` : 'asleep'}
     </p>
   {/if}
   {#if width > 0}
     <!-- Stepped like a slider: each night is a value the readout above speaks. -->
     <svg {width} height={H} role="slider" tabindex="0" onkeydown={key}
-      aria-label={`Hours asleep each night for ${nights.length} nights, against need`}
+      aria-label={`Hours asleep each night for ${nights.length} nights, against your usual need`}
       aria-valuemin={0} aria-valuemax={nights.length - 1} aria-valuenow={hover ?? nights.length - 1}
-      aria-valuetext={cur ? `${dayOf(cur.date)}: ${hm(cur.asleep_s)} asleep${cur.need_s ? `, Whoop's need ${hm(cur.need_s)}` : ''}` : ''}>
+      aria-valuetext={cur ? `${dayOf(cur.date)}: ${hm(cur.asleep_s)} asleep${cur.baseline_s ? `, your usual need ${hm(cur.baseline_s)}` : ''}` : ''}>
       {#each ticks(0, top, 4) as v (v)}
         <line class="grid" x1={PAD.left} x2={width - PAD.right} y1={y(v)} y2={y(v)} />
         <text class="axis" x={PAD.left - 6} y={y(v) + 4} text-anchor="end">{v}h</text>
@@ -72,8 +73,8 @@
         {@const cx = PAD.left + slot * i + slot / 2}
         <g class="nt" class:dim={hover != null && hover !== i}>
           <path class="asleep" d={bar(cx, y(n.asleep_s / 3600), y(0))} />
-          {#if n.need_s}
-            <line class="need" x1={cx - bw / 2 - 2} x2={cx + bw / 2 + 2} y1={y(n.need_s / 3600)} y2={y(n.need_s / 3600)} />
+          {#if n.baseline_s}
+            <line class="need" x1={cx - bw / 2 - 2} x2={cx + bw / 2 + 2} y1={y(n.baseline_s / 3600)} y2={y(n.baseline_s / 3600)} />
           {/if}
         </g>
         <rect class="hit" x={PAD.left + slot * i} width={slot} y={PAD.top} height={H - PAD.top - PAD.bottom}

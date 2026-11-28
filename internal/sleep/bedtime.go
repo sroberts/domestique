@@ -25,7 +25,13 @@ type Bedtime struct {
 	BaselineS int    `json:"baseline_s"`
 	DebtS     int    `json:"debt_s"`  // a third of the week's debt, at most an hour
 	HeavyS    int    `json:"heavy_s"` // after a heavy training day
-	Why       string `json:"why"`     // "Hard training day, and 1:12 short this week."
+	Why       string `json:"why"`     // "Hard training day, and 1h 12 short this week."
+	// The full-need bedtime, and the usual one it steps from. When the full
+	// need is far earlier than habit, BedBy is the step for this week.
+	FullBedBy string `json:"full_bed_by"`
+	UsualBed  string `json:"usual_bed,omitempty"`
+	Stepped   bool   `json:"stepped"`
+	StepWeek  int    `json:"step_week,omitempty"` // 1 in the first week
 }
 
 // Starting values for tonight's need, to tune against the need Whoop scores
@@ -34,6 +40,14 @@ const (
 	DebtShare = 3    // a third of the week's debt
 	DebtCapS  = 3600 // at most an hour of it
 	HeavyS    = 1800 // half an hour more after a heavy day
+)
+
+// A target hours before habit gets ignored, so the bedtime steps toward it:
+// StepFirstMin before the usual bedtime in the first week, StepWeekMin
+// earlier each week after, never earlier than the full-need bedtime.
+const (
+	StepFirstMin = 30
+	StepWeekMin  = 15
 )
 
 // Weekdays are the keys for wake times set in Settings.
@@ -45,7 +59,10 @@ type BedtimeInput struct {
 	Nights []store.Sleep     // recent nights, at least the last two weeks
 	Today  *load.Day         // the evening's day of training, if any
 	Wake   map[string]string // wake times set in Settings, by weekday ("mon": "06:30")
-	Loc    *time.Location
+	// StepStart is the evening the stepping began (the first bedtime
+	// given); "" starts it tonight.
+	StepStart string
+	Loc       *time.Location
 }
 
 // PlanBedtime works out tonight's bedtime, or nil when there's nothing to
@@ -130,6 +147,28 @@ func PlanBedtime(in BedtimeInput) *Bedtime {
 	bed := ((wake-int(math.Round(float64(b.InBedS)/60)))%(24*60) + 24*60) % (24 * 60)
 	bed = (bed + 2) / 5 * 5 % (24 * 60)
 	b.BedBy = clockOf(bed)
+	b.FullBedBy = b.BedBy
+
+	// Step from habit: the usual bedtime over the recent nights, counted
+	// from noon so either side of midnight compare.
+	var beds []float64
+	for _, n := range recent {
+		beds = append(beds, float64(fromNoon(time.UnixMilli(n.StartAt).In(loc))))
+	}
+	if len(beds) >= 3 {
+		usual := int(math.Round(median(beds)))
+		b.UsualBed = clockOf((usual + 12*60) % (24 * 60))
+		week := 1
+		if st, err := time.ParseInLocation("2006-01-02", in.StepStart, loc); err == nil && !eve.Before(st) {
+			week = int(eve.Sub(st).Hours()/24)/7 + 1
+		}
+		step := usual - StepFirstMin - StepWeekMin*(week-1)
+		full := (bed - 12*60 + 24*60) % (24 * 60) // the full-need bedtime, from noon
+		if step > full {
+			step = (step + 2) / 5 * 5
+			b.BedBy, b.Stepped, b.StepWeek = clockOf((step+12*60)%(24*60)), true, week
+		}
+	}
 
 	var why []string
 	if heavy {

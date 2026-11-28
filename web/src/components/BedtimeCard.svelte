@@ -28,6 +28,15 @@
     const bed = new Date(eve.getFullYear(), eve.getMonth(), eve.getDate() + (h < 12 ? 1 : 0), h, m);
     return Math.max(0, Math.round((now.getTime() - bed.getTime()) / 60000));
   });
+  /** How far before the usual bedtime this week's step is. */
+  let stepMin = $derived.by(() => {
+    if (!b?.stepped || !b.usual_bed) return 0;
+    const m = (t: string) => {
+      const [h, mm] = t.split(':').map(Number) as [number, number];
+      return ((h - 12 + 24) % 24) * 60 + mm; // from noon
+    };
+    return m(b.usual_bed) - m(b.bed_by);
+  });
   /** Seconds from now until the wake time. */
   let left = $derived.by(() => {
     if (!b) return 0;
@@ -55,7 +64,12 @@
     {:else}
       <p class="label">Bed by</p>
       <p class="when"><span class="num">{b.bed_by}</span> <span class="small muted">to wake at {b.wake}{b.wake_from === 'usual' ? ', your usual' : ''}</span></p>
-      <p class="small">{b.why} Tonight's estimate: {hm(b.need_s)} of sleep, {hm(b.in_bed_s)} in bed.</p>
+      {#if b.stepped}
+        <p class="small">Stepping toward {b.full_bed_by}, the time for a full night: {b.step_week === 1 ? 'this week' : `week ${b.step_week}`}, {stepMin} min before your usual {b.usual_bed}.</p>
+        <p class="small muted">{b.why} Tonight's estimate: {hm(b.need_s)} of sleep.</p>
+      {:else}
+        <p class="small">{b.why} Tonight's estimate: {hm(b.need_s)} of sleep, {hm(b.in_bed_s)} in bed.</p>
+      {/if}
     {/if}
     <a class="small muted more" href="/sleep" use:link>Open sleep</a>
   </section>

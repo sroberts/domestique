@@ -72,7 +72,8 @@ type Trends struct {
 	Norms        Norms         `json:"norms"`
 	Nights       []Night       `json:"nights"`
 	AvgAsleepS   int           `json:"avg_asleep_s"`
-	AvgNeedS     int           `json:"avg_need_s,omitempty"`
+	AvgNeedS     int           `json:"avg_need_s,omitempty"`     // Whoop's whole need
+	AvgBaselineS int           `json:"avg_baseline_s,omitempty"` // the usual need, which the screen leads with
 	Bed          Clock         `json:"bed"`
 	Wake         Clock         `json:"wake"`
 	Debt         Debt          `json:"debt"`
@@ -137,7 +138,7 @@ func Build(in Input) Trends {
 	}
 	from := today.AddDate(0, 0, -7*in.Weeks+1).Format("2006-01-02")
 	var beds, wakes []int
-	var asleep, need, withNeed int
+	var asleep, need, withNeed, base int
 	for _, x := range nights {
 		if x.Date < from || x.Date > in.Today {
 			continue
@@ -147,6 +148,7 @@ func Build(in Input) Trends {
 		if x.Need != nil {
 			row.NeedS, row.BaselineS = x.Need.TotalS(), x.Need.BaselineS
 			need += row.NeedS
+			base += row.BaselineS
 			withNeed++
 		}
 		t.Nights = append(t.Nights, row)
@@ -158,7 +160,7 @@ func Build(in Input) Trends {
 		t.AvgAsleepS = asleep / len(t.Nights)
 	}
 	if withNeed > 0 {
-		t.AvgNeedS = need / withNeed
+		t.AvgNeedS, t.AvgBaselineS = need/withNeed, base/withNeed
 	}
 	t.Bed = clock(beds, 12*60)
 	t.Wake = clock(wakes, 0)
