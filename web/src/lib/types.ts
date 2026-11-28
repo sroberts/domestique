@@ -491,6 +491,24 @@ export interface EveningCompare extends EveningItem {
   ready: boolean;
 }
 
+/** Tonight's bedtime advice. */
+export interface Bedtime {
+  date: string;
+  bed_by: string;
+  wake: string;
+  wake_from: 'set' | 'usual';
+  need_s: number;
+  in_bed_s: number;
+  baseline_s: number;
+  debt_s: number;
+  heavy_s: number;
+  why: string;
+  full_bed_by: string;
+  usual_bed?: string;
+  stepped: boolean;
+  step_week?: number;
+}
+
 export interface SleepTrends {
   weeks: number;
   last: Sleep | null;
@@ -499,6 +517,7 @@ export interface SleepTrends {
   nights: SleepNight[];
   avg_asleep_s: number;
   avg_need_s?: number;
+  avg_baseline_s?: number;
   bed: { median: string; spread_min: number; nights: number };
   wake: { median: string; spread_min: number; nights: number };
   debt: { s: number; nights: number };
@@ -509,6 +528,7 @@ export interface SleepTrends {
   evenings: EveningCompare[];
   evenings_logged: number;
   min_evening: number;
+  estimates: { nights: number; off_s: number };
 }
 
 export interface CurvePoint {

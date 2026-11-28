@@ -144,10 +144,12 @@ Sleep sits beside training, not under it: what Whoop measures overnight, what th
 - Wake time: an optional wake time per weekday in Settings, otherwise the median wake time of the last 14 nights on the same kind of day (weekday or weekend)
 - Tonight's need: Whoop scores need only after the night, so it is estimated. Start from Whoop's latest baseline, add a third of the sleep debt as the Sleep screen counts it (the seven nights' shortfall against baseline, not Whoop's need-from-debt, which is only scored after a night), at most an hour, and 30 minutes after a heavy training day. These are starting values: each morning, compare the estimate with the need Whoop scored and tune them
 - Time in bed is the need divided by the median efficiency of the last 14 nights. Bed by is the wake time minus that, to the nearest five minutes
+- Stepped from habit: a target hours before the athlete's usual bedtime gets ignored, so Bed by starts 30 minutes before the usual bedtime (median of the last 14 nights) and moves 15 minutes earlier each week, counted from the first evening it was given, never earlier than the full-need time. The card says what it's stepping toward
 - The target is advice. It doesn't change readiness, which still reads last night's sleep against the athlete's norm
 
 **Decisions:**
 
+- The Sleep screen measures against the athlete's usual need (Whoop's baseline): the headline, the nightly ticks, the averages and the debt. Whoop's whole need for a night, with its own allowance for recent short nights and training, is a note, so the screen never shows rival "need" figures side by side
 - Nudges are in-app only for now: the target and the evening card on Today. Phone notifications need Web Push (keys, per-device subscriptions, a scheduler, and the gateway letting the push endpoint through), and come later in their own change
 - Build order: keep all of Whoop's data and re-sync; the Sleep screen and its REST/MCP; the evening log; the bedtime target
 - Whoop is the only sleep source. Another source would go through the same table, with its own `source`
