@@ -26,7 +26,9 @@ func night(date, bed string, asleepH float64) store.Sleep {
 		Need: &store.SleepNeed{BaselineS: 27000}}
 }
 
-func day(i int) string { return time.Date(2026, 11, 1, 0, 0, 0, 0, utc).AddDate(0, 0, i).Format("2006-01-02") }
+func day(i int) string {
+	return time.Date(2026, 11, 1, 0, 0, 0, 0, utc).AddDate(0, 0, i).Format("2006-01-02")
+}
 
 // Bedtimes either side of midnight are close, not 23 hours apart.
 func TestBedtimeAcrossMidnight(t *testing.T) {
