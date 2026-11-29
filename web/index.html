@@ -24,6 +24,8 @@
       // Runs once the theme above has loaded or failed. With it, the theme
       // decides light or dark: its color-scheme names one rendition, or both
       // when it follows the device. data-outpost tells device.svelte.ts so.
+      // data-outpost-mono says the theme's reading face is monospace, which
+      // the tab bar and chips have to be laid out for.
       try {
         var root = document.documentElement;
         var cs = getComputedStyle(root);
@@ -31,9 +33,27 @@
         var scheme = cs.colorScheme || '';
         var light = /light/.test(scheme), dark = /dark/.test(scheme);
         if (bg) {
-          root.dataset.outpost = light === dark ? 'auto' : light ? 'light' : 'dark';
-          root.dataset.theme = light === dark ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : light ? 'light' : 'dark';
+          // On a dark device an auto theme's color-scheme reads plain dark,
+          // like a fixed one; its stylesheet's prefers-color-scheme rule
+          // tells them apart.
+          var auto = light === dark;
+          for (var i = 0; !auto && i < document.styleSheets.length; i++) {
+            var sheet = document.styleSheets[i];
+            if (!/\/\.outpost\/theme\.css$/.test(sheet.href || '')) continue;
+            for (var j = 0; j < sheet.cssRules.length; j++) {
+              if (/prefers-color-scheme/.test(sheet.cssRules[j].conditionText || '')) auto = true;
+            }
+          }
+          root.dataset.outpost = auto ? 'auto' : light ? 'light' : 'dark';
+          root.dataset.theme = auto ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : light ? 'light' : 'dark';
           document.querySelector('meta[name="theme-color"]').content = bg;
+          // Black-translucent draws white status-bar text, lost on a light
+          // ground. iOS reads this when the app is added to the Home Screen.
+          if (root.dataset.theme === 'light') {
+            document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = 'default';
+          }
+          var face = cs.getPropertyValue('--op-font-sans').split(',')[0].trim().replace(/["']/g, '');
+          if (/mono|menlo|consolas|courier/i.test(face)) root.dataset.outpostMono = '';
         } else if (localStorage.getItem('domestique:theme') === 'light') {
           root.dataset.theme = 'light';
           document.querySelector('meta[name="theme-color"]').content = '#f4f1ea';

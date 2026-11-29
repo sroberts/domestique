@@ -496,6 +496,10 @@
     margin-top: var(--space-3);
     font-size: var(--size-heading);
   }
+  /* A monospace theme face runs wider: keep the call on one line. */
+  :global(:root[data-outpost-mono]) .call-title {
+    font-size: var(--size-lead);
+  }
   .call-detail {
     margin-top: var(--space-1);
     max-width: 60ch;

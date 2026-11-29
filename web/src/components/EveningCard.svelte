@@ -142,6 +142,10 @@
     background: var(--surface-raised);
     border: 2px solid var(--text);
   }
+  /* In a monospace theme face, "Caffeine after 2 pm" outgrows half a phone. */
+  :global(:root[data-outpost-mono]) .chip {
+    font-size: var(--size-label);
+  }
   .none:disabled {
     opacity: 0.4;
     cursor: default;

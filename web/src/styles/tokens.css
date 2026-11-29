@@ -5,14 +5,15 @@
    where starting a set is green and ending it is red.
 
    Under Outpost, /.outpost/theme.css (linked first, in index.html) sets the
-   operator's theme as --op-* properties on :root, and the chrome here takes
-   them: ground, surfaces, rules, ink, the action colour, danger, focus and
-   the UI and mono fonts. Without it every var() falls back to Domestique's
-   own value, unchanged. Meaning keeps Domestique's colours either way
-   (recovery, sport, zones, sleep, chart roles, and the go and stop set
-   buttons), as do the numeral face and the 6px corner cap, which the design
-   depends on (DESIGN.md). index.html sets data-theme to the theme's
-   rendition, so those meaning colours stay on the right ground. */
+   operator's theme as --op-* properties on :root, and the theme wins: ground,
+   surfaces, rules, ink, focus, danger, every typeface (numerals included) and
+   the corners all come from it. The primary action is the theme's ink, not
+   its accent (outpost-service-spec.md §18, "Roles, not colours"); the accent
+   only marks things. Without the theme every var() falls back to Domestique's
+   own value, unchanged. Data colours stay Domestique's either way (recovery,
+   sport, zones, sleep, chart roles, and the go and stop set buttons), and
+   index.html sets data-theme to the theme's rendition so they stay on the
+   right ground. */
 
 :root,
 :root[data-theme='dark'] {
@@ -23,11 +24,16 @@
   --line-strong: var(--op-field-edge, #444852);
   --text: var(--op-text, #ece8df);
   --text-muted: var(--op-text-dim, #949aa3);
-  --signal: var(--op-accent, #f2c230);
-  --signal-press: var(--themed-signal-press, #d9ab1f);
+  /* The one action's fill. Under a theme it is the theme's ink. */
+  --signal: var(--op-text, #f2c230);
+  --signal-press: var(--op-text-press, #d9ab1f);
   /* Signal as text or a thin line on the page, where a fill colour is too faint. */
   --signal-ink: var(--op-accent, #f2c230);
-  --on-signal: var(--op-on-accent, #16171a);
+  /* Signal as a small mark (a dot, a ring, the rest bar): the theme's accent. */
+  --signal-mark: var(--op-accent, #f2c230);
+  --on-signal: var(--op-bg, #16171a);
+  /* Personal-best markers on the power curve */
+  --pr: var(--op-text, #f2c230);
   /* Start and end a set (>= 5:1 with their ink) */
   --go: #4fc283;
   --go-press: #3fae73;
@@ -37,11 +43,19 @@
   --on-stop: #16171a;
   --plate: var(--op-text, #ece8df);       /* race-number plate: painted bone on graphite */
   --on-plate: var(--op-bg, #16171a);
-  --band: rgb(236 232 223 / 0.06);
-  --band-active: rgb(236 232 223 / 0.14);
-  --set-band: rgb(236 232 223 / 0.12);       /* sets on the HR trace */
-  --set-band-active: rgb(236 232 223 / 0.24);
-  --round-band: rgb(236 232 223 / 0.06);     /* a circuit round, behind its sets */
+  /* Tints of the ink. Under a theme, of the theme's ink (--themed-* name
+     --op-text with no fallback, so without a theme they are invalid and
+     the plain value stands). */
+  --band: var(--themed-band, rgb(236 232 223 / 0.06));
+  --band-active: var(--themed-band-active, rgb(236 232 223 / 0.14));
+  --set-band: var(--themed-set-band, rgb(236 232 223 / 0.12));       /* sets on the HR trace */
+  --set-band-active: var(--themed-set-band-active, rgb(236 232 223 / 0.24));
+  --round-band: var(--themed-round-band, rgb(236 232 223 / 0.06));   /* a circuit round, behind its sets */
+  --themed-band: color-mix(in srgb, var(--op-text) 6%, transparent);
+  --themed-band-active: color-mix(in srgb, var(--op-text) 14%, transparent);
+  --themed-set-band: color-mix(in srgb, var(--op-text) 12%, transparent);
+  --themed-set-band-active: color-mix(in srgb, var(--op-text) 24%, transparent);
+  --themed-round-band: color-mix(in srgb, var(--op-text) 6%, transparent);
   --zone-1: #7d8590;
   --zone-2: #4f8fd9;
   --zone-3: #45b07a;
@@ -61,7 +75,7 @@
   --sleep-rem: #009b95;
   --sport-strength: #cf7a26;
   --sport-other: #3fa88a;
-  --grid: var(--op-rule, #2a2d33);
+  --grid: var(--themed-grid, #2a2d33);
   --map-style: 'dark';
   /* Recovery, at full strength: slabs carry dark ink (all >= 5:1) */
   --rec-green: #4fc283;
@@ -84,10 +98,12 @@
   --line-strong: var(--op-field-edge, #c4bead);
   --text: var(--op-text, #1b1c1f);
   --text-muted: var(--op-text-dim, #63676e);
-  --signal: var(--op-accent, #e6ac00);
-  --signal-press: var(--themed-signal-press, #cc9900);
+  --signal: var(--op-text, #e6ac00);
+  --signal-press: var(--op-text-press, #cc9900);
   --signal-ink: var(--op-accent, #7f5f00);
-  --on-signal: var(--op-on-accent, #1b1c1f);
+  --signal-mark: var(--op-accent, #e6ac00);
+  --on-signal: var(--op-bg, #1b1c1f);
+  --pr: var(--op-text, #e6ac00);
   --go: #1f7a49;
   --go-press: #18663c;
   --on-go: #ffffff;
@@ -96,11 +112,16 @@
   --on-stop: #ffffff;
   --plate: var(--op-text, #1b1c1f);
   --on-plate: var(--op-bg, #f4f1ea);
-  --band: rgb(27 28 31 / 0.05);
-  --band-active: rgb(27 28 31 / 0.12);
-  --set-band: rgb(27 28 31 / 0.08);
-  --set-band-active: rgb(27 28 31 / 0.18);
-  --round-band: rgb(27 28 31 / 0.04);
+  --band: var(--themed-band, rgb(27 28 31 / 0.05));
+  --band-active: var(--themed-band-active, rgb(27 28 31 / 0.12));
+  --set-band: var(--themed-set-band, rgb(27 28 31 / 0.08));
+  --set-band-active: var(--themed-set-band-active, rgb(27 28 31 / 0.18));
+  --round-band: var(--themed-round-band, rgb(27 28 31 / 0.04));
+  --themed-band: color-mix(in srgb, var(--op-text) 5%, transparent);
+  --themed-band-active: color-mix(in srgb, var(--op-text) 12%, transparent);
+  --themed-set-band: color-mix(in srgb, var(--op-text) 8%, transparent);
+  --themed-set-band-active: color-mix(in srgb, var(--op-text) 18%, transparent);
+  --themed-round-band: color-mix(in srgb, var(--op-text) 4%, transparent);
   --zone-1: #7d8590;
   --zone-2: #2f6fb9;
   --zone-3: #2a8a57;
@@ -116,7 +137,7 @@
   --sleep-rem: #009284;
   --sport-strength: #a65b14;
   --sport-other: #0f7f5c;
-  --grid: var(--op-rule, #e7e2d6);
+  --grid: var(--themed-grid, #e7e2d6);
   --map-style: 'positron';
   --rec-green: #3fae73;
   --rec-amber: #e8892a;
@@ -139,14 +160,14 @@
 }
 
 :root {
-  /* The theme has no pressed accent: darken its accent, as Domestique's own
-     press does. It names --op-accent with no fallback, so with no theme it
-     is invalid and --signal-press takes its plain value. */
-  --themed-signal-press: color-mix(in srgb, var(--op-accent) 85%, black);
+  /* Gridlines: the theme's rule alone nearly vanishes on its dark grounds,
+     so lift it toward the dim ink. Invalid without a theme (no fallback on
+     --op-*), so --grid keeps its plain value. */
+  --themed-grid: color-mix(in srgb, var(--op-rule) 70%, var(--op-text-dim));
 
-  /* Type families. Numerals stay Barlow Condensed under any theme: the
-     race-number face is the hero (DESIGN.md, Numbers-Are-the-Hero). */
-  --font-num: 'Barlow Condensed', 'Arial Narrow', sans-serif-condensed, sans-serif;
+  /* Type families. Barlow Condensed is the race-number face, the hero
+     without a theme; under one, numerals take the theme's face too. */
+  --font-num: var(--op-font-sans, 'Barlow Condensed', 'Arial Narrow', sans-serif-condensed, sans-serif);
   --font-ui: var(--op-font-sans, 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif);
   --font-mono: var(--op-font-mono, 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace);
 
@@ -176,11 +197,12 @@
   --page-list: 40rem;
   --page-wide: 60rem;
 
-  /* Shape: tape and painted plates, barely rounded. A theme's corners are
-     followed down to square, never past 6px and 3px: nothing here rounds
-     further (DESIGN.md). */
-  --radius-s: min(var(--op-radius, 3px), 3px);
-  --radius-m: min(var(--op-radius, 6px), 6px);
+  /* Shape: tape and painted plates, barely rounded (6px and 3px). Under a
+     theme the corners are the theme's, square to round; small things (tags,
+     the plate, chips) take half. Functional shapes (dots, meters, chart
+     bars) keep their own. */
+  --radius-s: calc(var(--op-radius, 6px) / 2);
+  --radius-m: var(--op-radius, 6px);
 
   /* Touch: workout actions are at least 56px for sweaty hands */
   --tap-min: 3.5rem;

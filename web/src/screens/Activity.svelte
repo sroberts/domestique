@@ -498,6 +498,14 @@
   .stats .num {
     font-size: 1.75rem;
   }
+  /* The theme's face is wider than Barlow Condensed: "1 h 15 min" has to
+     fit a third of a phone. */
+  :global(:root[data-outpost]) .stats .num {
+    font-size: min(1.75rem, 5.4vw);
+  }
+  :global(:root[data-outpost-mono]) .stats .num {
+    font-size: min(1.75rem, 4.4vw);
+  }
   .unit {
     font-size: var(--size-label);
     color: var(--text-muted);

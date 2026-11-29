@@ -119,6 +119,11 @@ class ThemeState {
   /** Behind an Outpost theme, which decides light or dark; the toggle is off. */
   readonly outpost = outpost === 'auto' || outpost === 'light' || outpost === 'dark';
 
+  /** How the Outpost theme sets light or dark: following the device, or
+   *  fixed to one rendition. Undefined without Outpost. */
+  readonly outpostMode: 'auto' | Theme | undefined =
+    outpost === 'auto' || outpost === 'light' || outpost === 'dark' ? outpost : undefined;
+
   /** True once the athlete has picked a theme; until then it follows the OS. */
   #chosen = false;
 
@@ -169,6 +174,13 @@ class ThemeState {
     document.documentElement.dataset.theme = this.value;
     const bg = this.outpost ? getComputedStyle(document.documentElement).getPropertyValue('--op-bg').trim() : '';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || (this.value === 'dark' ? '#16171a' : '#f4f1ea'));
+    // Under a theme the ground can be light, where black-translucent's white
+    // status-bar text disappears (index.html sets it first, for install).
+    if (this.outpost) {
+      document
+        .querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+        ?.setAttribute('content', this.value === 'light' ? 'default' : 'black-translucent');
+    }
   }
 }
 

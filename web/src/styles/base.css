@@ -171,6 +171,11 @@ a {
   font-weight: 700;
 }
 
+/* A monospace theme face runs wider: "Resume Upper A · set 2 of 10" on one line. */
+:root[data-outpost-mono] .btn-primary {
+  font-size: var(--size-lead);
+}
+
 .btn-primary:hover {
   background: var(--signal);
 }

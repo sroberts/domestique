@@ -75,4 +75,10 @@
       letter-spacing: 0;
     }
   }
+  /* An Outpost theme with a monospace face: "Activities" is ten full-width
+     cells, so the labels scale with the screen to stay inside their tab. */
+  :global(:root[data-outpost-mono]) a {
+    font-size: clamp(0.5625rem, 2.6vw, var(--size-label));
+    letter-spacing: 0;
+  }
 </style>

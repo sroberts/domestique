@@ -43,11 +43,14 @@
       radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), var(--bg) 2px, transparent 2.5px);
     transition: box-shadow var(--dur-state) var(--ease-out);
   }
-  /* In a set the plate is painted signal: readable from the bench. */
+  /* In a set the plate is painted signal, ringed in the mark colour:
+     readable from the bench. Under a theme the fill is its ink, like the
+     plate at rest, so the ring alone says "in a set"; the theme's accent
+     never fills it, where it could pass for go or for data. */
   .plate.active {
     background-color: var(--signal);
     color: var(--on-signal);
-    box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--signal);
+    box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--signal-mark);
   }
   .total {
     font-size: var(--size-target);
