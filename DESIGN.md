@@ -193,6 +193,7 @@ It explicitly rejects Strava's orange, social feeds, kudos and leaderboards; neo
 - Flat surfaces separated by 1px rules, not cards and shadows.
 - Workout actions are at least 56px tall, and the primary action is 64px tall and full width at the bottom.
 - Content sits in a single column: 35rem in the gym, 40rem for lists, 60rem for analysis on iPad or Mac.
+- Under Outpost, the chrome wears the operator's theme (`/.outpost/theme.css`, mapped in `web/src/styles/tokens.css`): ground, surfaces, rules, ink, the action colour, focus, danger and the UI and mono fonts, and the theme picks light or dark. Meaning colours, go and stop, the numeral face and the 6px corner cap stay Domestique's.
 
 ## 2. Colors
 

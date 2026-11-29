@@ -397,9 +397,13 @@
       <p id="chime-note" class="muted small">Plays when rest is over. iPhones can't vibrate from a web app, so this is the cue that reaches a phone on the bench.</p>
     </div>
     <div class="pref">
-      <button class="btn" onclick={() => theme.toggle()}>
-        {#if theme.value === 'dark'}<Sun size={18} aria-hidden="true" /> Use light theme{:else}<Moon size={18} aria-hidden="true" /> Use dark theme{/if}
-      </button>
+      {#if theme.outpost}
+        <p class="muted small">Light or dark follows your Outpost's theme.</p>
+      {:else}
+        <button class="btn" onclick={() => theme.toggle()}>
+          {#if theme.value === 'dark'}<Sun size={18} aria-hidden="true" /> Use light theme{:else}<Moon size={18} aria-hidden="true" /> Use dark theme{/if}
+        </button>
+      {/if}
     </div>
   </section>
 </main>

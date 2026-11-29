@@ -109,21 +109,39 @@ export function buzz(pattern: number | number[] = [180, 90, 180]): void {
 
 export type Theme = 'dark' | 'light';
 
+/** Set by index.html when Outpost's theme loaded: the rendition it fixes, or
+ *  'auto' when it follows the device. Absent without Outpost. */
+const outpost = typeof document === 'undefined' ? undefined : document.documentElement.dataset.outpost;
+
 class ThemeState {
   value = $state<Theme>('dark');
+
+  /** Behind an Outpost theme, which decides light or dark; the toggle is off. */
+  readonly outpost = outpost === 'auto' || outpost === 'light' || outpost === 'dark';
 
   /** True once the athlete has picked a theme; until then it follows the OS. */
   #chosen = false;
 
   constructor() {
-    try {
-      const saved = localStorage.getItem('domestique:theme');
-      if (saved === 'light' || saved === 'dark') {
-        this.value = saved;
-        this.#chosen = true;
+    if (outpost === 'light' || outpost === 'dark') {
+      // A fixed rendition: the theme's --op-* don't change, so neither do we.
+      this.value = outpost;
+      this.#apply();
+      return;
+    }
+    // With the theme following the device, so does Domestique, whatever was
+    // picked here before: the theme's colours change with the device, and
+    // the sport and zone colours have to stay on the same ground.
+    if (!this.outpost) {
+      try {
+        const saved = localStorage.getItem('domestique:theme');
+        if (saved === 'light' || saved === 'dark') {
+          this.value = saved;
+          this.#chosen = true;
+        }
+      } catch {
+        /* storage blocked: follow the OS */
       }
-    } catch {
-      /* storage blocked: follow the OS */
     }
     const os = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
     if (!this.#chosen && os?.matches) this.value = 'light';
@@ -136,6 +154,7 @@ class ThemeState {
   }
 
   toggle(): void {
+    if (this.outpost) return;
     this.value = this.value === 'dark' ? 'light' : 'dark';
     this.#chosen = true;
     try {
@@ -148,7 +167,8 @@ class ThemeState {
 
   #apply(): void {
     document.documentElement.dataset.theme = this.value;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', this.value === 'dark' ? '#16171a' : '#f4f1ea');
+    const bg = this.outpost ? getComputedStyle(document.documentElement).getPropertyValue('--op-bg').trim() : '';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || (this.value === 'dark' ? '#16171a' : '#f4f1ea'));
   }
 }
 

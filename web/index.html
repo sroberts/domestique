@@ -16,10 +16,26 @@
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="icon" href="/icons/icon-192.png" type="image/png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- Outpost's theme, as --op-* properties Domestique's tokens take
+         (src/styles/tokens.css). It 404s without Outpost, and the fallbacks
+         stand. Linked ahead of the build's CSS, and left out of the bundle. -->
+    <link rel="stylesheet" href="/.outpost/theme.css" vite-ignore />
     <script>
+      // Runs once the theme above has loaded or failed. With it, the theme
+      // decides light or dark: its color-scheme names one rendition, or both
+      // when it follows the device. data-outpost tells device.svelte.ts so.
       try {
-        if (localStorage.getItem('domestique:theme') === 'light') {
-          document.documentElement.dataset.theme = 'light';
+        var root = document.documentElement;
+        var cs = getComputedStyle(root);
+        var bg = cs.getPropertyValue('--op-bg').trim();
+        var scheme = cs.colorScheme || '';
+        var light = /light/.test(scheme), dark = /dark/.test(scheme);
+        if (bg) {
+          root.dataset.outpost = light === dark ? 'auto' : light ? 'light' : 'dark';
+          root.dataset.theme = light === dark ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : light ? 'light' : 'dark';
+          document.querySelector('meta[name="theme-color"]').content = bg;
+        } else if (localStorage.getItem('domestique:theme') === 'light') {
+          root.dataset.theme = 'light';
           document.querySelector('meta[name="theme-color"]').content = '#f4f1ea';
         }
       } catch (e) {}

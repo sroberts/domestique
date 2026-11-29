@@ -2,23 +2,32 @@
    Colors are the spec's committed palette. Dark is the default theme.
    Color carries meaning (recovery, sport, zones, chart roles) and shows it
    at full strength; signal yellow stays the one action, except mid-workout,
-   where starting a set is green and ending it is red. */
+   where starting a set is green and ending it is red.
+
+   Under Outpost, /.outpost/theme.css (linked first, in index.html) sets the
+   operator's theme as --op-* properties on :root, and the chrome here takes
+   them: ground, surfaces, rules, ink, the action colour, danger, focus and
+   the UI and mono fonts. Without it every var() falls back to Domestique's
+   own value, unchanged. Meaning keeps Domestique's colours either way
+   (recovery, sport, zones, sleep, chart roles, and the go and stop set
+   buttons), as do the numeral face and the 6px corner cap, which the design
+   depends on (DESIGN.md). index.html sets data-theme to the theme's
+   rendition, so those meaning colours stay on the right ground. */
 
 :root,
 :root[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #16171a;
-  --surface: #1f2126;
-  --surface-raised: #272a30;
-  --line: #2e3138;
-  --line-strong: #444852;
-  --text: #ece8df;
-  --text-muted: #949aa3;
-  --signal: #f2c230;
-  --signal-press: #d9ab1f;
+  --bg: var(--op-bg, #16171a);
+  --surface: var(--op-surface, #1f2126);
+  --surface-raised: var(--op-surface-raised, #272a30);
+  --line: var(--op-rule, #2e3138);
+  --line-strong: var(--op-field-edge, #444852);
+  --text: var(--op-text, #ece8df);
+  --text-muted: var(--op-text-dim, #949aa3);
+  --signal: var(--op-accent, #f2c230);
+  --signal-press: var(--themed-signal-press, #d9ab1f);
   /* Signal as text or a thin line on the page, where a fill colour is too faint. */
-  --signal-ink: #f2c230;
-  --on-signal: #16171a;
+  --signal-ink: var(--op-accent, #f2c230);
+  --on-signal: var(--op-on-accent, #16171a);
   /* Start and end a set (>= 5:1 with their ink) */
   --go: #4fc283;
   --go-press: #3fae73;
@@ -26,8 +35,8 @@
   --stop: #f0656a;
   --stop-press: #e5484d;
   --on-stop: #16171a;
-  --plate: #ece8df;       /* race-number plate: painted bone on graphite */
-  --on-plate: #16171a;
+  --plate: var(--op-text, #ece8df);       /* race-number plate: painted bone on graphite */
+  --on-plate: var(--op-bg, #16171a);
   --band: rgb(236 232 223 / 0.06);
   --band-active: rgb(236 232 223 / 0.14);
   --set-band: rgb(236 232 223 / 0.12);       /* sets on the HR trace */
@@ -38,10 +47,10 @@
   --zone-3: #45b07a;
   --zone-4: #f2a33a;
   --zone-5: #e5484d;
-  --danger: #e5484d;
+  --danger: var(--op-danger, #e5484d);
   /* Danger as text on any surface, sheets included (>= 4.5:1 on raised). */
-  --danger-ink: #f0656a;
-  --focus: #f2c230;
+  --danger-ink: var(--op-danger-ink, #f0656a);
+  --focus: var(--op-focus, #f2c230);
   /* Sport identity in charts (validated for CVD on surface) */
   --sport-ride: #4f8fd9;
   /* Sleep stages, in the order they stack (validated: dataviz palette
@@ -52,7 +61,7 @@
   --sleep-rem: #009b95;
   --sport-strength: #cf7a26;
   --sport-other: #3fa88a;
-  --grid: #2a2d33;
+  --grid: var(--op-rule, #2a2d33);
   --map-style: 'dark';
   /* Recovery, at full strength: slabs carry dark ink (all >= 5:1) */
   --rec-green: #4fc283;
@@ -68,26 +77,25 @@
 }
 
 :root[data-theme='light'] {
-  color-scheme: light;
-  --bg: #f4f1ea;
-  --surface: #ffffff;
-  --surface-raised: #ffffff;
-  --line: #ddd8cc;
-  --line-strong: #c4bead;
-  --text: #1b1c1f;
-  --text-muted: #63676e;
-  --signal: #e6ac00;
-  --signal-press: #cc9900;
-  --signal-ink: #7f5f00;
-  --on-signal: #1b1c1f;
+  --bg: var(--op-bg, #f4f1ea);
+  --surface: var(--op-surface, #ffffff);
+  --surface-raised: var(--op-surface-raised, #ffffff);
+  --line: var(--op-rule, #ddd8cc);
+  --line-strong: var(--op-field-edge, #c4bead);
+  --text: var(--op-text, #1b1c1f);
+  --text-muted: var(--op-text-dim, #63676e);
+  --signal: var(--op-accent, #e6ac00);
+  --signal-press: var(--themed-signal-press, #cc9900);
+  --signal-ink: var(--op-accent, #7f5f00);
+  --on-signal: var(--op-on-accent, #1b1c1f);
   --go: #1f7a49;
   --go-press: #18663c;
   --on-go: #ffffff;
   --stop: #c8323a;
   --stop-press: #b0262e;
   --on-stop: #ffffff;
-  --plate: #1b1c1f;
-  --on-plate: #f4f1ea;
+  --plate: var(--op-text, #1b1c1f);
+  --on-plate: var(--op-bg, #f4f1ea);
   --band: rgb(27 28 31 / 0.05);
   --band-active: rgb(27 28 31 / 0.12);
   --set-band: rgb(27 28 31 / 0.08);
@@ -98,9 +106,9 @@
   --zone-3: #2a8a57;
   --zone-4: #c77a12;
   --zone-5: #c8323a;
-  --danger: #c8323a;
-  --danger-ink: #c8323a;
-  --focus: #8e6a00;
+  --danger: var(--op-danger, #c8323a);
+  --danger-ink: var(--op-danger-ink, #c8323a);
+  --focus: var(--op-focus, #8e6a00);
   --sport-ride: #2f6fb9;
   --sleep-awake: #a67628;
   --sleep-light: #3284d0;
@@ -108,7 +116,7 @@
   --sleep-rem: #009284;
   --sport-strength: #a65b14;
   --sport-other: #0f7f5c;
-  --grid: #e7e2d6;
+  --grid: var(--op-rule, #e7e2d6);
   --map-style: 'positron';
   --rec-green: #3fae73;
   --rec-amber: #e8892a;
@@ -120,11 +128,27 @@
   --power: #6a55d8;
 }
 
+/* Zero specificity, so the Outpost theme's own color-scheme on :root wins
+   when it is there (index.html reads it to pick the rendition). */
+:where(:root),
+:where(:root[data-theme='dark']) {
+  color-scheme: dark;
+}
+:where(:root[data-theme='light']) {
+  color-scheme: light;
+}
+
 :root {
-  /* Type families */
+  /* The theme has no pressed accent: darken its accent, as Domestique's own
+     press does. It names --op-accent with no fallback, so with no theme it
+     is invalid and --signal-press takes its plain value. */
+  --themed-signal-press: color-mix(in srgb, var(--op-accent) 85%, black);
+
+  /* Type families. Numerals stay Barlow Condensed under any theme: the
+     race-number face is the hero (DESIGN.md, Numbers-Are-the-Hero). */
   --font-num: 'Barlow Condensed', 'Arial Narrow', sans-serif-condensed, sans-serif;
-  --font-ui: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-ui: var(--op-font-sans, 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif);
+  --font-mono: var(--op-font-mono, 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace);
 
   /* Type scale (spec): live 96, target 48, heading 24, body 16, label 12 */
   --size-live: 6rem;
@@ -152,9 +176,11 @@
   --page-list: 40rem;
   --page-wide: 60rem;
 
-  /* Shape: tape and painted plates, barely rounded */
-  --radius-s: 3px;
-  --radius-m: 6px;
+  /* Shape: tape and painted plates, barely rounded. A theme's corners are
+     followed down to square, never past 6px and 3px: nothing here rounds
+     further (DESIGN.md). */
+  --radius-s: min(var(--op-radius, 3px), 3px);
+  --radius-m: min(var(--op-radius, 6px), 6px);
 
   /* Touch: workout actions are at least 56px for sweaty hands */
   --tap-min: 3.5rem;
