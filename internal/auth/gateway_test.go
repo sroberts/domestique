@@ -37,15 +37,26 @@ func newFakeOutpost(t *testing.T) *fakeOutpost {
 }
 
 func (f *fakeOutpost) token(sub, iss, aud string, exp time.Time, key ed25519.PrivateKey) string {
+	return f.tokenFor(service, sub, iss, aud, exp, key)
+}
+
+// tokenFor mints a token for the named service; an empty svc leaves the
+// claim out.
+func (f *fakeOutpost) tokenFor(svc, sub, iss, aud string, exp time.Time, key ed25519.PrivateKey) string {
 	h, _ := json.Marshal(map[string]string{"alg": "EdDSA", "typ": "JWT", "kid": f.kid})
-	c, _ := json.Marshal(map[string]any{"sub": sub, "iss": iss, "aud": aud, "exp": exp.Unix(), "name": "Scott"})
+	cl := map[string]any{"sub": sub, "iss": iss, "aud": aud, "exp": exp.Unix(), "name": "Scott"}
+	if svc != "" {
+		cl["svc"] = svc
+	}
+	c, _ := json.Marshal(cl)
 	signing := base64.RawURLEncoding.EncodeToString(h) + "." + base64.RawURLEncoding.EncodeToString(c)
 	return signing + "." + base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, []byte(signing)))
 }
 
 const (
-	host   = "domestique.tail1234.ts.net"
-	issuer = "https://outpost.tail1234.ts.net"
+	host    = "domestique.tail1234.ts.net"
+	issuer  = "https://outpost.tail1234.ts.net"
+	service = "domestique"
 )
 
 func gatewayFor(t *testing.T, f *fakeOutpost, enabled bool) http.Handler {
@@ -62,6 +73,7 @@ func gatewayWith(t *testing.T, f *fakeOutpost, enabled bool, tweak func(*Gateway
 	}
 	t.Setenv("OUTPOST_ISSUER", issuer)
 	t.Setenv("OUTPOST_JWKS_URL", f.jwks.URL)
+	t.Setenv("OUTPOST_SERVICE", service)
 	g := FromEnv(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	g.minFetch = 0
 	if tweak != nil {
@@ -109,7 +121,7 @@ func TestGatewayContract(t *testing.T) {
 		{"static app file needs nothing", "GET", "/assets/index.js", nil, 200, ""},
 		{"healthcheck path is not behind identity", "GET", "/up", nil, 200, ""},
 		{"expired token", "GET", "/v1/today", map[string]string{"X-Outpost-Identity": f.token("scott", issuer, host, time.Now().Add(-2*time.Minute), f.priv)}, 401, ""},
-		{"wrong audience (another app's token)", "GET", "/v1/today", map[string]string{"X-Outpost-Identity": f.token("scott", issuer, "yarr.tail1234.ts.net", time.Now().Add(time.Minute), f.priv)}, 401, ""},
+		{"another app's token", "GET", "/v1/today", map[string]string{"X-Outpost-Identity": f.tokenFor("yarr", "scott", issuer, "yarr.tail1234.ts.net", time.Now().Add(time.Minute), f.priv)}, 401, ""},
 		{"wrong issuer", "GET", "/v1/today", map[string]string{"X-Outpost-Identity": f.token("scott", "https://evil", host, time.Now().Add(time.Minute), f.priv)}, 401, ""},
 		{"forged signature", "GET", "/v1/today", map[string]string{"X-Outpost-Identity": f.token("scott", issuer, host, time.Now().Add(time.Minute), otherKey)}, 401, ""},
 		{"write from a sibling app's page", "PUT", "/v1/sets/x", map[string]string{"X-Outpost-Identity": good, "Origin": "https://yarr.tail1234.ts.net", "Sec-Fetch-Site": "same-site"}, 403, ""},
@@ -152,9 +164,9 @@ func TestNoGatewayTrustsNoHeaders(t *testing.T) {
 	}
 }
 
-// A sibling service receives the user's tokens with its own audience. Without
-// a pinned host it can replay one here by naming itself in Host and
-// X-Forwarded-Host on a direct loopback connection; with one it can't.
+// A sibling service receives the user's tokens for itself. It can't replay one
+// here by naming itself in Host and X-Forwarded-Host on a direct loopback
+// connection, because the token's svc is not ours.
 func TestGatewayAudiencePinned(t *testing.T) {
 	f := newFakeOutpost(t)
 	sibling := "yarr.tail1234.ts.net"
@@ -163,7 +175,7 @@ func TestGatewayAudiencePinned(t *testing.T) {
 	r := httptest.NewRequest("GET", "/v1/today", nil)
 	r.Host = sibling
 	r.Header.Set("X-Forwarded-Host", sibling)
-	r.Header.Set("X-Outpost-Identity", f.token("scott", issuer, sibling, time.Now().Add(time.Minute), f.priv))
+	r.Header.Set("X-Outpost-Identity", f.tokenFor("yarr", "scott", issuer, sibling, time.Now().Add(time.Minute), f.priv))
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != 401 {
@@ -262,5 +274,51 @@ func TestGatewayPublicWebhookPath(t *testing.T) {
 	// A webhook carrying a cross-site browser's marks is still refused.
 	if w := do(h, "POST", WhoopWebhookPath, map[string]string{"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"}); w.Code != 403 {
 		t.Errorf("cross-site webhook = %d, want 403", w.Code)
+	}
+}
+
+// svc, not aud, decides whose token it is (spec §3): a sibling's token is
+// refused whatever host it names, ours is accepted at any host, including one
+// Tailscale renamed us to after we started, and a token naming no service is
+// refused.
+func TestGatewayServiceClaim(t *testing.T) {
+	f := newFakeOutpost(t)
+	h := gatewayFor(t, f, true)
+	exp := time.Now().Add(time.Minute)
+	at := func(reqHost, tok string) int {
+		r := httptest.NewRequest("GET", "/v1/today", nil)
+		r.Host = reqHost
+		r.Header.Set("X-Forwarded-Host", reqHost)
+		r.Header.Set("X-Outpost-Identity", tok)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if c := at(host, f.tokenFor("yarr", "scott", issuer, host, exp, f.priv)); c != 401 {
+		t.Errorf("wrong svc, our host and aud: %d, want 401", c)
+	}
+	for _, reqHost := range []string{host, "domestique-1.tail1234.ts.net", "fitness.example.com", "127.0.0.1:8095"} {
+		if c := at(reqHost, f.tokenFor(service, "scott", issuer, reqHost, exp, f.priv)); c != 200 {
+			t.Errorf("right svc at %s: %d, want 200", reqHost, c)
+		}
+	}
+	if c := at(host, f.tokenFor(service, "scott", issuer, "somewhere.else", exp, f.priv)); c != 200 {
+		t.Errorf("right svc, aud not the request host: %d, want 200", c)
+	}
+	if c := at(host, f.tokenFor("", "scott", issuer, host, exp, f.priv)); c != 401 {
+		t.Errorf("no svc: %d, want 401", c)
+	}
+}
+
+// Behind the gateway without OUTPOST_SERVICE no token can be bound to us, so
+// none is accepted, not even one whose svc is empty to match.
+func TestGatewayNoServiceRefusesAll(t *testing.T) {
+	f := newFakeOutpost(t)
+	h := gatewayWith(t, f, true, func(g *Gateway) { g.service = "" })
+	exp := time.Now().Add(time.Minute)
+	for _, svc := range []string{service, ""} {
+		if w := do(h, "GET", "/v1/today", map[string]string{"X-Outpost-Identity": f.tokenFor(svc, "scott", issuer, host, exp, f.priv)}); w.Code != 401 {
+			t.Errorf("svc %q with OUTPOST_SERVICE unset: %d, want 401", svc, w.Code)
+		}
 	}
 }
