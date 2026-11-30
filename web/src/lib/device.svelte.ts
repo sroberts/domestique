@@ -110,7 +110,8 @@ export function buzz(pattern: number | number[] = [180, 90, 180]): void {
 export type Theme = 'dark' | 'light';
 
 /** Set by index.html when Outpost's theme loaded: the rendition it fixes, or
- *  'auto' when it follows the device. Absent without Outpost. */
+ *  'auto' when it follows the device. Absent without Outpost. It's a guess
+ *  from the stylesheet; theme.json's mode confirms it (spec §18). */
 const outpost = typeof document === 'undefined' ? undefined : document.documentElement.dataset.outpost;
 
 class ThemeState {
@@ -121,17 +122,27 @@ class ThemeState {
 
   /** How the Outpost theme sets light or dark: following the device, or
    *  fixed to one rendition. Undefined without Outpost. */
-  readonly outpostMode: 'auto' | Theme | undefined =
-    outpost === 'auto' || outpost === 'light' || outpost === 'dark' ? outpost : undefined;
+  outpostMode = $state<'auto' | Theme | undefined>(
+    outpost === 'auto' || outpost === 'light' || outpost === 'dark' ? outpost : undefined,
+  );
 
   /** True once the athlete has picked a theme; until then it follows the OS. */
   #chosen = false;
 
   constructor() {
+    const os = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
+    // Registered whatever the guess, since theme.json may yet say the theme
+    // follows the device. A fixed rendition's --op-* don't change, so
+    // neither do we.
+    os?.addEventListener('change', (e) => {
+      if (this.#chosen || this.outpostMode === 'light' || this.outpostMode === 'dark') return;
+      this.value = e.matches ? 'light' : 'dark';
+      this.#apply();
+    });
     if (outpost === 'light' || outpost === 'dark') {
-      // A fixed rendition: the theme's --op-* don't change, so neither do we.
       this.value = outpost;
       this.#apply();
+      void this.#confirm();
       return;
     }
     // With the theme following the device, so does Domestique, whatever was
@@ -148,13 +159,27 @@ class ThemeState {
         /* storage blocked: follow the OS */
       }
     }
-    const os = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
     if (!this.#chosen && os?.matches) this.value = 'light';
-    os?.addEventListener('change', (e) => {
-      if (this.#chosen) return;
-      this.value = e.matches ? 'light' : 'dark';
-      this.#apply();
-    });
+    this.#apply();
+    if (this.outpost) void this.#confirm();
+  }
+
+  /** index.html guessed the mode from the stylesheet's color-scheme and its
+   *  media rules; theme.json says it (spec §18), so take its word when it
+   *  differs. Only behind a theme: without one the path doesn't exist. */
+  async #confirm(): Promise<void> {
+    let mode: unknown;
+    try {
+      const res = await fetch('/.outpost/theme.json', { cache: 'no-cache' });
+      if (!res.ok) return;
+      mode = ((await res.json()) as { mode?: unknown }).mode;
+    } catch {
+      return; // offline or not JSON: the guess stands
+    }
+    if ((mode !== 'auto' && mode !== 'light' && mode !== 'dark') || mode === this.outpostMode) return;
+    document.documentElement.dataset.outpost = mode;
+    this.outpostMode = mode;
+    this.value = mode === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : mode;
     this.#apply();
   }
 

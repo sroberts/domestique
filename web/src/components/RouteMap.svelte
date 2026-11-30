@@ -81,7 +81,7 @@
       id: 'ends', type: 'circle', source: 'ends',
       paint: { 'circle-radius': 5, 'circle-color': ['match', ['get', 'k'], 'start', ink, bg], 'circle-stroke-color': ink, 'circle-stroke-width': 2 },
     });
-    m.addLayer({ id: 'cursor', type: 'circle', source: 'cursor', paint: { 'circle-radius': 6, 'circle-color': css('--signal-mark'), 'circle-stroke-color': bg, 'circle-stroke-width': 2 } });
+    m.addLayer({ id: 'cursor', type: 'circle', source: 'cursor', paint: { 'circle-radius': 6, 'circle-color': css('--signal-mark-data'), 'circle-stroke-color': bg, 'circle-stroke-width': 2 } });
   }
 
   function fit(m: MLMap) {

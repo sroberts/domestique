@@ -31,6 +31,10 @@
   --signal-ink: var(--op-accent, #f2c230);
   /* Signal as a small mark (a dot, a ring, the rest bar): the theme's accent. */
   --signal-mark: var(--op-accent, #f2c230);
+  /* The same mark where it sits among data colours (the plate ring, the map
+     cursor, the rest bar): under a theme it is ink, since an accent can come
+     within a hair of a data colour (graphite's against power). */
+  --signal-mark-data: var(--op-text, #f2c230);
   --on-signal: var(--op-bg, #16171a);
   /* Personal-best markers on the power curve */
   --pr: var(--op-text, #f2c230);
@@ -102,6 +106,7 @@
   --signal-press: var(--op-text-press, #cc9900);
   --signal-ink: var(--op-accent, #7f5f00);
   --signal-mark: var(--op-accent, #e6ac00);
+  --signal-mark-data: var(--op-text, #e6ac00);
   --on-signal: var(--op-bg, #1b1c1f);
   --pr: var(--op-text, #e6ac00);
   --go: #1f7a49;

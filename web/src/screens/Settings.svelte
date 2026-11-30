@@ -450,7 +450,7 @@
   .flash {
     margin-top: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--zone-3);
+    border: 1px solid var(--op-ok, var(--zone-3));
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }

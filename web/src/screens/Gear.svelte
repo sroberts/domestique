@@ -682,8 +682,10 @@
     color: var(--zone-4);
     font-weight: 600;
   }
+  /* Due is routine upkeep, not a failure: under a theme it is the theme's
+     warning, not its danger (spec §18). */
   .s-due {
-    color: var(--danger-ink);
+    color: var(--op-warn, var(--danger-ink));
     font-weight: 600;
   }
   .meter {
@@ -705,7 +707,7 @@
     background: var(--zone-4);
   }
   .m-due span {
-    background: var(--danger);
+    background: var(--op-warn, var(--danger));
   }
   .act {
     white-space: nowrap;

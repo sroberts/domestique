@@ -673,7 +673,7 @@
   }
   .drain-fill {
     height: 100%;
-    background: var(--signal-mark);
+    background: var(--signal-mark-data);
     transform-origin: left center;
     transition: transform 250ms linear;
     will-change: transform;
