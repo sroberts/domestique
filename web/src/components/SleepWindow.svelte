@@ -1,7 +1,8 @@
 <script lang="ts">
   // When each night was spent in bed: a bar from bedtime down to waking, so a
   // regular week reads as a level band and a late night sticks out. Times are
-  // counted from noon, so a bar can cross midnight. Hover to read a night.
+  // counted from noon, so a bar can cross midnight. Hover, tap or drag to read a night.
+  import { slotAt } from '../lib/chart';
   import { day } from '../lib/format';
   import type { SleepNight } from '../lib/types';
 
@@ -34,9 +35,19 @@
   let hover = $derived(selected);
   let cur = $derived(nights[hover ?? nights.length - 1]);
   const dayOf = (d: string) => day(new Date(`${d}T12:00`).getTime());
-  // A tap keeps its night; only a mouse moving away lets go.
-  const enter = (e: PointerEvent, i: number) => {
-    if (e.pointerType === 'mouse') selected = i;
+  // Hover, tap or drag a finger along the chart to pick a night; a touch
+  // keeps the last night it was on, and only a mouse moving away lets go.
+  // touch-action: pan-y leaves vertical swipes to the page.
+  const plotX = (e: PointerEvent) => e.clientX - (e.currentTarget as SVGSVGElement).getBoundingClientRect().left - PAD.left;
+  const pick = (e: PointerEvent) => {
+    selected = slotAt(plotX(e), slot, nights.length);
+  };
+  const move = (e: PointerEvent) => {
+    if (e.buttons) pick(e); // dragging: past either end keeps the first or last
+    else if (e.pointerType === 'mouse') {
+      const x = plotX(e);
+      selected = x >= 0 && x < slot * nights.length ? slotAt(x, slot, nights.length) : null;
+    }
   };
   const leave = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') selected = null;
@@ -66,6 +77,7 @@
   {#if width > 0 && rows.length}
     <!-- Stepped like a slider: each night is a value the readout above speaks. -->
     <svg {width} height={H} role="slider" tabindex="0" onkeydown={key}
+      onpointerdown={pick} onpointermove={move} onpointerleave={leave}
       aria-label={`Bed and wake times for ${nights.length} nights; usually ${bed} to ${wake}`}
       aria-valuemin={0} aria-valuemax={nights.length - 1} aria-valuenow={hover ?? nights.length - 1}
       aria-valuetext={cur ? `${dayOf(cur.date)}: bed ${cur.bed}, up ${cur.wake}` : ''}>
@@ -81,8 +93,7 @@
         {@const cx = PAD.left + slot * i + slot / 2}
         <rect class="inbed" class:dim={hover != null && hover !== i} x={cx - bw / 2} width={bw} y={y(r.from)}
           height={Math.max(2, y(r.to) - y(r.from))} rx={Math.min(3, bw / 2)} />
-        <rect class="hit" x={PAD.left + slot * i} width={slot} y={PAD.top} height={H - PAD.top - PAD.bottom}
-          role="presentation" onpointerenter={(e) => enter(e, i)} onpointerdown={() => (selected = i)} onpointerleave={leave} />
+        <rect class="hit" x={PAD.left + slot * i} width={slot} y={PAD.top} height={H - PAD.top - PAD.bottom} />
         {#if (nights.length - 1 - i) % every === 0}
           <text class="axis" x={cx} y={H - 6} text-anchor="middle">{new Date(`${r.n.date}T12:00`).toLocaleString('en-GB', { day: 'numeric', month: 'short' })}</text>
         {/if}
@@ -116,6 +127,8 @@
     display: block;
     overflow: visible;
     touch-action: pan-y;
+    user-select: none; /* a drag picks nights, not the axis text */
+    -webkit-user-select: none;
   }
   .grid {
     stroke: var(--grid);
