@@ -2,7 +2,7 @@
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
   import ExportRange from '../components/ExportRange.svelte';
-  import { AuthError, getJSON, putJSON } from '../lib/api';
+  import { AuthError, HTTPError, getJSON, putJSON } from '../lib/api';
   import { fetchConnections } from '../lib/data';
   import { restSound, theme } from '../lib/device.svelte';
   import { relDay, time } from '../lib/format';
@@ -128,7 +128,15 @@
       await loadWake();
       wakeMsg = 'Saved.';
     } catch (err) {
-      wakeMsg = err instanceof AuthError ? 'Sign in again to save.' : `Couldn't save: ${(err as Error).message}`;
+      // The server names the day it refused ("mon: …"): show it under that day.
+      const day = err instanceof HTTPError && err.status === 400 ? (err.message.split(':')[0] ?? '') : '';
+      const bad = inputs.find((i) => i.dataset.day === day);
+      if (bad) {
+        wakeErr = { [day]: 'Pick a time between 03:00 and 12:59, or clear it.' };
+        bad.focus();
+      } else {
+        wakeMsg = err instanceof AuthError ? 'Sign in again to save.' : `Couldn't save: ${(err as Error).message}`;
+      }
     } finally {
       savingWake = false;
     }
@@ -304,6 +312,7 @@
                 aria-invalid={wakeErr[k] ? 'true' : undefined} aria-describedby={wakeErr[k] ? `wake-err-${k}` : undefined}
                 oninput={() => {
                   delete wakeErr[k];
+                  wakeMsg = '';
                 }} /></span>
             </label>
             {#if wakeErr[k]}<p class="small err" id={`wake-err-${k}`}>{wakeErr[k]}</p>{/if}

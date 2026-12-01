@@ -159,6 +159,12 @@ func TestBedtimeAndWakeTimes(t *testing.T) {
 			t.Fatalf("two bad days: %d %s, want mon named", w.Code, w.Body.String())
 		}
 	}
+	for range 5 {
+		w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{"zzz":"06:00","aaa":"06:00"}}`)
+		if w.Code != 400 || !strings.Contains(w.Body.String(), `\"aaa\"`) {
+			t.Fatalf("two unknown days: %d %s, want aaa named", w.Code, w.Body.String())
+		}
+	}
 	if w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{}}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"wake_times":{}`) {
 		t.Fatalf("clear: %d %s", w.Code, w.Body.String())
 	}

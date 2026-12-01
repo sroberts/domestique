@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -296,7 +298,8 @@ func (a *API) putWakeTimes(w http.ResponseWriter, r *http.Request) {
 	for _, d := range sleep.Weekdays {
 		ok[d] = true
 	}
-	for d := range body.WakeTimes {
+	// Sorted, so two unknown days give the same error every time.
+	for _, d := range slices.Sorted(maps.Keys(body.WakeTimes)) {
 		if !ok[d] {
 			writeErr(w, http.StatusBadRequest, "unknown day "+strconv.Quote(d))
 			return
