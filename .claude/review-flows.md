@@ -58,4 +58,4 @@ sessions. Each step lists its expected outcome.
 
 ## 10. Bedtime and wake times
 1. On Today between 16:00 and 04:00. → "Bed by HH:MM to wake at HH:MM", why, and sleep/time in bed; after the bedtime has passed, "Gone by …" and the time left before waking.
-2. Open `/settings`, Wake times: set Monday to 06:15 and Save. → "Saved."; `GET /v1/wake-times` has mon 06:15; clearing it and saving removes it.
+2. Open `/settings`, Wake times: each blank day shows "Usual" and a time under it. Set Monday to 06:15 and Save. → "Saved."; Monday's note is gone; `GET /v1/wake-times` has mon 06:15; clearing it and saving removes it and the note returns.

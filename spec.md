@@ -141,7 +141,7 @@ Sleep sits beside training, not under it: what Whoop measures overnight, what th
 
 **Bedtime target.** On Today from 16:00: "Bed by 22:40", with one line on why ("Hard ride today, and 1.2 h short this week").
 
-- Wake time: an optional wake time per weekday in Settings, otherwise the median wake time of the last 14 nights on the same kind of day (weekday or weekend)
+- Wake time: an optional wake time per weekday in Settings, otherwise the median wake time of the last 14 nights on the same kind of day (weekday or weekend). Settings shows that fallback under each day left blank (`GET /v1/wake-times` returns it as `usual`)
 - Tonight's need: Whoop scores need only after the night, so it is estimated. Start from Whoop's latest baseline, add a third of the sleep debt as the Sleep screen counts it (the seven nights' shortfall against baseline, not Whoop's need-from-debt, which is only scored after a night), at most an hour, and 30 minutes after a heavy training day. These are starting values: each morning, compare the estimate with the need Whoop scored and tune them
 - Time in bed is the need divided by the median efficiency of the last 14 nights. Bed by is the wake time minus that, to the nearest five minutes
 - Stepped from habit: a target hours before the athlete's usual bedtime gets ignored, so Bed by starts 30 minutes before the usual bedtime (median of the last 14 nights) and moves 15 minutes earlier each week, counted from the first evening it was given, never earlier than the full-need time. The card says what it's stepping toward
