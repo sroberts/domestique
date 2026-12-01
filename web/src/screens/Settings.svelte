@@ -97,24 +97,25 @@
   const clockFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
   const WAKE_FROM = clockFmt.format(new Date(2000, 0, 1, 3, 0));
   const WAKE_TO = clockFmt.format(new Date(2000, 0, 1, 12, 59));
-  // Kept on one line in the narrow error under a field.
-  const WAKE_RANGE = `${WAKE_FROM}\u2060–\u2060${WAKE_TO}`.replace(/\s/g, '\u00a0');
+  // A time kept on one line in the narrow error under a field.
+  const nb = (t: string) => t.replace(/\s/g, '\u00a0');
   /** What's wrong with a day's field, or '' when it's fine (blank is fine). */
   function wakeProblem(input: HTMLInputElement): string {
     if (input.validity.badInput) return 'Unfinished. Finish it or delete it.';
     const t = input.value;
-    if (t && !(/^\d\d:\d\d$/.test(t) && t >= '03:00' && t <= '12:59')) return `Outside ${WAKE_RANGE}.`;
+    if (!t) return '';
+    // Say which way it's out: on a 12-hour clock, "too late" is usually PM.
+    if (!/^\d\d:\d\d$/.test(t) || t > '12:59') return `Too late: wake by ${nb(WAKE_TO)}.`;
+    if (t < '03:00') return `Too early: from ${nb(WAKE_FROM)}.`;
     return '';
   }
   const notSaved = (n: number) => (n === 1 ? 'Not saved: 1 day needs fixing.' : `Not saved: ${n} days need fixing.`);
-  /** Re-check one day after an edit. A new problem shows only once the
-   * field is left (report), so typing isn't interrupted; one that's been
-   * put right goes at once, even when deleting a half-typed time fires no
-   * input event. The count by Save follows. */
-  function recheck(input: HTMLInputElement, k: string, report: boolean) {
-    const p = wakeProblem(input);
-    if (!p) delete wakeErr[k];
-    else if (report) wakeErr[k] = p;
+  /** Re-check a day being edited. Problems are only reported on Save
+   * (reporting on blur moved Save under the pointer mid-click); here one
+   * that's been put right goes at once, even when deleting a half-typed
+   * time fires no input event. The count by Save follows. */
+  function recheck(input: HTMLInputElement, k: string) {
+    if (wakeErr[k] && !wakeProblem(input)) delete wakeErr[k];
     const n = Object.keys(wakeErr).length;
     wakeMsg = n ? notSaved(n) : '';
   }
@@ -335,10 +336,8 @@
               <span class="label">{name}</span>
               <span class="field"><input class="mono" type="time" min="03:00" max="12:59" data-day={k} bind:value={wake[k]}
                 aria-invalid={wakeErr[k] ? 'true' : undefined} aria-describedby={wakeErr[k] ? `wake-err-${k}` : undefined}
-                oninput={(e) => recheck(e.currentTarget, k, false)}
-                onkeyup={(e) => recheck(e.currentTarget, k, false)}
-                onchange={(e) => recheck(e.currentTarget, k, true)}
-                onblur={(e) => recheck(e.currentTarget, k, true)} /></span>
+                oninput={(e) => recheck(e.currentTarget, k)}
+                onkeyup={(e) => recheck(e.currentTarget, k)} /></span>
             </label>
             {#if wakeErr[k]}<p class="small err" id={`wake-err-${k}`} role="alert">{wakeErr[k]}</p>{/if}
           </div>
