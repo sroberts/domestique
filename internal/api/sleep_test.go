@@ -152,6 +152,19 @@ func TestBedtimeAndWakeTimes(t *testing.T) {
 			t.Errorf("%s: %d, want 400", bad, w.Code)
 		}
 	}
+	// Two bad days: the error names the first in weekday order, every time.
+	for range 5 {
+		w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{"thu":"15:00","mon":"02:00"}}`)
+		if w.Code != 400 || !strings.Contains(w.Body.String(), "mon: ") {
+			t.Fatalf("two bad days: %d %s, want mon named", w.Code, w.Body.String())
+		}
+	}
+	for range 5 {
+		w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{"zzz":"06:00","aaa":"06:00"}}`)
+		if w.Code != 400 || !strings.Contains(w.Body.String(), `\"aaa\"`) {
+			t.Fatalf("two unknown days: %d %s, want aaa named", w.Code, w.Body.String())
+		}
+	}
 	if w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{}}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"wake_times":{}`) {
 		t.Fatalf("clear: %d %s", w.Code, w.Body.String())
 	}

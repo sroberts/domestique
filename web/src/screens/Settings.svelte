@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
   import ExportRange from '../components/ExportRange.svelte';
-  import { AuthError, getJSON, putJSON } from '../lib/api';
+  import { AuthError, HTTPError, getJSON, putJSON } from '../lib/api';
   import { fetchConnections } from '../lib/data';
   import { restSound, theme } from '../lib/device.svelte';
   import { relDay, time } from '../lib/format';
@@ -89,6 +90,35 @@
   let wake = $state<Record<string, string> | null>(null);
   let savingWake = $state(false);
   let wakeMsg = $state('');
+  // A problem with one day's time, shown under that day's field.
+  let wakeErr = $state<Record<string, string>>({});
+  // The window wake times must fall in, written the way the time fields
+  // show times on this device (3:00 AM or 03:00), so the two agree.
+  const clockFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+  const WAKE_FROM = clockFmt.format(new Date(2000, 0, 1, 3, 0));
+  const WAKE_TO = clockFmt.format(new Date(2000, 0, 1, 12, 59));
+  // A time kept on one line in the narrow error under a field.
+  const nb = (t: string) => t.replace(/\s/g, '\u00a0');
+  /** What's wrong with a day's field, or '' when it's fine (blank is fine). */
+  function wakeProblem(input: HTMLInputElement): string {
+    if (input.validity.badInput) return 'Unfinished. Finish it or delete it.';
+    const t = input.value;
+    if (!t) return '';
+    // Say which way it's out: on a 12-hour clock, "too late" is usually PM.
+    if (!/^\d\d:\d\d$/.test(t) || t > '12:59') return `Too late: wake by ${nb(WAKE_TO)}.`;
+    if (t < '03:00') return `Too early: from ${nb(WAKE_FROM)}.`;
+    return '';
+  }
+  const notSaved = (n: number) => (n === 1 ? 'Not saved: 1 day needs fixing.' : `Not saved: ${n} days need fixing.`);
+  /** Re-check a day being edited. Problems are only reported on Save
+   * (reporting on blur moved Save under the pointer mid-click); here one
+   * that's been put right goes at once, even when deleting a half-typed
+   * time fires no input event. The count by Save follows. */
+  function recheck(input: HTMLInputElement, k: string) {
+    if (wakeErr[k] && !wakeProblem(input)) delete wakeErr[k];
+    const n = Object.keys(wakeErr).length;
+    wakeMsg = n ? notSaved(n) : '';
+  }
   async function loadWake() {
     try {
       wake = (await getJSON<{ wake_times: Record<string, string> }>('/v1/wake-times')).wake_times;
@@ -98,14 +128,41 @@
   }
   async function saveWake(e: SubmitEvent) {
     e.preventDefault();
-    savingWake = true;
     wakeMsg = '';
+    // Checked here, field by field, rather than by the browser's bubble,
+    // so every bad day says so under its own field and the rest are kept.
+    const inputs = [...(e.currentTarget as HTMLFormElement).querySelectorAll<HTMLInputElement>('input[data-day]')];
+    const errs: Record<string, string> = {};
+    for (const i of inputs) {
+      const p = wakeProblem(i);
+      if (p) errs[i.dataset.day!] = p;
+    }
+    wakeErr = errs;
+    const first = inputs.find((i) => errs[i.dataset.day!]);
+    if (first) {
+      wakeMsg = notSaved(Object.keys(errs).length);
+      await tick(); // mark the field invalid before focus lands on it
+      first.focus();
+      return;
+    }
+    savingWake = true;
     try {
       await putJSON('/v1/wake-times', { wake_times: $state.snapshot(wake) });
       await loadWake();
       wakeMsg = 'Saved.';
     } catch (err) {
-      wakeMsg = err instanceof AuthError ? 'Sign in again to save.' : `Couldn't save: ${(err as Error).message}`;
+      // The server names the day it refused ("mon: …"): show it under that day.
+      const day = err instanceof HTTPError && err.status === 400 ? (err.message.split(':')[0] ?? '') : '';
+      const bad = inputs.find((i) => i.dataset.day === day);
+      if (bad) {
+        // It passed the check above, so the reason isn't one we know of.
+        wakeErr = { [day]: 'Not accepted. Try another time, or delete it.' };
+        wakeMsg = notSaved(1);
+        await tick();
+        bad.focus();
+      } else {
+        wakeMsg = err instanceof AuthError ? 'Sign in again to save.' : `Couldn't save: ${(err as Error).message}`;
+      }
     } finally {
       savingWake = false;
     }
@@ -270,14 +327,20 @@
 
   <section class="block" aria-labelledby="wake-h">
     <h2 id="wake-h">Wake times</h2>
-    <p class="muted small">Today's bedtime counts back from when you get up: Monday is the morning you wake on Monday. Leave a day blank to use your usual from recent nights.</p>
+    <p class="muted small">Today's bedtime counts back from when you get up: Monday is the morning you wake on Monday. Set a time between {WAKE_FROM} and {WAKE_TO}, or leave a day blank to use your usual from recent nights.</p>
     {#if wake}
-      <form class="thr wake" onsubmit={saveWake}>
+      <form class="thr wake" onsubmit={saveWake} novalidate>
         {#each WAKE_DAYS as [k, name] (k)}
-          <label>
-            <span class="label">{name}</span>
-            <span class="field"><input class="mono" type="time" min="03:00" max="12:59" bind:value={wake[k]} /></span>
-          </label>
+          <div class="day">
+            <label>
+              <span class="label">{name}</span>
+              <span class="field"><input class="mono" type="time" min="03:00" max="12:59" data-day={k} bind:value={wake[k]}
+                aria-invalid={wakeErr[k] ? 'true' : undefined} aria-describedby={wakeErr[k] ? `wake-err-${k}` : undefined}
+                oninput={(e) => recheck(e.currentTarget, k)}
+                onkeyup={(e) => recheck(e.currentTarget, k)} /></span>
+            </label>
+            {#if wakeErr[k]}<p class="small err" id={`wake-err-${k}`} role="alert">{wakeErr[k]}</p>{/if}
+          </div>
         {/each}
         <div class="thr-act">
           <button class="btn" type="submit" disabled={savingWake}>{savingWake ? 'Saving…' : 'Save wake times'}</button>
@@ -580,6 +643,14 @@
   .wake .field input {
     width: 100%;
   }
+  /* Two pixels of red, so it still reads as wrong inside the focus ring. */
+  .wake .field input[aria-invalid='true'] {
+    border-color: var(--danger-ink);
+    box-shadow: inset 0 0 0 1px var(--danger-ink);
+  }
+  .wake .err {
+    margin-top: var(--space-1);
+  }
   .wake .thr-act {
     grid-column: 1 / -1;
   }
@@ -587,6 +658,9 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+  }
+  .thr-act .btn {
+    flex-shrink: 0; /* a long status wraps, not the button */
   }
   .setup {
     margin-top: var(--space-2);
