@@ -281,8 +281,19 @@ func (a *API) getBedtime(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, b)
 }
 
+// getWakeTimes is the wake times set in Settings, and the usual one the
+// bedtime falls back to for each day left blank.
 func (a *API) getWakeTimes(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"wake_times": a.wakeTimes(r.Context()), "days": sleep.Weekdays})
+	ctx := r.Context()
+	loc := a.loc()
+	now := time.Now().In(loc)
+	today := now.Format("2006-01-02")
+	nights, err := a.Store.SleepRange(ctx, now.AddDate(0, 0, -21).Format("2006-01-02"), today)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"wake_times": a.wakeTimes(ctx), "usual": sleep.UsualWakes(nights, today, loc), "days": sleep.Weekdays})
 }
 
 // putWakeTimes sets the wake time for any weekday ("mon": "06:30"); an

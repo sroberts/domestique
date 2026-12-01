@@ -133,6 +133,11 @@ func TestBedtimeAndWakeTimes(t *testing.T) {
 		t.Fatalf("past evening's estimate written: %q", v)
 	}
 
+	// Every night woke at 06:30, so that's every day's fallback.
+	if w := call(t, h, "GET", "/v1/wake-times", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"usual":{"fri":"06:30","mon":"06:30","sat":"06:30","sun":"06:30","thu":"06:30","tue":"06:30","wed":"06:30"}`) {
+		t.Fatalf("usual wakes: %d %s", w.Code, w.Body.String())
+	}
+
 	day := []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}[now.AddDate(0, 0, 1).Weekday()]
 	if w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{"`+day+`":"05:45"}}`); w.Code != 200 {
 		t.Fatalf("set wake: %d %s", w.Code, w.Body.String())

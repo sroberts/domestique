@@ -88,6 +88,9 @@
     ['sun', 'Sunday'],
   ] as const;
   let wake = $state<Record<string, string> | null>(null);
+  // What the bedtime falls back to for each day left blank: the usual wake
+  // on that kind of morning over the last two weeks.
+  let usualWake = $state<Record<string, string>>({});
   let savingWake = $state(false);
   let wakeMsg = $state('');
   // A problem with one day's time, shown under that day's field.
@@ -99,6 +102,11 @@
   const WAKE_TO = clockFmt.format(new Date(2000, 0, 1, 12, 59));
   // A time kept on one line in the narrow error under a field.
   const nb = (t: string) => t.replace(/\s/g, '\u00a0');
+  /** "06:40" written the way this device's time fields show times. */
+  const clockOn = (t: string) => {
+    const [h, m] = t.split(':').map(Number) as [number, number];
+    return clockFmt.format(new Date(2000, 0, 1, h, m));
+  };
   /** What's wrong with a day's field, or '' when it's fine (blank is fine). */
   function wakeProblem(input: HTMLInputElement): string {
     if (input.validity.badInput) return 'Unfinished. Finish it or delete it.';
@@ -121,7 +129,9 @@
   }
   async function loadWake() {
     try {
-      wake = (await getJSON<{ wake_times: Record<string, string> }>('/v1/wake-times')).wake_times;
+      const r = await getJSON<{ wake_times: Record<string, string>; usual?: Record<string, string> }>('/v1/wake-times');
+      wake = r.wake_times;
+      usualWake = r.usual ?? {};
     } catch {
       /* offline: section shows a note */
     }
@@ -331,15 +341,17 @@
     {#if wake}
       <form class="thr wake" onsubmit={saveWake} novalidate>
         {#each WAKE_DAYS as [k, name] (k)}
+          {@const usual = !wake[k] && usualWake[k] ? clockOn(usualWake[k]) : ''}
           <div class="day">
             <label>
               <span class="label">{name}</span>
               <span class="field"><input class="mono" type="time" min="03:00" max="12:59" data-day={k} bind:value={wake[k]}
-                aria-invalid={wakeErr[k] ? 'true' : undefined} aria-describedby={wakeErr[k] ? `wake-err-${k}` : undefined}
+                aria-invalid={wakeErr[k] ? 'true' : undefined} aria-describedby={wakeErr[k] ? `wake-err-${k}` : usual ? `wake-usual-${k}` : undefined}
                 oninput={(e) => recheck(e.currentTarget, k)}
                 onkeyup={(e) => recheck(e.currentTarget, k)} /></span>
             </label>
-            {#if wakeErr[k]}<p class="small err" id={`wake-err-${k}`} role="alert">{wakeErr[k]}</p>{/if}
+            {#if wakeErr[k]}<p class="small err" id={`wake-err-${k}`} role="alert">{wakeErr[k]}</p>
+            {:else if usual}<p class="small usual" id={`wake-usual-${k}`}>Usual {usual}</p>{/if}
           </div>
         {/each}
         <div class="thr-act">
@@ -647,6 +659,10 @@
   .wake .field input[aria-invalid='true'] {
     border-color: var(--danger-ink);
     box-shadow: inset 0 0 0 1px var(--danger-ink);
+  }
+  .wake .usual {
+    margin-top: var(--space-1);
+    color: var(--text-muted);
   }
   .wake .err {
     margin-top: var(--space-1);

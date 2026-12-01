@@ -113,3 +113,39 @@ func TestBedtimeSteps(t *testing.T) {
 		t.Fatalf("long since: %+v, want the full-need %s", b, b.FullBedBy)
 	}
 }
+
+// The fallback for each day is the usual wake on that kind of morning, and
+// it's the wake tonight's bedtime uses when none is set.
+func TestUsualWakes(t *testing.T) {
+	var ns []store.Sleep
+	for i := 1; i <= 14; i++ {
+		d, _ := time.ParseInLocation("2006-01-02", day(i), utc)
+		wake := "06:30"
+		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+			wake = "08:00"
+		}
+		ns = append(ns, nightsWaking(i, wake, 7.5)[i-1])
+	}
+	u := UsualWakes(ns, day(14), utc)
+	for _, k := range Weekdays {
+		want := "06:30"
+		if k == "sat" || k == "sun" {
+			want = "08:00"
+		}
+		if u[k] != want {
+			t.Errorf("%s: %q, want %q (all %v)", k, u[k], want, u)
+		}
+	}
+	// Each evening's bedtime wakes at the next morning's usual.
+	for _, eve := range []int{13, 14, 18, 19} {
+		d, _ := time.ParseInLocation("2006-01-02", day(eve), utc)
+		next := Weekdays[d.AddDate(0, 0, 1).Weekday()]
+		b := PlanBedtime(BedtimeInput{Date: day(eve), Nights: ns, Loc: utc})
+		if b.Wake != u[next] || b.WakeFrom != "usual" {
+			t.Errorf("evening %s: wakes %s (%s), want %s's usual %s", day(eve), b.Wake, b.WakeFrom, next, u[next])
+		}
+	}
+	if len(UsualWakes(nil, day(14), utc)) != 0 {
+		t.Fatal("usual wakes with no nights")
+	}
+}
