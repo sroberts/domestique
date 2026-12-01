@@ -89,6 +89,15 @@
   let wake = $state<Record<string, string> | null>(null);
   let savingWake = $state(false);
   let wakeMsg = $state('');
+  // A problem with one day's time, shown under that day's field.
+  let wakeErr = $state<Record<string, string>>({});
+  /** What's wrong with a day's field, or '' when it's fine (blank is fine). */
+  function wakeProblem(input: HTMLInputElement): string {
+    if (input.validity.badInput) return 'Finish the time, or clear it to use your usual.';
+    const t = input.value;
+    if (t && !(/^\d\d:\d\d$/.test(t) && t >= '03:00' && t <= '12:59')) return 'Pick a time between 03:00 and 12:59, or clear it.';
+    return '';
+  }
   async function loadWake() {
     try {
       wake = (await getJSON<{ wake_times: Record<string, string> }>('/v1/wake-times')).wake_times;
@@ -98,8 +107,22 @@
   }
   async function saveWake(e: SubmitEvent) {
     e.preventDefault();
-    savingWake = true;
     wakeMsg = '';
+    // Checked here, field by field, rather than by the browser's bubble,
+    // so every bad day says so under its own field and the rest are kept.
+    const inputs = [...(e.currentTarget as HTMLFormElement).querySelectorAll<HTMLInputElement>('input[data-day]')];
+    const errs: Record<string, string> = {};
+    for (const i of inputs) {
+      const p = wakeProblem(i);
+      if (p) errs[i.dataset.day!] = p;
+    }
+    wakeErr = errs;
+    const first = inputs.find((i) => errs[i.dataset.day!]);
+    if (first) {
+      first.focus();
+      return;
+    }
+    savingWake = true;
     try {
       await putJSON('/v1/wake-times', { wake_times: $state.snapshot(wake) });
       await loadWake();
@@ -272,12 +295,19 @@
     <h2 id="wake-h">Wake times</h2>
     <p class="muted small">Today's bedtime counts back from when you get up: Monday is the morning you wake on Monday. Leave a day blank to use your usual from recent nights.</p>
     {#if wake}
-      <form class="thr wake" onsubmit={saveWake}>
+      <form class="thr wake" onsubmit={saveWake} novalidate>
         {#each WAKE_DAYS as [k, name] (k)}
-          <label>
-            <span class="label">{name}</span>
-            <span class="field"><input class="mono" type="time" min="03:00" max="12:59" bind:value={wake[k]} /></span>
-          </label>
+          <div class="day">
+            <label>
+              <span class="label">{name}</span>
+              <span class="field"><input class="mono" type="time" min="03:00" max="12:59" data-day={k} bind:value={wake[k]}
+                aria-invalid={wakeErr[k] ? 'true' : undefined} aria-describedby={wakeErr[k] ? `wake-err-${k}` : undefined}
+                oninput={() => {
+                  delete wakeErr[k];
+                }} /></span>
+            </label>
+            {#if wakeErr[k]}<p class="small err" id={`wake-err-${k}`}>{wakeErr[k]}</p>{/if}
+          </div>
         {/each}
         <div class="thr-act">
           <button class="btn" type="submit" disabled={savingWake}>{savingWake ? 'Saving…' : 'Save wake times'}</button>
@@ -579,6 +609,12 @@
   .wake .field,
   .wake .field input {
     width: 100%;
+  }
+  .wake .field input[aria-invalid='true'] {
+    border-color: var(--danger-ink);
+  }
+  .wake .err {
+    margin-top: var(--space-1);
   }
   .wake .thr-act {
     grid-column: 1 / -1;

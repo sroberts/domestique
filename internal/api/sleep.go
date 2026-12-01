@@ -296,18 +296,22 @@ func (a *API) putWakeTimes(w http.ResponseWriter, r *http.Request) {
 	for _, d := range sleep.Weekdays {
 		ok[d] = true
 	}
-	out := map[string]string{}
-	for d, t := range body.WakeTimes {
+	for d := range body.WakeTimes {
 		if !ok[d] {
 			writeErr(w, http.StatusBadRequest, "unknown day "+strconv.Quote(d))
 			return
 		}
+	}
+	// In weekday order, so the error names the same day every time.
+	out := map[string]string{}
+	for _, d := range sleep.Weekdays {
+		t := body.WakeTimes[d]
 		if t == "" {
 			continue
 		}
 		c, err := time.Parse("15:04", t)
 		if err != nil || len(t) != 5 || c.Hour() < 3 || c.Hour() > 12 {
-			writeErr(w, http.StatusBadRequest, "wake times are HH:MM, between 03:00 and 12:59")
+			writeErr(w, http.StatusBadRequest, d+": wake times are HH:MM, between 03:00 and 12:59")
 			return
 		}
 		out[d] = t
