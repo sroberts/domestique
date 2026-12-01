@@ -159,6 +159,9 @@
   /* Touch: workout actions are at least 56px for sweaty hands */
   --tap-min: 3.5rem;
   --action-height: 4rem;
+  /* What the fixed action bar covers: its button, its padding, and 16px
+     clear above it, so nothing on the page sits right against it. */
+  --action-clear: calc(var(--action-height) + var(--space-3) * 2 + var(--space-4));
 
   /* Motion: state changes only */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
