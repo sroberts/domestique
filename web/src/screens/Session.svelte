@@ -513,7 +513,7 @@
   }
   .end {
     margin-left: calc(var(--space-2) * -1);
-    min-height: 2.75rem;
+    min-height: var(--control-h);
   }
   .elapsed {
     font-size: var(--size-small);
@@ -537,7 +537,7 @@
     visibility: hidden;
   }
   .cue-toggle {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     margin-left: calc(var(--space-2) * -1);
     font-size: var(--size-small);
     text-decoration: underline;

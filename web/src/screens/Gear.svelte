@@ -671,7 +671,7 @@
     font-size: var(--size-small);
   }
   .p-dist .num {
-    font-size: 1.375rem;
+    font-size: calc(var(--size-body) * 1.375);
   }
   .p-status {
     grid-column: 1 / -1;
@@ -822,7 +822,7 @@
   .f input:not([type='checkbox']),
   .f select {
     width: 100%;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: 0 var(--space-3);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-m);

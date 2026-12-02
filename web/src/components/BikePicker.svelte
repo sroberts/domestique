@@ -113,7 +113,7 @@
     flex: 1 1 14rem;
   }
   select {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     max-width: 100%;
     padding: 0 var(--space-3);
     border: 1px solid var(--line-strong);

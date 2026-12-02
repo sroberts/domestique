@@ -176,7 +176,7 @@
   }
   .example {
     width: 100%;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: var(--space-2) var(--space-3);
     text-align: left;
     font: inherit;

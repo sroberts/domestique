@@ -50,7 +50,7 @@
     }
     .inner.session :global(.btn-primary) {
       min-height: calc(var(--action-height) * 1.25);
-      font-size: 1.5rem;
+      font-size: calc(var(--size-body) * 1.5);
     }
   }
   @media (min-width: 900px) {
