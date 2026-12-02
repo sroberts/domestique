@@ -15,10 +15,10 @@
 
 <style>
   .spacer {
-    height: calc(var(--action-height) + var(--space-6) + env(safe-area-inset-bottom));
+    height: calc(var(--action-clear) + env(safe-area-inset-bottom));
   }
   .spacer.tabs {
-    height: calc(var(--action-height) + var(--space-6) + var(--tabbar-h) + env(safe-area-inset-bottom));
+    height: calc(var(--action-clear) + var(--tabbar-h) + env(safe-area-inset-bottom));
   }
   .bar.tabs {
     bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
@@ -46,7 +46,7 @@
       max-width: calc(46rem - 2 * var(--gutter));
     }
     .spacer.session {
-      height: calc(var(--action-height) * 1.25 + var(--space-6) + env(safe-area-inset-bottom));
+      height: calc(var(--action-clear) + var(--action-height) * 0.25 + env(safe-area-inset-bottom));
     }
     .inner.session :global(.btn-primary) {
       min-height: calc(var(--action-height) * 1.25);
