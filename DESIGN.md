@@ -197,6 +197,7 @@ It explicitly rejects Strava's orange, social feeds, kudos and leaderboards; neo
   - The primary action and the active plate are the theme's ink (`--op-text`, labelled `--op-bg`), not its accent. The accent only marks: the rest bar, the plate ring, a radio, a hairline. Focus is `--op-focus`.
   - Every text, numerals included, is in `--op-font-sans`, and code in `--op-font-mono`. When the theme's face is monospace, `data-outpost-mono` lets the tab bar, chips and headlines tighten so the layout holds.
   - Corners follow `--op-radius` (small things take half), square or round. Functional shapes (dots, meters, chart bars) keep their own.
+  - Sizes are the theme's too: body text is `--op-text-base` at `--op-leading`, each size takes the nearest step of its scale (sm, lg, xl, 2xl) and the rest keep their proportion to the body (labels never under 12px), headings weigh `--op-weight-strong`, the spacing scale is multiples of `--op-space`, and everyday buttons and inputs are `--op-control-height` tall (never under 44px on a touch screen). Workout actions keep their 56px and 64px, and the page gutter and widths stay Domestique's.
   - Data colours stay Domestique's: recovery, sport, zones, sleep, fitness, fatigue and power, and go and stop. They are kept apart from the theme's accent.
   - Without a theme (no Outpost, or `theme.css` 404s) Domestique looks exactly as described here.
 
