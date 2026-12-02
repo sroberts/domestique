@@ -4,14 +4,20 @@
   /** column: on wide screens, sit under the main column of a two-column page
    * (Today) instead of straddling the gap between them. */
   /** session: match the live session's tablet scale. */
-  let { children, column = false, session = false }: { children: Snippet; column?: boolean; session?: boolean } = $props();
+  /** label: the landmark's name, so a screen reader can jump to the action. */
+  let {
+    children,
+    column = false,
+    session = false,
+    label = 'Actions',
+  }: { children: Snippet; column?: boolean; session?: boolean; label?: string } = $props();
 </script>
 
 <!-- The one action for this state, in the bottom thumb zone. -->
 <div class="spacer" class:tabs={router.chrome} class:session aria-hidden="true"></div>
-<div class="bar" class:tabs={router.chrome}>
+<section class="bar" class:tabs={router.chrome} aria-label={label}>
   <div class="inner" class:column class:session><div class="stack">{@render children()}</div></div>
-</div>
+</section>
 
 <style>
   .spacer {

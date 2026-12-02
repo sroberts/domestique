@@ -427,7 +427,7 @@
 
   {#snippet key()}<kbd class="key" aria-hidden="true">Space</kbd>{/snippet}
 
-  <ActionBar session>
+  <ActionBar session label="Session controls">
     {#if c.phase === 'ready'}
       <button class="btn btn-primary btn-go" onclick={start} disabled={busy} aria-keyshortcuts="Space">Start set{@render key()}</button>
     {:else if c.phase === 'active'}
