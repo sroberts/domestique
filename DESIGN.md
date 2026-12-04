@@ -290,12 +290,12 @@ The current set number, painted like a race number pinned to a jersey.
 
 ### Segments and Switches
 Used for choosing a view, such as the Combined / per-recording switch on an activity.
-- **Style:** 56px tall, raised-surface background, 1px strong outline, 6px corners, small Public Sans text. They wrap onto further rows rather than scroll.
+- **Style:** 56px tall, surface background, 1px strong outline, 6px corners, small Public Sans text. They wrap onto further rows rather than scroll.
 - **Selected:** inverted to a bone fill with graphite text, weight 600, and exposed as `aria-pressed`.
 
 ### Range Pickers
-Used for picking one of a few ranges or filters: the weeks on Sleep and Trends, the Activities filter, the export presets, a ride's kind.
-- **Style:** one joined strip, 44px tall like every other everyday control: a single 1px strong outline with 6px corners, 1px rules between the options, a transparent background, and small or label-size text at weight 600, in dust (the ride sheet's Indoor / Outdoor keeps bone).
+Used for picking one of a few ranges or filters: the spans on Sleep (weeks) and Trends (months), the Activities filter, the export presets, a ride's kind.
+- **Style:** one joined strip, 44px tall like every other everyday control: a single 1px strong outline with 6px corners, 1px rules between the options, a transparent background, and text at weight 600 in dust: label size on Sleep and Trends, small on the Activities filter and export presets. The ride sheet's Indoor / Outdoor is the exception, in body-size bone text.
 - **Selected:** a bone fill with graphite text. The strip is a `radiogroup` and each option a `radio`, so the choice is read as one of a set.
 
 ### Recovery Slab (signature)
