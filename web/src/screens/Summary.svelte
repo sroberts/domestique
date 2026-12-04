@@ -510,7 +510,7 @@
   .summary {
     max-width: var(--page-narrow);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   @media (min-width: 900px) {
     .summary {
@@ -572,7 +572,7 @@
   .notice {
     margin-top: var(--space-4);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }
@@ -584,8 +584,8 @@
     justify-content: space-between;
     margin: var(--space-5) 0 0;
     padding: var(--space-3) 0;
-    border-top: 1px solid var(--line-strong);
-    border-bottom: 1px solid var(--line);
+    border-top: var(--edge-w) solid var(--line-strong);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .strip div {
     display: grid;
@@ -658,7 +658,7 @@
     gap: var(--space-2);
     margin-top: var(--space-4);
     padding-top: var(--space-4);
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
   }
   .empty-h {
     font-size: var(--size-body);
@@ -731,7 +731,7 @@
   .tr.th {
     cursor: default;
     padding-bottom: var(--space-1);
-    border-bottom: 1px solid var(--line-strong);
+    border-bottom: var(--edge-w) solid var(--line-strong);
     border-radius: 0;
       margin: 0;
     padding-left: 0;
@@ -744,7 +744,7 @@
     background: var(--band-active);
   }
   .tr:focus-visible {
-    outline-offset: -2px;
+    outline-offset: calc(var(--focus-w) * -1);
   }
   .r {
     text-align: right;
@@ -754,7 +754,7 @@
     font-weight: 600;
     font-size: var(--size-small);
     padding: var(--space-3) 0 var(--space-1);
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
     margin-bottom: var(--space-1);
   }
   .ex-in {
@@ -833,14 +833,15 @@
     width: 100%;
     max-width: 35rem;
     padding: 0;
-    border: 1px solid var(--line-strong);
+    border: var(--rule-w) solid var(--layer-edge);
     border-bottom: 0;
     border-radius: var(--radius-m) var(--radius-m) 0 0;
-    background: var(--surface);
+    background: var(--layer);
     color: var(--text);
+    box-shadow: var(--shadow-sheet);
   }
   .sheet::backdrop {
-    background: rgb(0 0 0 / 0.55);
+    background: var(--overlay);
   }
   .sheet-inner {
     display: grid;
@@ -872,14 +873,14 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .preview li {
     display: flex;
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .preview .mono {
     font-size: var(--size-small);

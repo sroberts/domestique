@@ -148,7 +148,7 @@
   .page {
     max-width: var(--page-narrow);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   .top {
     display: flex;
@@ -182,7 +182,7 @@
     font: inherit;
     color: var(--text);
     background: transparent;
-    border: 1px solid var(--line);
+    border: var(--rule-w) solid var(--line);
     border-radius: var(--radius-m);
     cursor: pointer;
   }
@@ -211,7 +211,7 @@
     margin-top: var(--space-2);
     padding: var(--space-3) var(--space-4);
     background: var(--surface-raised);
-    border: 1px solid var(--line);
+    border: var(--rule-w) solid var(--line);
     border-radius: var(--radius-m);
   }
   .a.unsure {
@@ -267,7 +267,7 @@
     width: 100%;
     min-height: 3rem;
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--text);

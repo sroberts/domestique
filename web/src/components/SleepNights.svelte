@@ -126,8 +126,8 @@
     outline: none; /* a tap picks a night; only the keyboard gets the ring */
   }
   svg:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 4px;
+    outline: var(--focus-w) solid var(--focus);
+    outline-offset: calc(var(--focus-off) + 2px);
   }
   svg {
     display: block;

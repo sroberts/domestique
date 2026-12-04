@@ -244,7 +244,7 @@
   .page {
     max-width: var(--page-list);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   @media (min-width: 900px) {
     .page {
@@ -272,7 +272,7 @@
   .notice {
     margin-top: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }
@@ -285,7 +285,7 @@
   .block {
     margin-top: var(--space-6);
     padding-top: var(--space-4);
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
   }
   .night {
     margin-top: var(--space-4);
@@ -339,8 +339,8 @@
     gap: var(--space-3) var(--space-4);
     margin: var(--space-4) 0 0;
     padding: var(--space-3) 0;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   @media (min-width: 640px) {
     .stats:not(.two) {
@@ -380,7 +380,7 @@
   }
   .seg {
     display: inline-flex;
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     overflow: hidden;
   }
@@ -396,22 +396,22 @@
     cursor: pointer;
   }
   .seg button + button {
-    border-left: 1px solid var(--line-strong);
+    border-left: var(--edge-w) solid var(--line-strong);
   }
   .seg button.on {
     background: var(--text);
     color: var(--bg);
   }
   .seg button:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
+    outline: var(--focus-w) solid var(--focus);
+    outline-offset: calc(var(--focus-w) * -1);
   }
   .cmp {
     margin: 0;
   }
   .row {
     padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .row:first-child {
     padding-top: 0;
@@ -453,7 +453,7 @@
   .ev th,
   .ev td {
     padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
     text-align: right;
     font-weight: 400;
   }

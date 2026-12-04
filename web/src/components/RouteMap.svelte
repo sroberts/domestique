@@ -185,14 +185,14 @@
     height: 16rem;
     margin: 0 calc(var(--gutter) * -1);
     background: var(--surface);
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   @media (min-width: 640px) {
     .map {
       height: 22rem;
       margin: 0;
-      border: 1px solid var(--line);
+      border: var(--rule-w) solid var(--line);
       border-radius: var(--radius-m);
       overflow: hidden;
     }
@@ -214,7 +214,7 @@
     margin: 0;
     padding: var(--space-1) var(--space-2);
     background: var(--surface-raised);
-    border: 1px solid var(--line);
+    border: var(--rule-w) solid var(--line);
     border-radius: var(--radius-s);
     font-size: var(--size-small);
     color: var(--text);

@@ -16,11 +16,11 @@
   <span class="label head" aria-hidden="true">{unit || label}</span>
   <div class="stepper">
   <button class="step" aria-label={`Fewer ${label.toLowerCase()}`} disabled={!canDecrease} onclick={() => onstep(-1)}>
-    <Minus size={24} strokeWidth={2.25} aria-hidden="true" />
+    <Minus size={24} strokeWidth={2.25} aria-hidden="true" data-icon-fixed />
   </button>
   <output class="value" aria-live="polite"><span class="num">{value}</span><span class="visually-hidden"> {unit || label}</span></output>
   <button class="step" aria-label={`More ${label.toLowerCase()}`} onclick={() => onstep(1)}>
-    <Plus size={24} strokeWidth={2.25} aria-hidden="true" />
+    <Plus size={24} strokeWidth={2.25} aria-hidden="true" data-icon-fixed />
   </button>
   </div>
 </div>
@@ -38,10 +38,11 @@
     display: grid;
     grid-template-columns: var(--tap-min) minmax(0, 1fr) var(--tap-min);
     align-items: stretch;
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     min-height: var(--tap-min);
     background: var(--surface);
+    box-shadow: var(--shadow-control);
   }
   .step {
     display: grid;
@@ -61,10 +62,10 @@
     cursor: default;
   }
   .step:first-child {
-    border-right: 1px solid var(--line);
+    border-right: var(--rule-w) solid var(--line);
   }
   .step:last-child {
-    border-left: 1px solid var(--line);
+    border-left: var(--rule-w) solid var(--line);
   }
   .value {
     display: grid;

@@ -64,9 +64,9 @@
     padding: var(--space-1) 0;
     list-style: none;
     background: var(--surface-raised);
-    border: 1px solid var(--line-strong);
+    border: var(--rule-w) solid var(--layer-edge);
     border-radius: var(--radius-m);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+    box-shadow: var(--shadow-menu);
   }
   .menu a {
     display: grid;
@@ -80,7 +80,7 @@
     background: var(--band);
   }
   .menu li + li a {
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .m-label {
     font-weight: 600;

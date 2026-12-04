@@ -75,7 +75,7 @@
     justify-content: space-between;
     gap: var(--space-2);
     padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .name {
     font-weight: 600;

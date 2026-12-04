@@ -82,7 +82,7 @@
     margin: var(--space-3) 0;
     padding: var(--space-3) var(--space-4);
     background: var(--surface-raised);
-    border: 1px solid var(--line);
+    border: var(--rule-w) solid var(--line);
     border-radius: var(--radius-m);
   }
   .who {
