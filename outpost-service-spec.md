@@ -618,10 +618,18 @@ A service conforms when all of these are true.
 - [ ] Links `/.outpost/theme.css` from its own host, before its own stylesheet, and serves nothing there itself
 - [ ] Gives every `--op-*` it reads a fallback, so it looks right with no Outpost
 - [ ] Fills its primary action with `--op-text`, labelled `--op-bg`, and keeps the accent for marks
-- [ ] Draws focus with `--op-focus`, never the accent
+- [ ] Draws focus with `--op-focus`, never the accent, as an outline of `--op-focus-width` offset by `--op-focus-offset`
+- [ ] Takes borders, shadows and the dialog scrim from `--op-border-width`, `--op-shadow-1`, `--op-shadow-2` and `--op-overlay`, and sets a floating layer on `--op-surface-raised` with a rule, so it stands off in a flat theme
 - [ ] Uses the danger tokens only for broken, destructive or alarming, with `--op-danger-plate` and `--op-on-danger` for fills
 - [ ] Lets the theme's fonts, colours and corners win, and keeps only colours that encode data as its own
 - [ ] Reads the rendition and the mode as §18 says, and looks right in both renditions of every theme
+- [ ] Sizes text from the type scale and spaces from `--op-space`, and looks right at both densities
+- [ ] Draws icons in outline with `currentColor`, sized and stroked from the `--op-icon-*` tokens, each with a word
+- [ ] Times its transitions with `--op-duration-fast`, `--op-duration` and `--op-ease`, never waits on `transitionend`, and stops any other motion under `prefers-reduced-motion: reduce`
+
+**Frame** (if it has a web interface, §18)
+- [ ] SHOULD link back to the portal from every page, at the start, from `portal.url` in `/.outpost/frame.json` rather than a hard-coded URL
+- [ ] SHOULD show the signed-in user and sign-out at the end, posting to `sign_out.url`
 
 **Logging**
 - [ ] Logs to stdout and stderr only
@@ -1478,7 +1486,8 @@ them), same-origin with your pages (so a `style-src 'self'` CSP allows the
 stylesheet), and revalidated on each load by `ETag`, so a theme the operator
 changes reaches you without a cache to clear. A request with an identity
 also carries `X-Outpost-Theme: <name>; mode=<mode>`, for a server that wants
-to choose something before it renders.
+to choose something before it renders. Parameters may be added after
+`mode`, so read the ones you know and ignore the rest.
 
 **When it's absent:** with the gateway off, or a service run outside
 Outpost, the paths don't exist. Declare your own values as the fallback, so
@@ -1539,6 +1548,15 @@ for something else breaks under the theme it wasn't tried in.
   them from the tokens where one fits (`--op-ok`, `--op-warn`,
   `--op-text-dim`), check the rest against both renditions, and keep them apart
   from the theme's accent.
+- **Sizes come from the theme too.** Set body text in `--op-text-base`
+  with `--op-leading`, and step up and down the scale (`--op-text-sm` to
+  `--op-text-2xl`) rather than picking sizes of your own; weight headings
+  with `--op-weight-strong`. Space in multiples of `--op-space`
+  (`calc(var(--op-space) * 3)`), and make buttons and inputs
+  `--op-control-height` tall, so a row of them lines up. Your layout stays
+  yours: the theme sets the sizes, not where things go. Every size is in
+  `rem`, so a viewer's larger default font still enlarges your pages; don't
+  undo that with a fixed `font-size` on `html`.
 - **Which rendition you got.** In the dark rendition the stylesheet's
   computed `color-scheme` is `dark`; in the light one it's `light`, or
   `light dark` when the mode is `auto`. That tells you the rendition, not
@@ -1572,12 +1590,71 @@ for something else breaks under the theme it wasn't tried in.
 | `--op-font-mono` | what machines read back: ids, code, addresses |
 | `--op-radius` | corners of buttons, inputs and cards |
 | `--op-radius-pill` | corners of pill controls (may be square in some themes) |
+| `--op-text-base` | body text; the type scale steps from it |
+| `--op-text-sm` | captions and metadata, one step down (never under 12px unless the operator sets it) |
+| `--op-text-lg` | a lead, or a list item's title, one step up |
+| `--op-text-xl` | a section heading |
+| `--op-text-2xl` | a page heading |
+| `--op-text-ratio` | the scale's step, a plain number, for an app that needs another |
+| `--op-leading` | body line height, a plain number |
+| `--op-weight-strong` | the weight of headings and emphasis |
+| `--op-space` | the spacing unit; multiply it |
+| `--op-control-height` | the height of buttons and inputs |
+| `--op-density` | `comfortable` or `compact`, the density these sizes come from |
+| `--op-border-width` | the weight of borders and rules; may be `0px` |
+| `--op-shadow-1` | a `box-shadow` for a raised control, or `none` |
+| `--op-shadow-2` | a `box-shadow` for a floating layer (a menu, popover or dialog), or `none` |
+| `--op-overlay` | the scrim behind a dialog, a colour with alpha |
+| `--op-focus-width` | the focus ring's width, at least 2px |
+| `--op-focus-offset` | the gap between the focus ring and what it rings |
+| `--op-duration-fast` | how long a hover or press takes |
+| `--op-duration` | how long something entering or leaving takes: a menu, a toast, a panel |
+| `--op-ease` | the curve for both |
+| `--op-icon-size` | an icon's size, in `em` of the text beside it |
+| `--op-icon-stroke` | an icon's line width, a plain number on a 24-unit grid |
+| `--op-icon-join` | an icon's corners: `round` or `miter` |
+| `--op-icon-cap` | an icon's line ends: `round` or `square` |
+
+A theme has a density. **Comfortable** is full-size text (16px at the
+browser's default) and 44px controls, the touch target. **Compact** is
+14px text and 32px controls, for a desk. Each preset has its own, and the
+operator may choose one for every preset. Sizes are the same in both
+renditions unless the operator overrides one in only one of them.
+
+Some themes are flat: their shadows are `none`. So a floating layer always
+takes `--op-surface-raised` and a `--op-border-width` border in `--op-rule`,
+and adds `--op-shadow-2`; then it stands off in every theme, and you never
+need to test for `none`. Keep a field's or a control's own edge at least
+1px (`max(var(--op-border-width), 1px)`), since a theme may set the hairline
+to `0px`. Draw focus as an outline of `--op-focus-width` in `--op-focus`,
+offset by `--op-focus-offset`.
+
+Motion is for a change of state: something appearing, moving, or
+answering a press. Don't animate for decoration, and never loop. Time every
+transition with `--op-duration-fast` or `--op-duration` and `--op-ease`.
+They're `0ms` for a viewer who asked their device for reduced motion, and
+may be `0ms` in a theme, so a transition that takes no time fires no
+`transitionend`: never wait on one to finish an action. An animation the
+durations can't reach (a `@keyframes` spinner, a scroll) stops under
+`prefers-reduced-motion: reduce` on your own.
+
+Draw icons as inline SVG, or from a sprite on your own host, in outline:
+`fill: none; stroke: currentColor`, sized `var(--op-icon-size)` square,
+with `stroke-linejoin: var(--op-icon-join)` and `stroke-linecap:
+var(--op-icon-cap)`. `--op-icon-stroke` is in units of a 24-unit grid; on
+a 24-unit `viewBox` use it as it is, and on another grid scale it, for
+16 units `calc(var(--op-icon-stroke) * 16 / 24)`. An icon takes the colour
+of the text beside it, or its role's (`--op-danger-ink` on a destructive
+button), never the accent by default, and is never the only label: give
+it a word, visible or for a screen reader. Never draw an icon as an emoji
+or a Unicode glyph, which takes neither the stroke nor the colour.
 
 Every theme meets WCAG AA for `--op-text`, `--op-text-dim` and
 `--op-danger-ink` on `--op-bg`, for the `on-` pairs on their fills, and for
 `--op-bg` on `--op-text`; `--op-accent`, `--op-focus` and `--op-field-edge`
 reach 3:1 on `--op-bg`. Nothing is promised on the surfaces, so check any
-pair you set there. `--op-radius` and `--op-radius-pill` are always lengths
+pair you set there. `--op-radius`, `--op-radius-pill`, the `--op-text-*` sizes, `--op-space`,
+`--op-control-height`, `--op-border-width` and the `--op-focus-*` lengths are always lengths
 with a unit, `0px` included, so they work in `calc()`.
 Tokens may be added; one is never renamed or removed without a new
 contract revision. Fonts are names only: nothing is fetched, so a font
@@ -1586,7 +1663,7 @@ the viewer doesn't have falls back down its list.
 `theme.json` looks like this:
 
 ```json
-{"name": "paper", "mode": "auto",
+{"name": "paper", "mode": "auto", "density": "comfortable",
  "tokens": ["bg", "surface", "…"],
  "light": {"bg": "#ffffff", "…": "…"},
  "dark":  {"bg": "#1c1e22", "…": "…"}}
@@ -1595,3 +1672,247 @@ the viewer doesn't have falls back down its list.
 `mode` is `auto` (follow the viewer's device), `light` or `dark`. A native
 or terminal client following its own platform's appearance takes the
 rendition that matches when the mode is `auto`, and the named one otherwise.
+A terminal client can't use the sizes, but can read `density` to choose
+between a roomy layout and a tight one.
+
+### Linking back to the portal
+
+The theme makes apps look alike; the frame makes them work alike. Your
+layout stays yours, but the edges of a page are where someone looks for the
+way out, so put the same things there that every other app does:
+
+- **At the start:** your app's name, and a link home to the portal. The
+  name can be the link, or the link can be a small "← apps" ahead of it;
+  either way, one tap takes the user back to the catalog.
+- **At the end:** who is signed in, and sign-out. Show the display name, or
+  the username when there's none.
+- **On a phone:** keep the name and the way home in view at the start of a
+  single bar; fold your own navigation and the user's name and sign-out into
+  one menu at the end. Make each tap target `--op-control-height` tall.
+
+Don't hard-code any of it. On your own host, behind the gateway, the gateway
+serves `/.outpost/frame.json`:
+
+```json
+{"portal": {"name": "Outpost", "url": "https://outpost.example.ts.net/"},
+ "app": {"name": "tasking", "title": "Tasking"},
+ "user": {"username": "alice", "name": "Alice Liddell"},
+ "sign_out": {"url": "/.outpost/logout", "method": "POST"}}
+```
+
+| Field | |
+|---|---|
+| `portal.name` | the operator's name for their Outpost, for the link's label |
+| `portal.url` | the catalog's absolute URL, for the link home |
+| `app.name` | your service's name |
+| `app.title` | your manifest's `title`, or the name; what the catalog calls you |
+| `user.username` | as `X-Outpost-User` |
+| `user.name` | as `X-Outpost-Name`; may be empty |
+| `sign_out.url` | where to post a sign-out; same-origin, on your host |
+| `sign_out.method` | always `POST`: sign-out is a form, never a link |
+
+It's same-origin, read-only (`GET` or `HEAD`), and `Cache-Control:
+no-store`, since it describes whoever is asking. Fetch it from your pages
+with the browser's cookies, or read the same identity from the headers on
+your server and only the `portal` and `app` fields from here. Who it names
+comes from the gateway's own session, after the inbound `X-Outpost-*` strip,
+and only when the same request would have reached you with that identity;
+a client can't choose it.
+
+With no session, on a public path or your own sign-in-free error page,
+it's still served, with `user` and `sign_out` `null`: link home, and show
+no user. An access token is refused there, as everywhere under
+`/.outpost/`: a client with a token is not a page that draws a header.
+Fields may be added; read the ones you know.
+
+**When it's absent:** with the gateway off, or outside Outpost, there's no
+portal to go back to. Leave the link out, rather than guessing at one.
+
+An app with no web pages (a TUI, an MCP server) has no frame, and this
+doesn't apply. A proxied app that wasn't written for Outpost can ignore it:
+nothing changes for it, and the gateway never adds a bar to its pages.
+
+---
+
+## 19. Using the event bus
+
+Outpost embeds a NATS server with JetStream so apps can publish and react to
+durable app-to-app events without running an extra broker. Events use the
+CloudEvents 1.0 JSON structured envelope, retain for 7 days, and move to a
+dead-letter stream (`outpost.dlq.<app>`) after 5 failed deliveries (the
+operator's `[bus] max_deliver`), or at once when you refuse one with a reason
+(see §5).
+
+### 1. Declare in the manifest
+
+Declare the events your app publishes (relative to `outpost.<app>.`) and the
+full subjects it subscribes to in `services/<app>.toml`:
+
+```toml
+[bus]
+publishes = [
+  "workout.moved",
+  "workout.created",
+]
+subscribes = [
+  "outpost.span.proposal.accepted",
+  "outpost.span.block.moved",
+]
+```
+
+Outpost validates these declarations on `outpost apply`, provisions one durable
+pull consumer per subscription on stream `OUTPOST`, and mints a NATS
+credentials file granting exactly those rights. Undeclared subscriptions and
+dynamic consumers are rejected by the broker.
+
+### 2. Get connection details
+
+Outpost injects three environment variables into every managed app when the
+bus is running:
+
+```text
+OUTPOST_BUS_URL=nats://127.0.0.1:47904
+OUTPOST_BUS_CREDS=/path/to/creds/<app>.creds
+OUTPOST_APP=<app>
+```
+
+Keep the credentials path private and do not log its contents. When
+`OUTPOST_BUS_URL` is unset, carry on without the event bus.
+
+### 3. Event envelope and subjects
+
+Subjects follow `outpost.<app>.<object>.<action>` (for example
+`outpost.domestique.workout.moved`), with at most two more words after the
+action; the bus keeps nothing shorter or longer, so such a publish fails.
+`outpost.dlq.*` is reserved for dead letters. An event is at most 1 MiB
+unless the operator raises it (see below).
+Payloads use CloudEvents 1.0 in JSON structured mode:
+
+| Field | Use |
+| --- | --- |
+| `specversion` | `"1.0"` |
+| `id` | Unique event ID; consumers deduplicate on it |
+| `source` | Publishing app, for example `outpost/domestique` |
+| `type` | `outpost.<app>.<object>.<action>.<version>`, for example `outpost.domestique.workout.moved.v1` |
+| `time` | RFC 3339 timestamp |
+| `subject` | Object ID the event concerns |
+| `datacontenttype` | `application/json` |
+| `data` | Event payload |
+| `outpostuser` | Extension: Outpost user who owns the event; consumers filter on it |
+
+Schema versions live in the `type` suffix (`.v1`, `.v2`). Breaking changes
+require a new version; publishers emit both versions during migration.
+
+### 4. Publish
+
+```go
+nc, err := nats.Connect(
+    os.Getenv("OUTPOST_BUS_URL"),
+    nats.UserCredentials(os.Getenv("OUTPOST_BUS_CREDS")),
+)
+js, err := jetstream.New(nc)
+
+ev := map[string]any{
+    "specversion":     "1.0",
+    "id":              uuid.NewString(),
+    "source":          "outpost/" + os.Getenv("OUTPOST_APP"),
+    "type":            "outpost.domestique.workout.moved.v1",
+    "time":            time.Now().UTC().Format(time.RFC3339),
+    "subject":         workoutID,
+    "datacontenttype": "application/json",
+    "outpostuser":     userID,
+    "data":            payload,
+}
+body, _ := json.Marshal(ev)
+_, err = js.Publish(ctx, "outpost.domestique.workout.moved", body, jetstream.WithMsgID(ev["id"].(string)))
+```
+
+Keep each event small. One event, envelope included, may be at most 1 MiB
+unless the operator changes `[bus] max_event_kb`, and a larger publish fails
+with an error rather than being stored. Put a reference to bulky data in the
+event, not the data itself.
+
+To send a push notification through the shared notification service (§17) over
+the bus, publish a CloudEvent under `outpost.<app>.notification.created` with
+`outpostuser` set to the recipient username (or `data.to` for multiple users)
+and `data` matching §17's notification JSON (`title`, `body`, `path`, `tag`,
+`urgency`, etc.).
+
+### 5. Subscribe
+
+For each subject in `[bus].subscribes`, Outpost provisions a durable pull
+consumer named `<app>-<subject-without-outpost-prefix>` (with `.` replaced by
+`-`, `*` by `any`, and `>` by `all`). For example, `span` subscribing to
+`outpost.domestique.workout.moved` binds to consumer
+`span-domestique-workout-moved`:
+
+```go
+cons, err := js.Consumer(ctx, "OUTPOST", "span-domestique-workout-moved")
+cc, err := cons.Consume(func(m jetstream.Msg) {
+    var e struct {
+        ID          string          `json:"id"`
+        Type        string          `json:"type"`
+        OutpostUser string          `json:"outpostuser"`
+        Data        json.RawMessage `json:"data"`
+    }
+    if err := json.Unmarshal(m.Data(), &e); err != nil {
+        _ = m.Nak()
+        return
+    }
+    if seen(e.ID) {
+        _ = m.Ack()
+        return
+    }
+    if err := handle(e); err != nil {
+        _ = m.Nak()
+        return
+    }
+    markSeen(e.ID)
+    _ = m.Ack()
+})
+```
+
+`Nak` asks for the event again later; after the last try it becomes a dead
+letter. When an event can never succeed, refuse it outright with
+`m.TermWithReason("why")`: it goes to the dead letters at once, and the
+reason is shown there to the operator deciding whether to replay it. A bare
+`m.Term()` drops the event without a trace, so keep it for events you mean
+to discard. Write the reason for an admin: short, saying what was wrong
+("unknown workout 7"), with no secrets or anyone's private data, since it's
+kept with the dead letter for as long as the bus keeps events.
+
+You have 30 seconds to `Ack` a delivered event; after that it's delivered
+again, and the retry counts as a try. For longer work, call
+`m.InProgress()` now and then to reset the clock.
+
+An admin can replay a dead letter (from the Event bus page, the CLI, the
+TUI, the API or MCP). The event goes back on its original subject exactly as
+it was sent, with the same CloudEvents `id`, to **every** app subscribed to
+that subject, not only yours, with an `Outpost-Replayed-From-DLQ` header
+naming the dead letter. Deduplicating on `id` (rule 1 below) is what keeps
+the apps that already handled it from handling it twice.
+
+### 6. Rules for every client
+
+1. **Deduplicate on CloudEvents `id`, per publishing app:** delivery is at-least-once; record processed IDs in your app's own database, keyed by the app the subject names (`outpost.<app>.…`) as well as the `id`. An `id` is whatever its publisher wrote, so an app that has seen another's could otherwise publish it first and have the real event skipped.
+2. **Filter on `outpostuser`:** users are not isolated at the subject level; never act on another user's objects.
+3. **Ack only after the side effect commits:** crash or error before committing must result in redelivery.
+4. **Ignore unknown versions:** never crash on a `.v2` or unrecognized `type`.
+5. **Publish only under your own prefix:** Outpost enforces `outpost.<app>.>` in NATS credentials. To get the bus at all, an app's name must be letters, digits, `-` or `_` (and not `dlq`), since it becomes a subject token.
+6. **Trust the subject, not the envelope, for who published:** Outpost enforces only the `<app>` token of the subject. `source`, `type` and `outpostuser` are what the publisher wrote, and an admin's test events (`outpost bus publish`, the Event bus page) can be published on any app's subject. Act on `outpostuser` only as far as you trust the app the subject names to say who it was for.
+7. **Re-read the credentials file on reconnect:** Outpost mints new credentials when the daemon restarts and when your `[bus]` table changes; the old ones stop working. `nats.UserCredentials(path)` already reads the file each time it connects.
+
+### 7. Testing
+
+Go apps can use `github.com/sroberts/outpost/pkg/bustest` to run publish and
+subscribe tests against an in-process JetStream bus with real credentials and
+DLQ routing, without a running Outpost daemon:
+
+```go
+b := bustest.Start(t,
+    bustest.App{Name: "domestique", Publishes: []string{"workout.moved"}},
+    bustest.App{Name: "span", Subscribes: []string{"outpost.domestique.workout.moved"}},
+)
+_, domJS := b.Connect(t, "domestique")
+_, spanJS := b.Connect(t, "span")
+```
