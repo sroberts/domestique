@@ -17,3 +17,10 @@ public_paths = ["/v1/webhooks/whoop", "/v1/webhooks/wahoo"]
 # a DOMESTIQUE_*_CLIENT_SECRET set directly is refused at start.
 # Folders are watched for new FIT files.
 env = { DOMESTIQUE_WHOOP_CLIENT_ID = "", DOMESTIQUE_WHOOP_CLIENT_SECRET_FILE = "~/.config/domestique/whoop-secret", DOMESTIQUE_WAHOO_CLIENT_ID = "", DOMESTIQUE_WAHOO_CLIENT_SECRET_FILE = "~/.config/domestique/wahoo-secret", DOMESTIQUE_WATCH_DIRS = "~/Dropbox/Apps/WahooFitness:~/Documents/Zwift/Activities" }
+
+# The event bus (outpost-service-spec.md §19, docs/bus.md): a card for each
+# planned ride and strength session, and moving a plan when its time block
+# moves to another day in Span.
+[bus]
+publishes  = ["card.changed", "card.deleted"]
+subscribes = ["outpost.span.block.moved"]

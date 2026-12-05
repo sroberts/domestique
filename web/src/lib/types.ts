@@ -606,6 +606,8 @@ export type RideIntensity = 'recovery' | 'endurance' | 'tempo' | 'threshold' | '
 
 /** A bike ride planned for a day (one per day, beside any lift). */
 export interface RidePlan {
+  /** Stays with the ride when it moves to another day; set by the server. */
+  id?: string;
   date: string;
   name: string;
   kind: 'indoor' | 'outdoor';

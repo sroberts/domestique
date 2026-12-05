@@ -32,6 +32,56 @@ func (a *API) registerRides(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/ride-plans/{date}", a.getRidePlan)
 	mux.HandleFunc("PUT /v1/ride-plans/{date}", a.putRidePlan)
 	mux.HandleFunc("DELETE /v1/ride-plans/{date}", a.deleteRidePlan)
+	mux.HandleFunc("POST /v1/ride-plans/{date}/move", a.moveRidePlan)
+}
+
+// moveRidePlan moves a day's ride to {"to": "YYYY-MM-DD"}, keeping its id, so
+// anything linked to it (a time block in a calendar) follows.
+func (a *API) moveRidePlan(w http.ResponseWriter, r *http.Request) {
+	from, to, ok := moveDates(w, r)
+	if !ok {
+		return
+	}
+	p, err := a.Store.MoveRidePlan(r.Context(), from, to, time.Now().UnixMilli())
+	if !moveErr(w, r, a, err, "ride") {
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+// moveDates reads a move's from (the path) and to (the body).
+func moveDates(w http.ResponseWriter, r *http.Request) (from, to string, ok bool) {
+	from = r.PathValue("date")
+	var body struct {
+		To string `json:"to"`
+	}
+	if !validDate(from) {
+		writeErr(w, http.StatusBadRequest, "date must be YYYY-MM-DD")
+		return "", "", false
+	}
+	if !readJSON(w, r, &body) {
+		return "", "", false
+	}
+	if !validDate(body.To) {
+		writeErr(w, http.StatusBadRequest, "to must be YYYY-MM-DD")
+		return "", "", false
+	}
+	return from, body.To, true
+}
+
+// moveErr answers a failed move and reports whether it succeeded.
+func moveErr(w http.ResponseWriter, r *http.Request, a *API, err error, what string) bool {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeErr(w, http.StatusNotFound, "no "+what+" planned that day")
+	case errors.Is(err, store.ErrTaken):
+		writeErr(w, http.StatusConflict, "that day already has a "+what+" planned: move or remove it first")
+	case err != nil:
+		a.fail(w, r, err)
+	default:
+		return true
+	}
+	return false
 }
 
 // listRidePlans lists planned rides from ?from= (default today) to ?to=
@@ -98,7 +148,8 @@ func (a *API) putRidePlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.UpdatedAt = time.Now().UnixMilli()
-	if err := a.Store.PutRidePlan(r.Context(), p); err != nil {
+	p, err := a.Store.PutRidePlan(r.Context(), p)
+	if err != nil {
 		a.fail(w, r, err)
 		return
 	}

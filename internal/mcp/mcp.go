@@ -471,6 +471,24 @@ var tools = []tool{
 			return map[string]any{"cleared": d}, nil
 		},
 	},
+	{
+		Name: "move_planned_workout",
+		Description: "Move the ride or strength session planned for one date to another, keeping it the same plan " +
+			"(a time block for it in a calendar moves too). Refused when the new day already has one of that kind.",
+		InputSchema: obj(map[string]any{
+			"kind": map[string]any{"type": "string", "enum": []string{"ride", "strength"}},
+			"from": str("YYYY-MM-DD, the day it is planned now"),
+			"to":   str("YYYY-MM-DD, the day to move it to"),
+		}, "kind", "from", "to"),
+		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {
+			from, _ := a["from"].(string)
+			base := "/v1/plans/"
+			if k, _ := a["kind"].(string); k == "ride" {
+				base = "/v1/ride-plans/"
+			}
+			return s.send(r, http.MethodPost, base+url.PathEscape(from)+"/move", map[string]any{"to": a["to"]})
+		},
+	},
 }
 
 // checkInPath is the REST path of the check-in a tool call names.
