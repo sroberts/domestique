@@ -43,12 +43,16 @@ type Gateway struct {
 	Enabled bool
 	issuer  string
 	jwksURL string
+	// service is OUTPOST_SERVICE, our name in the manifest. The gateway signs
+	// every service's tokens with the same keys, so the token's svc claim is
+	// what tells ours from a sibling's.
+	service string
 	log     *slog.Logger
 	client  *http.Client
 	// hosts are the names we are served at, from DOMESTIQUE_PUBLIC_URL and
-	// DOMESTIQUE_ALLOWED_HOSTS (lower case, no port). Behind the gateway they
-	// pin the identity token's audience; without it they extend the Host
-	// allowlist that stops DNS rebinding.
+	// DOMESTIQUE_ALLOWED_HOSTS (lower case, no port). They only extend the
+	// Host allowlist that stops DNS rebinding when no gateway is in front;
+	// they never decide whose identity token is accepted.
 	hosts []string
 
 	mu        sync.Mutex
@@ -59,12 +63,13 @@ type Gateway struct {
 }
 
 // FromEnv reads OUTPOST_AUTH, OUTPOST_ISSUER, OUTPOST_JWKS_URL,
-// DOMESTIQUE_PUBLIC_URL and DOMESTIQUE_ALLOWED_HOSTS.
+// OUTPOST_SERVICE, DOMESTIQUE_PUBLIC_URL and DOMESTIQUE_ALLOWED_HOSTS.
 func FromEnv(log *slog.Logger) *Gateway {
 	g := &Gateway{
 		Enabled:  os.Getenv("OUTPOST_AUTH") == "gateway",
 		issuer:   os.Getenv("OUTPOST_ISSUER"),
 		jwksURL:  os.Getenv("OUTPOST_JWKS_URL"),
+		service:  os.Getenv("OUTPOST_SERVICE"),
 		log:      log,
 		client:   &http.Client{Timeout: 5 * time.Second},
 		keys:     map[string]ed25519.PublicKey{},
@@ -79,12 +84,10 @@ func FromEnv(log *slog.Logger) *Gateway {
 			g.hosts = append(g.hosts, hostOnly(h))
 		}
 	}
-	if g.Enabled && len(g.hosts) == 0 {
-		// Without a pinned host the token's audience can only be checked
-		// against the request's own Host, which a process on this machine
-		// connecting to the loopback port directly chooses itself.
-		log.Warn("DOMESTIQUE_PUBLIC_URL is not set: identity-token audience is checked against the request's Host; " +
-			"set it (or DOMESTIQUE_ALLOWED_HOSTS) so a sibling service can't replay its tokens here")
+	if g.Enabled && g.service == "" {
+		// Outpost always sets it alongside OUTPOST_AUTH. Without it a
+		// sibling's token can't be told from ours, so verify refuses them all.
+		log.Error("OUTPOST_SERVICE is not set behind the login gateway: every identity token will be refused")
 	}
 	return g
 }
@@ -227,50 +230,21 @@ type jwtHeader struct {
 	Kid string `json:"kid"`
 }
 
+// claims leaves out aud on purpose: it is the host the request came to, and
+// we can't know every host we're served at (Tailscale renames a node whose
+// name is taken), so svc is what binds a token to us (spec §3).
 type claims struct {
-	Iss string          `json:"iss"`
-	Sub string          `json:"sub"`
-	Aud json.RawMessage `json:"aud"`
-	Exp int64           `json:"exp"`
-	Nbf int64           `json:"nbf"`
-}
-
-func (c claims) hasAudience(host string) bool {
-	host = hostOnly(host)
-	if host == "" {
-		return false
-	}
-	var one string
-	if json.Unmarshal(c.Aud, &one) == nil {
-		return hostOnly(one) == host
-	}
-	var many []string
-	if json.Unmarshal(c.Aud, &many) == nil {
-		for _, a := range many {
-			if hostOnly(a) == host {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// audienceOK checks aud against the pinned hosts when configured. Only
-// without them does it fall back to the request's Host, which a direct
-// loopback caller controls.
-func (g *Gateway) audienceOK(c claims, r *http.Request) bool {
-	if len(g.hosts) == 0 {
-		return c.hasAudience(requestHost(r))
-	}
-	for _, h := range g.hosts {
-		if c.hasAudience(h) {
-			return true
-		}
-	}
-	return false
+	Iss string `json:"iss"`
+	Svc string `json:"svc"`
+	Sub string `json:"sub"`
+	Exp int64  `json:"exp"`
+	Nbf int64  `json:"nbf"`
 }
 
 func (g *Gateway) verify(r *http.Request) (User, error) {
+	if g.service == "" {
+		return User{}, errors.New("OUTPOST_SERVICE is not set")
+	}
 	tok := r.Header.Get("X-Outpost-Identity")
 	if tok == "" {
 		return User{}, errors.New("no identity token")
@@ -310,8 +284,8 @@ func (g *Gateway) verify(r *http.Request) (User, error) {
 		return User{}, errors.New("token not yet valid")
 	case g.issuer != "" && c.Iss != g.issuer:
 		return User{}, fmt.Errorf("issuer %q", c.Iss)
-	case !g.audienceOK(c, r):
-		return User{}, fmt.Errorf("audience does not match %s", requestHost(r))
+	case c.Svc != g.service:
+		return User{}, fmt.Errorf("token is for service %q", c.Svc)
 	case c.Sub == "":
 		return User{}, errors.New("no subject")
 	}
