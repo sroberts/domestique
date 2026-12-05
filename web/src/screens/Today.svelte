@@ -421,7 +421,7 @@
   .today {
     max-width: var(--page-narrow);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   .top {
     display: flex;
@@ -432,7 +432,7 @@
   .wordmark {
     font-family: var(--font-num);
     font-weight: 700;
-    font-size: 1.25rem;
+    font-size: calc(var(--size-body) * 1.25);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -444,7 +444,7 @@
     gap: var(--space-3);
     margin-top: var(--space-4);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }
@@ -545,6 +545,10 @@
     font-size: var(--size-heading);
     text-wrap: balance;
   }
+  /* A monospace theme face runs wider: keep the call on one line. */
+  :global(:root[data-outpost-mono]) .call-title {
+    font-size: var(--size-lead);
+  }
   .call-detail {
     grid-area: detail;
     margin-top: var(--space-2);
@@ -561,7 +565,7 @@
     margin-top: var(--space-4);
   }
   .again {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
   }
   .vitals {
     display: flex;
@@ -607,7 +611,7 @@
     align-items: baseline;
     font-size: var(--size-body);
     padding-bottom: var(--space-2);
-    border-bottom: 1px solid var(--line-strong);
+    border-bottom: var(--edge-w) solid var(--line-strong);
   }
   .more {
     display: inline-flex;
@@ -666,7 +670,7 @@
     gap: 2px;
     width: min(100%, 24px);
     height: 2.5rem;
-    border-bottom: 1px solid var(--line-strong);
+    border-bottom: var(--edge-w) solid var(--line-strong);
   }
   .seg {
     display: block;
@@ -746,7 +750,7 @@
     list-style: none;
     margin: var(--space-3) 0 0;
     padding: 0;
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
   }
   .sheet li {
     display: grid;
@@ -754,7 +758,7 @@
     align-items: baseline;
     column-gap: var(--space-4);
     padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .ex-name {
     font-weight: 600;
@@ -817,7 +821,7 @@
   .ride-ease {
     margin-top: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     background: var(--surface-raised);
     border-radius: var(--radius-m);
   }
@@ -845,7 +849,7 @@
     padding: 0;
   }
   .ride-list li + li {
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .ride-row {
     display: grid;
@@ -897,7 +901,7 @@
     margin-top: var(--space-5);
     padding: var(--space-2) 0;
     border: 0;
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
     background: none;
     color: var(--text);
     font: inherit;

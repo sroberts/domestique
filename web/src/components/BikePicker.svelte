@@ -91,7 +91,7 @@
     gap: var(--space-2) var(--space-3);
     margin-top: var(--space-3);
     padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .cur {
     display: flex;
@@ -113,10 +113,10 @@
     flex: 1 1 14rem;
   }
   select {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     max-width: 100%;
     padding: 0 var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--text);

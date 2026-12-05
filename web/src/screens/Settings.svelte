@@ -6,6 +6,7 @@
   import { AuthError, HTTPError, getJSON, putJSON } from '../lib/api';
   import { fetchConnections } from '../lib/data';
   import { restSound, theme } from '../lib/device.svelte';
+  import { frame } from '../lib/outpost.svelte';
   import { relDay, time } from '../lib/format';
   import type { ProviderStatus } from '../lib/types';
   import ProviderCredentials from '../components/ProviderCredentials.svelte';
@@ -29,6 +30,7 @@
     user: { username: string; name: string; email: string } | null;
   }
   let me = $state<Me | null>(null);
+  frame.load();
   async function loadMe() {
     try {
       me = await getJSON<Me>('/v1/me');
@@ -291,8 +293,9 @@
       {#if me.gateway && me.user}
         <p>Signed in to Outpost as <strong>{me.user.name || me.user.username}</strong>{#if me.user.email}<span class="muted"> · {me.user.email}</span>{/if}</p>
         <!-- Outpost owns sign-in: a same-origin POST to its own path ends the
-             whole Outpost login, not only Domestique's. -->
-        <form method="post" action="/.outpost/logout">
+             whole Outpost login, not only Domestique's. The frame says where;
+             before it has loaded, the path Outpost has always used. -->
+        <form method="post" action={frame.value?.signOut?.url ?? '/.outpost/logout'}>
           <button class="btn" type="submit">Sign out of Outpost</button>
         </form>
       {:else if !me.gateway}
@@ -472,9 +475,17 @@
       <p id="chime-note" class="muted small">Plays when rest is over. iPhones can't vibrate from a web app, so this is the cue that reaches a phone on the bench.</p>
     </div>
     <div class="pref">
-      <button class="btn" onclick={() => theme.toggle()}>
-        {#if theme.value === 'dark'}<Sun size={18} aria-hidden="true" /> Use light theme{:else}<Moon size={18} aria-hidden="true" /> Use dark theme{/if}
-      </button>
+      {#if theme.outpost}
+        {#if theme.outpostMode === 'auto'}
+          <p class="muted small">Light or dark follows this device, as your Outpost's theme is set to. Whoever runs your Outpost can change its theme there.</p>
+        {:else}
+          <p class="muted small">Your Outpost's theme is fixed to {theme.outpostMode}. Whoever runs your Outpost can change it there.</p>
+        {/if}
+      {:else}
+        <button class="btn" onclick={() => theme.toggle()}>
+          {#if theme.value === 'dark'}<Sun size={18} aria-hidden="true" /> Use light theme{:else}<Moon size={18} aria-hidden="true" /> Use dark theme{/if}
+        </button>
+      {/if}
     </div>
   </section>
 </main>
@@ -483,7 +494,7 @@
   .page {
     max-width: var(--page-list);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   .top {
     min-height: 2.75rem;
@@ -511,13 +522,13 @@
   /* A notice like any other: the words carry the warning, not zone colour. */
   .warn {
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
   }
   .flash {
     margin-top: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--zone-3);
+    border: var(--edge-w) solid var(--op-ok, var(--zone-3));
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }
@@ -527,7 +538,7 @@
   .block {
     margin-top: var(--space-6);
     padding-top: var(--space-5);
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .block:first-of-type {
     border-top: 0;
@@ -543,7 +554,7 @@
     border-top: 0;
   }
   .account + .block {
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .list {
     list-style: none;
@@ -554,7 +565,7 @@
     display: grid;
     gap: var(--space-3);
     padding: var(--space-4) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .conn:last-child {
     border-bottom: 0; /* the next section's rule is the divider */
@@ -632,9 +643,9 @@
   }
   .field input {
     width: 9rem;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: 0 var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--text);

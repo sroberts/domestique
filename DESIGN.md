@@ -202,6 +202,16 @@ It explicitly rejects Strava's orange, social feeds, kudos and leaderboards; neo
 - Flat surfaces separated by 1px rules, not cards and shadows.
 - Workout actions are at least 56px tall, and the primary action is 64px tall and full width at the bottom.
 - Content sits in a single column: 35rem in the gym, 40rem for lists, 60rem for analysis on iPad or Mac.
+- **Under an Outpost theme, the theme wins** (`/.outpost/theme.css`, mapped in `web/src/styles/tokens.css`; Outpost's service spec §18, "Roles, not colours"). The operator's ground, surfaces, rules, ink, focus, danger, typefaces and corners replace Domestique's, and the theme picks light or dark. Where a rule below names graphite, bone, signal yellow, Barlow Condensed, Public Sans or the 6px cap, it describes Domestique without a theme; under one:
+  - The primary action and the active plate are the theme's ink (`--op-text`, labelled `--op-bg`), not its accent. The accent only marks: the rest bar, the plate ring, a radio, a hairline. Focus is `--op-focus`.
+  - Every text, numerals included, is in `--op-font-sans`, and code in `--op-font-mono`. When the theme's face is monospace, `data-outpost-mono` lets the tab bar, chips and headlines tighten so the layout holds.
+  - Corners follow `--op-radius` (small things take half), square or round. Functional shapes (dots, meters, chart bars) keep their own.
+  - Sizes are the theme's too: body text is `--op-text-base` at `--op-leading`, each size takes the nearest step of its scale (sm, lg, xl, 2xl) and the rest keep their proportion to the body (labels never under 12px), headings weigh `--op-weight-strong`, the spacing scale is multiples of `--op-space`, and everyday buttons and inputs are `--op-control-height` tall (never under 44px on a touch screen). Workout actions keep their 56px and 64px, and the page gutter and widths stay Domestique's.
+  - Data colours stay Domestique's: recovery, sport, zones, sleep, fitness, fatigue and power, and go and stop. They are kept apart from the theme's accent.
+  - Edges, depth and motion are the theme's: rules and panels take `--op-border-width` (which may be 0px) while a control's or field's own edge stays at least 1px; focus is an outline of `--op-focus-width` at `--op-focus-offset`; sheets and the export menu sit on `--op-surface-raised` ringed in `--op-rule` over an `--op-overlay` scrim, with `--op-shadow-2` (none in a flat theme); the filled action buttons and the stepper take `--op-shadow-1`; transitions run on `--op-duration-fast` and `--op-duration` with `--op-ease`.
+  - Icons take the theme's `--op-icon-stroke`, `--op-icon-join` and `--op-icon-cap`, and an icon beside a word is `--op-icon-size` of it. The tab bar, the stepper and sport marks keep their own sizes (`data-icon-fixed`).
+  - A thin bar above every screen but the live session links home to the portal, from `/.outpost/frame.json`. Who is signed in and sign-out stay in Settings, posting to the frame's `sign_out.url`. With no frame there is no bar.
+  - Without a theme (no Outpost, or `theme.css` 404s) Domestique looks exactly as described here.
 
 ## 2. Colors
 
@@ -230,7 +240,7 @@ A graphite dash and painted bone, with one stripe of team yellow and a zone ramp
 - **Light theme**: background `#f4f1ea`, surface `#ffffff`, rules `#ddd8cc`, ink `#1b1c1f`, muted `#63676e`. The plate inverts to ink-on-light.
 
 ### Named Rules
-**The Tape Rule.** Signal yellow is only for "do this now" or "this one is active": the single primary action on screen, the plate of the set in progress, focus and selection. It never fills a card, a header, a chart series or decoration. If two things on one screen are yellow, one of them is wrong. During a workout the set buttons are green (start) and red (finish) instead; they're still the single primary action for that state.
+**The Tape Rule.** Signal yellow is only for "do this now" or "this one is active": the single primary action on screen, the plate of the set in progress, focus and selection. It never fills a card, a header, a chart series or decoration. If two things on one screen are yellow, one of them is wrong. During a workout the set buttons are green (start) and red (finish) instead; they're still the single primary action for that state. Under an Outpost theme the action is the theme's ink and the active state is marked by its accent (see Key Characteristics).
 
 **The Meaning-Paints Rule.** Colour belongs to things that mean something: a recovery, a sport, a zone, a form state, a chart role. Those get colour at full strength, as solid blocks with dark ink. Chrome (tabs, buttons, headers, borders) never wears a data colour, and a colour never appears without its word, number or icon beside it.
 
@@ -255,7 +265,7 @@ A graphite dash and painted bone, with one stripe of team yellow and a zone ramp
 - **Mono** (IBM Plex Mono 400, 0.75–0.875rem, tabular): times, dates, durations, source metadata and chart axis values.
 
 ### Named Rules
-**The Numbers-Are-the-Hero Rule.** Any number the athlete acts on is set in Barlow Condensed with tabular figures, and is the largest thing near it. Its label is small, quiet and uppercase. A large label above a small number is backwards.
+**The Numbers-Are-the-Hero Rule.** Any number the athlete acts on is set in Barlow Condensed (the theme's face under an Outpost theme) with tabular figures, and is the largest thing near it. Its label is small, quiet and uppercase. A large label above a small number is backwards.
 
 **The Label-Means-Data Rule.** The uppercase, tracked label style is only for naming a measurement. It is never used as a decorative kicker above a section heading.
 
@@ -264,7 +274,7 @@ A graphite dash and painted bone, with one stripe of team yellow and a zone ramp
 The system is flat. Depth comes from tone (graphite, then surface, then raised) and from 1px tape lines, not shadows. Everything sits on the dash, and sections are divided by rules rather than lifted into cards.
 
 ### Shadow Vocabulary
-- **Plate ring** (`box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--signal)`): a yellow ring around the race-number plate while a set is in progress. It's a state indicator, not elevation.
+- **Plate ring** (`box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--signal-mark)`): a yellow ring (the theme's accent under Outpost) around the race-number plate while a set is in progress. It's a state indicator, not elevation.
 - **Popover** (`box-shadow: 0 8px 24px rgb(0 0 0 / 0.25)`): the export menu only, because it floats over content.
 
 ### Named Rules
@@ -347,6 +357,6 @@ Used for picking one of a few ranges or filters: the spans on Sleep (weeks) and 
 - **Don't** put a data colour (recovery, sport, zone, chart role) on chrome: tabs, buttons, headers, borders.
 - **Don't** tint meaning faintly (an 8% wash, a coloured hairline) when it should be a solid block.
 - **Don't** add a coloured stripe border (border-left or border-right over 1px) to rows, callouts or cards.
-- **Don't** round anything past 6px or make pill buttons; the shape language is tape and plates.
+- **Don't** round anything past 6px or make pill buttons; the shape language is tape and plates. Under an Outpost theme, corners are the theme's.
 - **Don't** use the uppercase label style as a section kicker.
 - **Don't** add shadows to rows, cards or stat blocks. If it looks lifted off the dash, it's wrong.

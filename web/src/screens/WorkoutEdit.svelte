@@ -965,7 +965,7 @@
   .page {
     max-width: var(--page-list);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   /* Keep a focused field clear of the fixed Save bar and tab bar. */
   .page :global(:is(input, button, a)) {
@@ -1011,14 +1011,14 @@
   .notice {
     margin-top: var(--space-4);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }
   .summary {
     margin-top: var(--space-4);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--danger);
+    border: var(--edge-w) solid var(--danger);
     border-radius: var(--radius-m);
   }
   .summary h2 {
@@ -1054,7 +1054,7 @@
     min-width: 0;
     min-height: 3rem;
     padding: 0 var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--text);
@@ -1075,11 +1075,11 @@
     list-style: none;
     margin: var(--space-5) 0 0;
     padding: 0;
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
   }
   .ex {
     padding: var(--space-4) 0 var(--space-2);
-    border-bottom: 1px solid var(--line-strong);
+    border-bottom: var(--edge-w) solid var(--line-strong);
   }
   /* Straight exercises are divided by the link row's rule, so only the
      last exercise draws its own. */
@@ -1090,7 +1090,7 @@
   /* A circuit is bracketed by one neutral rule down its left side. */
   .ex.in-circuit {
     padding-left: var(--space-3);
-    border-left: 1px solid var(--line-strong);
+    border-left: var(--edge-w) solid var(--line-strong);
   }
   .c-head {
     display: flex;
@@ -1130,7 +1130,7 @@
   .join::before,
   .join::after {
     content: '';
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
   }
   /* Inside a circuit the rule between exercises steps back. */
   .join.joined::before,
@@ -1186,7 +1186,7 @@
   .numin {
     font-family: var(--font-num);
     font-weight: 600;
-    font-size: 1.5rem;
+    font-size: var(--size-heading);
     font-variant-numeric: tabular-nums;
     text-align: center;
     padding: 0 var(--space-2);
@@ -1198,7 +1198,7 @@
     text-align: center;
     color: var(--text-muted);
     font-family: var(--font-num);
-    font-size: 1.25rem;
+    font-size: calc(var(--size-body) * 1.25);
   }
   .icon {
     display: grid;
@@ -1262,7 +1262,7 @@
     gap: var(--space-2);
     margin-top: var(--space-6);
     padding-top: var(--space-4);
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .undo {
     display: flex;
@@ -1270,7 +1270,7 @@
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     font-size: var(--size-small);
@@ -1297,17 +1297,18 @@
     width: 100%;
     max-width: 35rem;
     padding: 0;
-    border: 1px solid var(--line-strong);
+    border: var(--rule-w) solid var(--layer-edge);
     border-bottom: 0;
     border-radius: var(--radius-m) var(--radius-m) 0 0;
-    background: var(--surface);
+    background: var(--layer);
     color: var(--text);
+    box-shadow: var(--shadow-sheet);
   }
   .sheet::backdrop {
-    background: rgb(0 0 0 / 0.55);
+    background: var(--overlay);
   }
   .sheet[open] {
-    animation: sheet-in 200ms var(--ease-out);
+    animation: sheet-in var(--dur-enter) var(--ease-out);
   }
   @keyframes sheet-in {
     from {

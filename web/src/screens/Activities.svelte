@@ -158,7 +158,7 @@
   .page {
     max-width: var(--page-list);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   @media (min-width: 900px) {
     .page {
@@ -180,12 +180,12 @@
     display: grid;
     grid-template-columns: repeat(var(--n), minmax(0, 1fr));
     margin-top: var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     overflow: hidden;
   }
   .filter button {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: 0 var(--space-2);
     border: 0;
     background: transparent;
@@ -195,20 +195,20 @@
     cursor: pointer;
   }
   .filter button + button {
-    border-left: 1px solid var(--line-strong);
+    border-left: var(--edge-w) solid var(--line-strong);
   }
   .filter button.on {
     background: var(--text);
     color: var(--bg);
   }
   .filter button:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
+    outline: var(--focus-w) solid var(--focus);
+    outline-offset: calc(var(--focus-w) * -1);
   }
   .notice {
     margin-top: var(--space-4);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }

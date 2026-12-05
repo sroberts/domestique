@@ -129,7 +129,7 @@
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
-    background: var(--signal);
+    background: var(--pr);
   }
   .read {
     min-height: 1.5rem;
@@ -169,7 +169,7 @@
     stroke-dasharray: 5 4;
   }
   .pr {
-    fill: var(--signal);
+    fill: var(--pr);
     stroke: var(--bg);
     stroke-width: 2;
   }

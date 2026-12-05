@@ -405,7 +405,7 @@
   .page {
     max-width: var(--page-list);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   @media (min-width: 900px) {
     .page {
@@ -464,7 +464,7 @@
   .notice {
     margin-top: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }
@@ -475,7 +475,7 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     margin: var(--space-4) 0 0;
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
   }
   @media (min-width: 640px) {
     .stats {
@@ -486,7 +486,7 @@
     display: grid;
     gap: var(--space-1);
     padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .stats dd {
     margin: 0;
@@ -496,7 +496,15 @@
     flex-wrap: wrap;
   }
   .stats .num {
-    font-size: 1.75rem;
+    font-size: var(--op-text-2xl, 1.75rem);
+  }
+  /* The theme's face is wider than Barlow Condensed: "1 h 15 min" has to
+     fit a third of a phone. */
+  :global(:root[data-outpost]) .stats .num {
+    font-size: min(var(--op-text-2xl, 1.75rem), 5.4vw);
+  }
+  :global(:root[data-outpost-mono]) .stats .num {
+    font-size: min(var(--op-text-2xl, 1.75rem), 4.4vw);
   }
   .unit {
     font-size: var(--size-label);
@@ -518,7 +526,7 @@
     gap: var(--space-2) var(--space-3);
     margin-top: var(--space-3);
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-s);
   }
   .rename p {
@@ -576,13 +584,13 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .sources li {
     display: grid;
     gap: 0.125rem;
     padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .s-name {
     font-weight: 600;
@@ -599,7 +607,7 @@
   .vbtn {
     min-height: var(--tap-min);
     padding: 0 var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--text);
@@ -626,7 +634,7 @@
   }
   .vtable-wrap {
     overflow-x: auto;
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .vtable {
     width: 100%;
@@ -636,7 +644,7 @@
   .vtable th,
   .vtable td {
     padding: var(--space-2) var(--space-2) var(--space-2) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
     text-align: left;
     white-space: nowrap;
     vertical-align: baseline;

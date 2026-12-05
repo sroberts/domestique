@@ -126,18 +126,19 @@
     max-width: 35rem;
     max-height: calc(100dvh - var(--space-6));
     padding: 0;
-    border: 1px solid var(--line-strong);
+    border: var(--rule-w) solid var(--layer-edge);
     border-bottom: 0;
     border-radius: var(--radius-m) var(--radius-m) 0 0;
-    background: var(--surface);
+    background: var(--layer);
     color: var(--text);
+    box-shadow: var(--shadow-sheet);
     overflow-y: auto;
   }
   .sheet::backdrop {
-    background: rgb(0 0 0 / 0.55);
+    background: var(--overlay);
   }
   .sheet[open] {
-    animation: sheet-in 200ms var(--ease-out);
+    animation: sheet-in var(--dur-enter) var(--ease-out);
   }
   @keyframes sheet-in {
     from {
@@ -148,7 +149,7 @@
   @media (min-width: 900px) {
     .sheet {
       margin: auto;
-      border-bottom: 1px solid var(--line-strong);
+      border-bottom: var(--rule-w) solid var(--layer-edge);
       border-radius: var(--radius-m);
     }
   }
@@ -182,9 +183,9 @@
   .f select,
   .f textarea {
     width: 100%;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: 0 var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--bg);
     color: var(--text);
@@ -217,7 +218,7 @@
   .seg {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     overflow: hidden;
   }
@@ -225,20 +226,20 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     font-weight: 600;
     cursor: pointer;
   }
   .seg label + label {
-    border-left: 1px solid var(--line-strong);
+    border-left: var(--edge-w) solid var(--line-strong);
   }
   .seg label.on {
     background: var(--text);
     color: var(--bg);
   }
   .seg label:has(:focus-visible) {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
+    outline: var(--focus-w) solid var(--focus);
+    outline-offset: calc(var(--focus-w) * -1);
   }
   .seg input {
     position: absolute;

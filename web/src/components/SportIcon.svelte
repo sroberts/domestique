@@ -15,4 +15,4 @@
   let Icon = $derived(icons[sport] ?? Activity);
 </script>
 
-<Icon {size} strokeWidth={1.75} aria-label={SPORT_LABEL[sport] ?? 'Workout'} role="img" />
+<Icon {size} strokeWidth={1.75} data-icon-fixed aria-label={SPORT_LABEL[sport] ?? 'Workout'} role="img" />

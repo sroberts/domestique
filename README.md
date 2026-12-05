@@ -36,8 +36,9 @@ estimate is kept and checked against the need Whoop scores next morning.
 | `DOMESTIQUE_WHOOP_CLIENT_ID`, `DOMESTIQUE_WHOOP_CLIENT_SECRET_FILE` | Whoop developer app (scopes incl. `offline`) |
 | `DOMESTIQUE_WAHOO_CLIENT_ID`, `DOMESTIQUE_WAHOO_CLIENT_SECRET_FILE` | Wahoo Cloud API app |
 | `DOMESTIQUE_WATCH_DIRS` | `:`-separated folders polled for FIT/GPX/TCX files |
-| `DOMESTIQUE_PUBLIC_URL` | The address Domestique is served at, e.g. `https://domestique.tail1234.ts.net`. Sets the OAuth redirect base (default: the address you browsed from) and, behind the gateway, pins the identity token's audience so another service on the machine can't replay its own tokens here. Set it. |
-| `DOMESTIQUE_ALLOWED_HOSTS` | Comma-separated extra host names Domestique is reached at (a renamed node, a custom name). Behind the gateway they are accepted audiences; without it, requests for any other non-local name are refused (DNS-rebinding guard) |
+| `DOMESTIQUE_PUBLIC_URL` | The address to register with Whoop and Wahoo as the OAuth redirect base, e.g. `https://domestique.tail1234.ts.net` (default: the address you browsed from). Without the gateway it is also an allowed host, as below. It plays no part in checking identity |
+| `DOMESTIQUE_ALLOWED_HOSTS` | Without the gateway only: comma-separated extra host names Domestique is reached at (a custom name); requests for any other non-local name are refused (DNS-rebinding guard). Behind the gateway it is ignored |
+| `OUTPOST_SERVICE` | Set by Outpost. Behind the gateway an identity token is accepted only if its `svc` is this name, so another service on the machine can't replay its own tokens here; the host it names doesn't matter, so a renamed node keeps working (service spec §3) |
 | `DOMESTIQUE_TZ` | Athlete's time zone for days and weeks (default: system) |
 | `DOMESTIQUE_MAX_HR` | Fallback max HR until one is detected (default 190) |
 | `DOMESTIQUE_DEMO=1` | Stand-in Whoop data until Whoop is connected |

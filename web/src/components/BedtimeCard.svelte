@@ -79,7 +79,7 @@
   .bedtime {
     margin-top: var(--space-6);
     padding-top: var(--space-4);
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
     display: grid;
     gap: var(--space-1);
   }

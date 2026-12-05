@@ -109,33 +109,82 @@ export function buzz(pattern: number | number[] = [180, 90, 180]): void {
 
 export type Theme = 'dark' | 'light';
 
+/** Set by index.html when Outpost's theme loaded: the rendition it fixes, or
+ *  'auto' when it follows the device. Absent without Outpost. It's a guess
+ *  from the stylesheet; theme.json's mode confirms it (spec §18). */
+const outpost = typeof document === 'undefined' ? undefined : document.documentElement.dataset.outpost;
+
 class ThemeState {
   value = $state<Theme>('dark');
+
+  /** Behind an Outpost theme, which decides light or dark; the toggle is off. */
+  readonly outpost = outpost === 'auto' || outpost === 'light' || outpost === 'dark';
+
+  /** How the Outpost theme sets light or dark: following the device, or
+   *  fixed to one rendition. Undefined without Outpost. */
+  outpostMode = $state<'auto' | Theme | undefined>(
+    outpost === 'auto' || outpost === 'light' || outpost === 'dark' ? outpost : undefined,
+  );
 
   /** True once the athlete has picked a theme; until then it follows the OS. */
   #chosen = false;
 
   constructor() {
-    try {
-      const saved = localStorage.getItem('domestique:theme');
-      if (saved === 'light' || saved === 'dark') {
-        this.value = saved;
-        this.#chosen = true;
-      }
-    } catch {
-      /* storage blocked: follow the OS */
-    }
     const os = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
-    if (!this.#chosen && os?.matches) this.value = 'light';
+    // Registered whatever the guess, since theme.json may yet say the theme
+    // follows the device. A fixed rendition's --op-* don't change, so
+    // neither do we.
     os?.addEventListener('change', (e) => {
-      if (this.#chosen) return;
+      if (this.#chosen || this.outpostMode === 'light' || this.outpostMode === 'dark') return;
       this.value = e.matches ? 'light' : 'dark';
       this.#apply();
     });
+    if (outpost === 'light' || outpost === 'dark') {
+      this.value = outpost;
+      this.#apply();
+      void this.#confirm();
+      return;
+    }
+    // With the theme following the device, so does Domestique, whatever was
+    // picked here before: the theme's colours change with the device, and
+    // the sport and zone colours have to stay on the same ground.
+    if (!this.outpost) {
+      try {
+        const saved = localStorage.getItem('domestique:theme');
+        if (saved === 'light' || saved === 'dark') {
+          this.value = saved;
+          this.#chosen = true;
+        }
+      } catch {
+        /* storage blocked: follow the OS */
+      }
+    }
+    if (!this.#chosen && os?.matches) this.value = 'light';
+    this.#apply();
+    if (this.outpost) void this.#confirm();
+  }
+
+  /** index.html guessed the mode from the stylesheet's color-scheme and its
+   *  media rules; theme.json says it (spec §18), so take its word when it
+   *  differs. Only behind a theme: without one the path doesn't exist. */
+  async #confirm(): Promise<void> {
+    let mode: unknown;
+    try {
+      const res = await fetch('/.outpost/theme.json', { cache: 'no-cache' });
+      if (!res.ok) return;
+      mode = ((await res.json()) as { mode?: unknown }).mode;
+    } catch {
+      return; // offline or not JSON: the guess stands
+    }
+    if ((mode !== 'auto' && mode !== 'light' && mode !== 'dark') || mode === this.outpostMode) return;
+    document.documentElement.dataset.outpost = mode;
+    this.outpostMode = mode;
+    this.value = mode === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : mode;
     this.#apply();
   }
 
   toggle(): void {
+    if (this.outpost) return;
     this.value = this.value === 'dark' ? 'light' : 'dark';
     this.#chosen = true;
     try {
@@ -148,7 +197,15 @@ class ThemeState {
 
   #apply(): void {
     document.documentElement.dataset.theme = this.value;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', this.value === 'dark' ? '#16171a' : '#f4f1ea');
+    const bg = this.outpost ? getComputedStyle(document.documentElement).getPropertyValue('--op-bg').trim() : '';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || (this.value === 'dark' ? '#16171a' : '#f4f1ea'));
+    // Under a theme the ground can be light, where black-translucent's white
+    // status-bar text disappears (index.html sets it first, for install).
+    if (this.outpost) {
+      document
+        .querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+        ?.setAttribute('content', this.value === 'light' ? 'default' : 'black-translucent');
+    }
   }
 }
 

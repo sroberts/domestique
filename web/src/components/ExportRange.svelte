@@ -89,12 +89,12 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     max-width: 30rem;
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     overflow: hidden;
   }
   .presets button {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: 0 var(--space-2);
     border: 0;
     background: transparent;
@@ -105,15 +105,15 @@
     cursor: pointer;
   }
   .presets button + button {
-    border-left: 1px solid var(--line-strong);
+    border-left: var(--edge-w) solid var(--line-strong);
   }
   .presets button.on {
     background: var(--text);
     color: var(--bg);
   }
   .presets button:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
+    outline: var(--focus-w) solid var(--focus);
+    outline-offset: calc(var(--focus-w) * -1);
   }
   .dates {
     display: grid;
@@ -125,11 +125,11 @@
     gap: var(--space-1);
   }
   input[type='date'] {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     min-width: 0;
     width: 100%;
     padding: 0 var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--text);

@@ -292,7 +292,7 @@
     gap: var(--space-1);
     padding: var(--space-3) var(--space-4);
     background: var(--bg);
-    border: 1px solid var(--line);
+    border: var(--rule-w) solid var(--line);
     border-radius: var(--radius-m);
   }
   .pending p:first-child {

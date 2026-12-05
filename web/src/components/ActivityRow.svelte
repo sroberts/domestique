@@ -61,7 +61,7 @@
     gap: var(--space-3);
     align-items: start;
     padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
     text-decoration: none;
   }
   .row:hover .name {

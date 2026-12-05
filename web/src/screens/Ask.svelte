@@ -148,7 +148,7 @@
   .page {
     max-width: var(--page-narrow);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   .top {
     display: flex;
@@ -176,13 +176,13 @@
   }
   .example {
     width: 100%;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: var(--space-2) var(--space-3);
     text-align: left;
     font: inherit;
     color: var(--text);
     background: transparent;
-    border: 1px solid var(--line);
+    border: var(--rule-w) solid var(--line);
     border-radius: var(--radius-m);
     cursor: pointer;
   }
@@ -211,7 +211,7 @@
     margin-top: var(--space-2);
     padding: var(--space-3) var(--space-4);
     background: var(--surface-raised);
-    border: 1px solid var(--line);
+    border: var(--rule-w) solid var(--line);
     border-radius: var(--radius-m);
   }
   .a.unsure {
@@ -241,7 +241,7 @@
     height: 0.5rem;
     margin-right: var(--space-2);
     border-radius: 50%;
-    background: var(--signal);
+    background: var(--signal-mark);
     vertical-align: 0.1em;
     animation: pulse 1.4s cubic-bezier(0.25, 1, 0.5, 1) infinite alternate;
   }
@@ -267,7 +267,7 @@
     width: 100%;
     min-height: 3rem;
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--text);

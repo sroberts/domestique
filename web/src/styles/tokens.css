@@ -2,23 +2,47 @@
    Colors are the spec's committed palette. Dark is the default theme.
    Color carries meaning (recovery, sport, zones, chart roles) and shows it
    at full strength; signal yellow stays the one action, except mid-workout,
-   where starting a set is green and ending it is red. */
+   where starting a set is green and ending it is red.
+
+   Under Outpost, /.outpost/theme.css (linked first, in index.html) sets the
+   operator's theme as --op-* properties on :root, and the theme wins: ground,
+   surfaces, rules, ink, focus, danger, every typeface (numerals included) and
+   the corners all come from it. The primary action is the theme's ink, not
+   its accent (outpost-service-spec.md §18, "Roles, not colours"); the accent
+   only marks things. Without the theme every var() falls back to Domestique's
+   own value, unchanged. Data colours stay Domestique's either way (recovery,
+   sport, zones, sleep, chart roles, and the go and stop set buttons), and
+   index.html sets data-theme to the theme's rendition so they stay on the
+   right ground. */
 
 :root,
 :root[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #16171a;
-  --surface: #1f2126;
-  --surface-raised: #272a30;
-  --line: #2e3138;
-  --line-strong: #444852;
-  --text: #ece8df;
-  --text-muted: #949aa3;
-  --signal: #f2c230;
-  --signal-press: #d9ab1f;
+  --bg: var(--op-bg, #16171a);
+  --surface: var(--op-surface, #1f2126);
+  --surface-raised: var(--op-surface-raised, #272a30);
+  --line: var(--op-rule, #2e3138);
+  --line-strong: var(--op-field-edge, #444852);
+  /* A floating layer (a sheet, a menu): the theme's raised surface ringed in
+     its rule, so it stands off even where the theme draws no shadow. Without
+     a theme, the sheet's own surface and edge, as before. */
+  --layer: var(--op-surface-raised, #1f2126);
+  --layer-edge: var(--op-rule, #444852);
+  --text: var(--op-text, #ece8df);
+  --text-muted: var(--op-text-dim, #949aa3);
+  /* The one action's fill. Under a theme it is the theme's ink. */
+  --signal: var(--op-text, #f2c230);
+  --signal-press: var(--op-text-press, #d9ab1f);
   /* Signal as text or a thin line on the page, where a fill colour is too faint. */
-  --signal-ink: #f2c230;
-  --on-signal: #16171a;
+  --signal-ink: var(--op-accent, #f2c230);
+  /* Signal as a small mark (a dot, a ring, the rest bar): the theme's accent. */
+  --signal-mark: var(--op-accent, #f2c230);
+  /* The same mark where it sits among data colours (the plate ring, the map
+     cursor, the rest bar): under a theme it is ink, since an accent can come
+     within a hair of a data colour (graphite's against power). */
+  --signal-mark-data: var(--op-text, #f2c230);
+  --on-signal: var(--op-bg, #16171a);
+  /* Personal-best markers on the power curve */
+  --pr: var(--op-text, #f2c230);
   /* Start and end a set (>= 5:1 with their ink) */
   --go: #4fc283;
   --go-press: #3fae73;
@@ -26,22 +50,30 @@
   --stop: #f0656a;
   --stop-press: #e5484d;
   --on-stop: #16171a;
-  --plate: #ece8df;       /* race-number plate: painted bone on graphite */
-  --on-plate: #16171a;
-  --band: rgb(236 232 223 / 0.06);
-  --band-active: rgb(236 232 223 / 0.14);
-  --set-band: rgb(236 232 223 / 0.12);       /* sets on the HR trace */
-  --set-band-active: rgb(236 232 223 / 0.24);
-  --round-band: rgb(236 232 223 / 0.06);     /* a circuit round, behind its sets */
+  --plate: var(--op-text, #ece8df);       /* race-number plate: painted bone on graphite */
+  --on-plate: var(--op-bg, #16171a);
+  /* Tints of the ink. Under a theme, of the theme's ink (--themed-* name
+     --op-text with no fallback, so without a theme they are invalid and
+     the plain value stands). */
+  --band: var(--themed-band, rgb(236 232 223 / 0.06));
+  --band-active: var(--themed-band-active, rgb(236 232 223 / 0.14));
+  --set-band: var(--themed-set-band, rgb(236 232 223 / 0.12));       /* sets on the HR trace */
+  --set-band-active: var(--themed-set-band-active, rgb(236 232 223 / 0.24));
+  --round-band: var(--themed-round-band, rgb(236 232 223 / 0.06));   /* a circuit round, behind its sets */
+  --themed-band: color-mix(in srgb, var(--op-text) 6%, transparent);
+  --themed-band-active: color-mix(in srgb, var(--op-text) 14%, transparent);
+  --themed-set-band: color-mix(in srgb, var(--op-text) 12%, transparent);
+  --themed-set-band-active: color-mix(in srgb, var(--op-text) 24%, transparent);
+  --themed-round-band: color-mix(in srgb, var(--op-text) 6%, transparent);
   --zone-1: #7d8590;
   --zone-2: #4f8fd9;
   --zone-3: #45b07a;
   --zone-4: #f2a33a;
   --zone-5: #e5484d;
-  --danger: #e5484d;
+  --danger: var(--op-danger, #e5484d);
   /* Danger as text on any surface, sheets included (>= 4.5:1 on raised). */
-  --danger-ink: #f0656a;
-  --focus: #f2c230;
+  --danger-ink: var(--op-danger-ink, #f0656a);
+  --focus: var(--op-focus, #f2c230);
   /* Sport identity in charts (validated for CVD on surface) */
   --sport-ride: #4f8fd9;
   /* Sleep stages, in the order they stack (validated: dataviz palette
@@ -52,7 +84,7 @@
   --sleep-rem: #009b95;
   --sport-strength: #cf7a26;
   --sport-other: #3fa88a;
-  --grid: #2a2d33;
+  --grid: var(--themed-grid, #2a2d33);
   --map-style: 'dark';
   /* Recovery, at full strength: slabs carry dark ink (all >= 5:1) */
   --rec-green: #4fc283;
@@ -68,39 +100,48 @@
 }
 
 :root[data-theme='light'] {
-  color-scheme: light;
-  --bg: #f4f1ea;
-  --surface: #ffffff;
-  --surface-raised: #ffffff;
-  --line: #ddd8cc;
-  --line-strong: #c4bead;
-  --text: #1b1c1f;
-  --text-muted: #63676e;
-  --signal: #e6ac00;
-  --signal-press: #cc9900;
-  --signal-ink: #7f5f00;
-  --on-signal: #1b1c1f;
+  --bg: var(--op-bg, #f4f1ea);
+  --surface: var(--op-surface, #ffffff);
+  --surface-raised: var(--op-surface-raised, #ffffff);
+  --line: var(--op-rule, #ddd8cc);
+  --line-strong: var(--op-field-edge, #c4bead);
+  --layer: var(--op-surface-raised, #ffffff);
+  --layer-edge: var(--op-rule, #c4bead);
+  --text: var(--op-text, #1b1c1f);
+  --text-muted: var(--op-text-dim, #63676e);
+  --signal: var(--op-text, #e6ac00);
+  --signal-press: var(--op-text-press, #cc9900);
+  --signal-ink: var(--op-accent, #7f5f00);
+  --signal-mark: var(--op-accent, #e6ac00);
+  --signal-mark-data: var(--op-text, #e6ac00);
+  --on-signal: var(--op-bg, #1b1c1f);
+  --pr: var(--op-text, #e6ac00);
   --go: #1f7a49;
   --go-press: #18663c;
   --on-go: #ffffff;
   --stop: #c8323a;
   --stop-press: #b0262e;
   --on-stop: #ffffff;
-  --plate: #1b1c1f;
-  --on-plate: #f4f1ea;
-  --band: rgb(27 28 31 / 0.05);
-  --band-active: rgb(27 28 31 / 0.12);
-  --set-band: rgb(27 28 31 / 0.08);
-  --set-band-active: rgb(27 28 31 / 0.18);
-  --round-band: rgb(27 28 31 / 0.04);
+  --plate: var(--op-text, #1b1c1f);
+  --on-plate: var(--op-bg, #f4f1ea);
+  --band: var(--themed-band, rgb(27 28 31 / 0.05));
+  --band-active: var(--themed-band-active, rgb(27 28 31 / 0.12));
+  --set-band: var(--themed-set-band, rgb(27 28 31 / 0.08));
+  --set-band-active: var(--themed-set-band-active, rgb(27 28 31 / 0.18));
+  --round-band: var(--themed-round-band, rgb(27 28 31 / 0.04));
+  --themed-band: color-mix(in srgb, var(--op-text) 5%, transparent);
+  --themed-band-active: color-mix(in srgb, var(--op-text) 12%, transparent);
+  --themed-set-band: color-mix(in srgb, var(--op-text) 8%, transparent);
+  --themed-set-band-active: color-mix(in srgb, var(--op-text) 18%, transparent);
+  --themed-round-band: color-mix(in srgb, var(--op-text) 4%, transparent);
   --zone-1: #7d8590;
   --zone-2: #2f6fb9;
   --zone-3: #2a8a57;
   --zone-4: #c77a12;
   --zone-5: #c8323a;
-  --danger: #c8323a;
-  --danger-ink: #c8323a;
-  --focus: #8e6a00;
+  --danger: var(--op-danger, #c8323a);
+  --danger-ink: var(--op-danger-ink, #c8323a);
+  --focus: var(--op-focus, #8e6a00);
   --sport-ride: #2f6fb9;
   --sleep-awake: #a67628;
   --sleep-light: #3284d0;
@@ -108,7 +149,7 @@
   --sleep-rem: #009284;
   --sport-strength: #a65b14;
   --sport-other: #0f7f5c;
-  --grid: #e7e2d6;
+  --grid: var(--themed-grid, #e7e2d6);
   --map-style: 'positron';
   --rec-green: #3fae73;
   --rec-amber: #e8892a;
@@ -120,41 +161,77 @@
   --power: #6a55d8;
 }
 
-:root {
-  /* Type families */
-  --font-num: 'Barlow Condensed', 'Arial Narrow', sans-serif-condensed, sans-serif;
-  --font-ui: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+/* Zero specificity, so the Outpost theme's own color-scheme on :root wins
+   when it is there (index.html reads it to pick the rendition). */
+:where(:root),
+:where(:root[data-theme='dark']) {
+  color-scheme: dark;
+}
+:where(:root[data-theme='light']) {
+  color-scheme: light;
+}
 
-  /* Type scale (spec): live 96, target 48, heading 24, body 16, label 12 */
-  --size-live: 6rem;
-  --size-target: 3rem;
-  --size-stat: 2rem;
-  --size-heading: 1.5rem;
-  --size-lead: 1.125rem;
-  --size-body: 1rem;
-  --size-small: 0.875rem;
-  --size-label: 0.75rem;
+:root {
+  /* Gridlines: the theme's rule alone nearly vanishes on its dark grounds,
+     so lift it toward the dim ink. Invalid without a theme (no fallback on
+     --op-*), so --grid keeps its plain value. */
+  --themed-grid: color-mix(in srgb, var(--op-rule) 70%, var(--op-text-dim));
+
+  /* Type families. Barlow Condensed is the race-number face, the hero
+     without a theme; under one, numerals take the theme's face too. */
+  --font-num: var(--op-font-sans, 'Barlow Condensed', 'Arial Narrow', sans-serif-condensed, sans-serif);
+  --font-ui: var(--op-font-sans, 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif);
+  --font-mono: var(--op-font-mono, 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace);
+
+  /* Type scale (spec): live 96, target 48, heading 24, body 16, label 12.
+     Under a theme the sizes are the theme's (outpost-service-spec.md §18,
+     "Sizes come from the theme too"): each size takes the nearest step of
+     its scale, and the ones between or beyond steps (label, stat, target,
+     live) keep their proportion to its body size. Every fallback is
+     Domestique's own size, so without a theme nothing changes. */
+  --size-live: calc(var(--op-text-base, 1rem) * 6);
+  --size-target: calc(var(--op-text-base, 1rem) * 3);
+  --size-stat: calc(var(--op-text-base, 1rem) * 2);
+  --size-heading: var(--op-text-xl, 1.5rem);
+  --size-lead: var(--op-text-lg, 1.125rem);
+  --size-body: var(--op-text-base, 1rem);
+  --size-small: var(--op-text-sm, 0.875rem);
+  /* Two steps under body; never under 12px, however compact the theme. */
+  --size-label: max(0.75rem, calc(var(--op-text-base, 1rem) * 0.75));
+  --leading: var(--op-leading, 1.5);
+  --weight-strong: var(--op-weight-strong, 600);
   --tracking-label: 0.08em;
 
-  /* Spacing on the 8px grid, with 4 and 12 for tight internals */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 3rem;
-  --space-8: 4rem;
+  /* Spacing on the 8px grid, with 4 and 12 for tight internals. Under a
+     theme the grid is the theme's unit (8px comfortable, 6px compact). */
+  --unit: var(--op-space, 0.5rem);
+  --space-1: calc(var(--unit) * 0.5);
+  --space-2: var(--unit);
+  --space-3: calc(var(--unit) * 1.5);
+  --space-4: calc(var(--unit) * 2);
+  --space-5: calc(var(--unit) * 3);
+  --space-6: calc(var(--unit) * 4);
+  --space-7: calc(var(--unit) * 6);
+  --space-8: calc(var(--unit) * 8);
   --gutter: 1rem;
+  /* The top of a screen clears the notch, unless the portal bar above it
+     already has (components/PortalBar.svelte). */
+  --safe-top: env(safe-area-inset-top);
   /* Page widths: phone column, list screens, analysis screens on iPad/Mac */
   --page-narrow: 35rem;
   --page-list: 40rem;
   --page-wide: 60rem;
 
-  /* Shape: tape and painted plates, barely rounded */
-  --radius-s: 3px;
-  --radius-m: 6px;
+  /* Shape: tape and painted plates, barely rounded (6px and 3px). Under a
+     theme the corners are the theme's, square to round; small things (tags,
+     the plate, chips) take half. Functional shapes (dots, meters, chart
+     bars) keep their own. */
+  --radius-s: calc(var(--op-radius, 6px) / 2);
+  --radius-m: var(--op-radius, 6px);
+
+  /* Buttons, inputs and the other everyday controls: the theme's height,
+     so a row of them lines up. Workout actions keep their own (below). */
+  --control-h: var(--op-control-height, 2.75rem);
 
   /* Touch: workout actions are at least 56px for sweaty hands */
   --tap-min: 3.5rem;
@@ -163,9 +240,30 @@
      clear above it, so nothing on the page sits right against it. */
   --action-clear: calc(var(--action-height) + var(--space-3) * 2 + var(--space-4));
 
-  /* Motion: state changes only */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-state: 150ms;
+  /* Edges. Rules, dividers and panels take the theme's border weight, which
+     may be 0px; a control's or a field's own edge never drops under 1px. */
+  --rule-w: var(--op-border-width, 1px);
+  --edge-w: max(var(--op-border-width, 1px), 1px);
+
+  /* Focus: a ring of the theme's width, at its offset. */
+  --focus-w: var(--op-focus-width, 2px);
+  --focus-off: var(--op-focus-offset, 2px);
+
+  /* Depth. Domestique is flat: only the export menu casts a shadow. Under a
+     theme the shadows are the theme's (none in a flat one), so a raised
+     control (the filled action buttons, the stepper) and a sheet take one
+     only when the theme draws it. */
+  --shadow-control: var(--op-shadow-1, none);
+  --shadow-menu: var(--op-shadow-2, 0 8px 24px rgb(0 0 0 / 0.25));
+  --shadow-sheet: var(--op-shadow-2, none);
+  --overlay: var(--op-overlay, rgb(0 0 0 / 0.55));
+
+  /* Motion: state changes only. Under a theme its timing, which theme.css
+     sets to 0ms for a viewer who asked for reduced motion. Nothing waits on
+     transitionend. */
+  --ease-out: var(--op-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  --dur-state: var(--op-duration-fast, 150ms);
+  --dur-enter: var(--op-duration, 200ms);
 
   /* Layers */
   --tabbar-h: 3.5rem;
@@ -173,4 +271,15 @@
   --z-action: 20;
   --z-dialog: 40;
   --z-toast: 50;
+}
+
+:root[data-portal-bar] {
+  --safe-top: 0px;
+}
+
+/* A compact theme's controls are for a mouse; a finger still gets 44px. */
+@media (pointer: coarse) {
+  :root {
+    --control-h: max(var(--op-control-height, 2.75rem), 2.75rem);
+  }
 }
