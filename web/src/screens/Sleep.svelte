@@ -385,7 +385,7 @@
     overflow: hidden;
   }
   .seg button {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: 0 var(--space-3);
     border: 0;
     background: transparent;

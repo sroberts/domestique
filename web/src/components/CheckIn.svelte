@@ -214,7 +214,7 @@
   }
   .small-chip {
     flex: 0 1 auto;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     font-weight: 500;
     font-size: var(--size-small);
   }

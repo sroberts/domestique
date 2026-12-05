@@ -94,7 +94,7 @@
     overflow: hidden;
   }
   .presets button {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: 0 var(--space-2);
     border: 0;
     background: transparent;
@@ -125,7 +125,7 @@
     gap: var(--space-1);
   }
   input[type='date'] {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     min-width: 0;
     width: 100%;
     padding: 0 var(--space-3);

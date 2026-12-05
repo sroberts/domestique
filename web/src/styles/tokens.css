@@ -176,26 +176,36 @@
   --font-ui: var(--op-font-sans, 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif);
   --font-mono: var(--op-font-mono, 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace);
 
-  /* Type scale (spec): live 96, target 48, heading 24, body 16, label 12 */
-  --size-live: 6rem;
-  --size-target: 3rem;
-  --size-stat: 2rem;
-  --size-heading: 1.5rem;
-  --size-lead: 1.125rem;
-  --size-body: 1rem;
-  --size-small: 0.875rem;
-  --size-label: 0.75rem;
+  /* Type scale (spec): live 96, target 48, heading 24, body 16, label 12.
+     Under a theme the sizes are the theme's (outpost-service-spec.md §18,
+     "Sizes come from the theme too"): each size takes the nearest step of
+     its scale, and the ones between or beyond steps (label, stat, target,
+     live) keep their proportion to its body size. Every fallback is
+     Domestique's own size, so without a theme nothing changes. */
+  --size-live: calc(var(--op-text-base, 1rem) * 6);
+  --size-target: calc(var(--op-text-base, 1rem) * 3);
+  --size-stat: calc(var(--op-text-base, 1rem) * 2);
+  --size-heading: var(--op-text-xl, 1.5rem);
+  --size-lead: var(--op-text-lg, 1.125rem);
+  --size-body: var(--op-text-base, 1rem);
+  --size-small: var(--op-text-sm, 0.875rem);
+  /* Two steps under body; never under 12px, however compact the theme. */
+  --size-label: max(0.75rem, calc(var(--op-text-base, 1rem) * 0.75));
+  --leading: var(--op-leading, 1.5);
+  --weight-strong: var(--op-weight-strong, 600);
   --tracking-label: 0.08em;
 
-  /* Spacing on the 8px grid, with 4 and 12 for tight internals */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 3rem;
-  --space-8: 4rem;
+  /* Spacing on the 8px grid, with 4 and 12 for tight internals. Under a
+     theme the grid is the theme's unit (8px comfortable, 6px compact). */
+  --unit: var(--op-space, 0.5rem);
+  --space-1: calc(var(--unit) * 0.5);
+  --space-2: var(--unit);
+  --space-3: calc(var(--unit) * 1.5);
+  --space-4: calc(var(--unit) * 2);
+  --space-5: calc(var(--unit) * 3);
+  --space-6: calc(var(--unit) * 4);
+  --space-7: calc(var(--unit) * 6);
+  --space-8: calc(var(--unit) * 8);
   --gutter: 1rem;
   /* Page widths: phone column, list screens, analysis screens on iPad/Mac */
   --page-narrow: 35rem;
@@ -208,6 +218,10 @@
      bars) keep their own. */
   --radius-s: calc(var(--op-radius, 6px) / 2);
   --radius-m: var(--op-radius, 6px);
+
+  /* Buttons, inputs and the other everyday controls: the theme's height,
+     so a row of them lines up. Workout actions keep their own (below). */
+  --control-h: var(--op-control-height, 2.75rem);
 
   /* Touch: workout actions are at least 56px for sweaty hands */
   --tap-min: 3.5rem;
@@ -226,4 +240,11 @@
   --z-action: 20;
   --z-dialog: 40;
   --z-toast: 50;
+}
+
+/* A compact theme's controls are for a mouse; a finger still gets 44px. */
+@media (pointer: coarse) {
+  :root {
+    --control-h: max(var(--op-control-height, 2.75rem), 2.75rem);
+  }
 }

@@ -1186,7 +1186,7 @@
   .numin {
     font-family: var(--font-num);
     font-weight: 600;
-    font-size: 1.5rem;
+    font-size: var(--size-heading);
     font-variant-numeric: tabular-nums;
     text-align: center;
     padding: 0 var(--space-2);
@@ -1198,7 +1198,7 @@
     text-align: center;
     color: var(--text-muted);
     font-family: var(--font-num);
-    font-size: 1.25rem;
+    font-size: calc(var(--size-body) * 1.25);
   }
   .icon {
     display: grid;

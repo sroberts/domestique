@@ -185,7 +185,7 @@
     overflow: hidden;
   }
   .filter button {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: 0 var(--space-2);
     border: 0;
     background: transparent;

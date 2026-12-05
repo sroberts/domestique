@@ -32,7 +32,7 @@
     padding: 0 var(--space-3);
     background: var(--plate);
     color: var(--on-plate);
-    font-size: 3.5rem;
+    font-size: calc(var(--size-body) * 3.5);
     font-weight: 700;
     border-radius: var(--radius-s);
     /* safety-pin holes, like a number pinned to a jersey */

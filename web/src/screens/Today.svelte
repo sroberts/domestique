@@ -395,7 +395,7 @@
   .wordmark {
     font-family: var(--font-num);
     font-weight: 700;
-    font-size: 1.25rem;
+    font-size: calc(var(--size-body) * 1.25);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -517,7 +517,7 @@
     margin-top: var(--space-4);
   }
   .again {
-    min-height: 2.75rem;
+    min-height: var(--control-h);
   }
   .vitals {
     display: flex;

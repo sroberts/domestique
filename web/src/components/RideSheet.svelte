@@ -182,7 +182,7 @@
   .f select,
   .f textarea {
     width: 100%;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     padding: 0 var(--space-3);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-m);
@@ -225,7 +225,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     font-weight: 600;
     cursor: pointer;
   }
