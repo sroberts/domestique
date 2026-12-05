@@ -27,8 +27,8 @@
     gap: 0 var(--space-2);
     margin-top: var(--space-5);
     padding: var(--space-2) 0;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
     font-size: var(--size-small);
   }
   a {

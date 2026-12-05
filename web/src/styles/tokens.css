@@ -22,6 +22,11 @@
   --surface-raised: var(--op-surface-raised, #272a30);
   --line: var(--op-rule, #2e3138);
   --line-strong: var(--op-field-edge, #444852);
+  /* A floating layer (a sheet, a menu): the theme's raised surface ringed in
+     its rule, so it stands off even where the theme draws no shadow. Without
+     a theme, the sheet's own surface and edge, as before. */
+  --layer: var(--op-surface-raised, #1f2126);
+  --layer-edge: var(--op-rule, #444852);
   --text: var(--op-text, #ece8df);
   --text-muted: var(--op-text-dim, #949aa3);
   /* The one action's fill. Under a theme it is the theme's ink. */
@@ -100,6 +105,8 @@
   --surface-raised: var(--op-surface-raised, #ffffff);
   --line: var(--op-rule, #ddd8cc);
   --line-strong: var(--op-field-edge, #c4bead);
+  --layer: var(--op-surface-raised, #ffffff);
+  --layer-edge: var(--op-rule, #c4bead);
   --text: var(--op-text, #1b1c1f);
   --text-muted: var(--op-text-dim, #63676e);
   --signal: var(--op-text, #e6ac00);
@@ -207,6 +214,9 @@
   --space-7: calc(var(--unit) * 6);
   --space-8: calc(var(--unit) * 8);
   --gutter: 1rem;
+  /* The top of a screen clears the notch, unless the portal bar above it
+     already has (components/PortalBar.svelte). */
+  --safe-top: env(safe-area-inset-top);
   /* Page widths: phone column, list screens, analysis screens on iPad/Mac */
   --page-narrow: 35rem;
   --page-list: 40rem;
@@ -230,9 +240,30 @@
      clear above it, so nothing on the page sits right against it. */
   --action-clear: calc(var(--action-height) + var(--space-3) * 2 + var(--space-4));
 
-  /* Motion: state changes only */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-state: 150ms;
+  /* Edges. Rules, dividers and panels take the theme's border weight, which
+     may be 0px; a control's or a field's own edge never drops under 1px. */
+  --rule-w: var(--op-border-width, 1px);
+  --edge-w: max(var(--op-border-width, 1px), 1px);
+
+  /* Focus: a ring of the theme's width, at its offset. */
+  --focus-w: var(--op-focus-width, 2px);
+  --focus-off: var(--op-focus-offset, 2px);
+
+  /* Depth. Domestique is flat: only the export menu casts a shadow. Under a
+     theme the shadows are the theme's (none in a flat one), so a raised
+     control (the filled action buttons, the stepper) and a sheet take one
+     only when the theme draws it. */
+  --shadow-control: var(--op-shadow-1, none);
+  --shadow-menu: var(--op-shadow-2, 0 8px 24px rgb(0 0 0 / 0.25));
+  --shadow-sheet: var(--op-shadow-2, none);
+  --overlay: var(--op-overlay, rgb(0 0 0 / 0.55));
+
+  /* Motion: state changes only. Under a theme its timing, which theme.css
+     sets to 0ms for a viewer who asked for reduced motion. Nothing waits on
+     transitionend. */
+  --ease-out: var(--op-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  --dur-state: var(--op-duration-fast, 150ms);
+  --dur-enter: var(--op-duration, 200ms);
 
   /* Layers */
   --tabbar-h: 3.5rem;
@@ -240,6 +271,10 @@
   --z-action: 20;
   --z-dialog: 40;
   --z-toast: 50;
+}
+
+:root[data-portal-bar] {
+  --safe-top: 0px;
 }
 
 /* A compact theme's controls are for a mouse; a finger still gets 44px. */

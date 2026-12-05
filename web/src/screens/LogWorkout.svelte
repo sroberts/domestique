@@ -211,7 +211,7 @@
   .page {
     max-width: var(--page-list);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
     display: grid;
     gap: var(--space-3);
     justify-items: start;
@@ -259,7 +259,7 @@
     min-width: 0;
     min-height: 3rem;
     padding: 0 var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--text);
@@ -284,7 +284,7 @@
     display: grid;
     gap: var(--space-4);
     padding-top: var(--space-4);
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
   }
   .fields {
     display: flex;
@@ -302,7 +302,7 @@
   .note {
     font-size: var(--size-small);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     max-width: 60ch;
   }

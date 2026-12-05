@@ -52,8 +52,24 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-off);
+}
+
+/* Icons are lucide's: outline, in currentColor, on a 24-unit grid. Under an
+   Outpost theme they take its stroke, corners and line ends, and an icon
+   beside a word is sized in em of that word; the few drawn at a size of their
+   own (the tab bar, the stepper, sport marks) say data-icon-fixed and keep
+   it. Without a theme every icon keeps the size and stroke it is given. */
+:root[data-outpost] svg.lucide-icon {
+  stroke-width: var(--op-icon-stroke, 2);
+  stroke-linejoin: var(--op-icon-join, round);
+  stroke-linecap: var(--op-icon-cap, round);
+}
+:root[data-outpost] svg.lucide-icon:not([data-icon-fixed]) {
+  flex: none;
+  width: var(--op-icon-size, 1.25em);
+  height: var(--op-icon-size, 1.25em);
 }
 
 .visually-hidden {
@@ -133,7 +149,7 @@ a {
   gap: var(--space-2);
   min-height: var(--control-h);
   padding: 0 var(--space-4);
-  border: 1px solid var(--line-strong);
+  border: var(--edge-w) solid var(--line-strong);
   border-radius: var(--radius-m);
   background: transparent;
   font-weight: 600;
@@ -165,6 +181,7 @@ a {
   min-height: var(--action-height);
   width: 100%;
   border: 0;
+  box-shadow: var(--shadow-control);
   background: var(--signal);
   color: var(--on-signal);
   font-size: calc(var(--size-body) * 1.25);

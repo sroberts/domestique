@@ -228,7 +228,7 @@
   .page {
     max-width: var(--page-list);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
   }
   @media (min-width: 900px) {
     .page {
@@ -255,7 +255,7 @@
   .notice {
     margin-top: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }
@@ -295,7 +295,7 @@
   }
   .seg {
     display: inline-flex;
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     overflow: hidden;
   }
@@ -310,7 +310,7 @@
     cursor: pointer;
   }
   .seg button + button {
-    border-left: 1px solid var(--line-strong);
+    border-left: var(--edge-w) solid var(--line-strong);
   }
   .seg button.on {
     background: var(--text);
@@ -323,8 +323,8 @@
     gap: var(--space-2) var(--space-5);
     min-height: 2.75rem;
     padding: var(--space-2) 0;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
     color: inherit;
     text-decoration: none;
   }
@@ -363,7 +363,7 @@
     list-style: none;
     margin: var(--space-4) 0 0;
     padding: var(--space-3) 0 0;
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .bests li {
     display: grid;
@@ -401,7 +401,7 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    border-bottom: 1px solid var(--line-strong);
+    border-bottom: var(--edge-w) solid var(--line-strong);
   }
   .ftp li {
     flex: 1;
@@ -454,7 +454,7 @@
     column-gap: var(--space-3);
     row-gap: var(--space-1);
     padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-w) solid var(--line);
   }
   .l-name {
     font-weight: 600;

@@ -233,7 +233,7 @@
     display: block;
     margin-top: var(--space-1);
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--line);
+    border: var(--rule-w) solid var(--line);
     border-radius: var(--radius-s);
     font-size: var(--size-label);
     /* a URL: break anywhere rather than overflow the phone */
@@ -254,7 +254,7 @@
   input {
     min-height: var(--control-h);
     padding: 0 var(--space-3);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
     color: var(--text);

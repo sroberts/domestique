@@ -156,7 +156,7 @@
   }
   .panel {
     margin: 0;
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   figcaption {
     position: absolute;

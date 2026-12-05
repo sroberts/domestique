@@ -14,7 +14,13 @@
   import AskScreen from './screens/Ask.svelte';
   import LogWorkout from './screens/LogWorkout.svelte';
   import SleepScreen from './screens/Sleep.svelte';
+  import PortalBar from './components/PortalBar.svelte';
 </script>
+
+<!-- Home to the Outpost portal, outside a live session like the tab bar. -->
+{#if router.chrome}
+  <PortalBar />
+{/if}
 
 {#if router.route.name === 'today'}
   <Today />
@@ -71,7 +77,7 @@
     display: grid;
     gap: var(--space-4);
     justify-items: start;
-    padding: calc(env(safe-area-inset-top) + var(--space-7)) var(--gutter);
+    padding: calc(var(--safe-top) + var(--space-7)) var(--gutter);
     max-width: 35rem;
     margin: 0 auto;
   }

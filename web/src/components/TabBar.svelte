@@ -23,7 +23,7 @@
       {@const current = t.match.includes(router.route.name)}
       <li>
         <a href={t.href} use:link aria-current={current ? 'page' : undefined} class:current>
-          <t.icon size={22} strokeWidth={current ? 2.25 : 1.75} aria-hidden="true" />
+          <t.icon size={22} strokeWidth={current ? 2.25 : 1.75} aria-hidden="true" data-icon-fixed />
           <span>{t.label}</span>
         </a>
       </li>
@@ -37,7 +37,7 @@
     inset: auto 0 0 0;
     z-index: var(--z-sticky);
     background: var(--bg);
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
     padding-bottom: env(safe-area-inset-bottom);
   }
   ul {
@@ -66,6 +66,11 @@
   }
   a:active {
     background: var(--band);
+  }
+  /* Under a theme the icons take its stroke (base.css); the current tab's
+     stays a step heavier, as it is without one. */
+  :global(:root[data-outpost]) a.current :global(svg) {
+    stroke-width: calc(var(--op-icon-stroke, 1.75) * 9 / 7);
   }
   /* Six tabs on the narrowest phones: drop the tracking and a size step so
      "Workouts" and "Activities" don't run together. */

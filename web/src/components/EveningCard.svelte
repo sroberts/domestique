@@ -85,7 +85,7 @@
   .evening {
     margin-top: var(--space-6);
     padding-top: var(--space-4);
-    border-top: 1px solid var(--line-strong);
+    border-top: var(--edge-w) solid var(--line-strong);
     display: grid;
     gap: var(--space-2);
   }
@@ -121,7 +121,7 @@
   .chip {
     min-height: var(--tap-min);
     padding: 0 var(--space-2);
-    border: 1px solid var(--line-strong);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--bg);
     color: var(--text);

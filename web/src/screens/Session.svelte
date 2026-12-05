@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
   import { quintOut } from 'svelte/easing';
+  import { duration } from '../lib/motion';
   import X from '@lucide/svelte/icons/x';
   import ActionBar from '../components/ActionBar.svelte';
   import Plate from '../components/Plate.svelte';
@@ -282,7 +283,7 @@
     {#if shown && c.phase !== 'last'}
       <section class="exercise" aria-label="Current exercise">
         {#key shown.exerciseIndex}
-          <h1 class="ex-name" in:fly={{ y: 6, duration: 150, easing: quintOut }}>{shown.exercise.name}</h1>
+          <h1 class="ex-name" in:fly={{ y: 6, duration: duration('--dur-state', 150), easing: quintOut }}>{shown.exercise.name}</h1>
         {/key}
         <p class="mono ex-pos">{posText}</p>
         {#if shown.exercise.notes}
@@ -312,7 +313,7 @@
     {/if}
 
     {#key `${c.phase}:${c.index}`}
-      <section class="hero" in:fly={{ y: 8, duration: 150, easing: quintOut }}>
+      <section class="hero" in:fly={{ y: 8, duration: duration('--dur-state', 150), easing: quintOut }}>
         {#if c.phase === 'ready' && slot && target}
           <Plate n={slot.setIndex + 1} of={exerciseSlots.length} {unit} />
           <!-- Same frame as the set in progress, its clock row held empty, so
@@ -481,7 +482,7 @@
   .session {
     max-width: var(--page-narrow);
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--gutter) 0;
+    padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
     display: flex;
     flex-direction: column;
     min-height: calc(100dvh - var(--action-clear) - env(safe-area-inset-bottom));
@@ -583,7 +584,7 @@
     padding: var(--space-1) var(--space-2) var(--space-2);
     white-space: nowrap;
     overflow: hidden;
-    border: 1px solid var(--line);
+    border: var(--rule-w) solid var(--line);
     border-radius: var(--radius-s);
     font-size: var(--size-small);
     color: var(--text-muted);
@@ -737,7 +738,7 @@
   /* Logged set, editable during rest */
   .logged {
     padding-top: var(--space-4);
-    border-top: 1px solid var(--line);
+    border-top: var(--rule-w) solid var(--line);
   }
   .toggle-row {
     display: flex;
@@ -857,17 +858,18 @@
     width: 100%;
     max-width: 35rem;
     padding: 0;
-    border: 1px solid var(--line-strong);
+    border: var(--rule-w) solid var(--layer-edge);
     border-bottom: 0;
     border-radius: var(--radius-m) var(--radius-m) 0 0;
-    background: var(--surface);
+    background: var(--layer);
     color: var(--text);
+    box-shadow: var(--shadow-sheet);
   }
   .sheet::backdrop {
-    background: rgb(0 0 0 / 0.55);
+    background: var(--overlay);
   }
   .sheet[open] {
-    animation: sheet-in 200ms var(--ease-out);
+    animation: sheet-in var(--dur-enter) var(--ease-out);
   }
   @keyframes sheet-in {
     from {
