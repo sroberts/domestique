@@ -309,7 +309,7 @@ Used for picking one of a few ranges or filters: the spans on Sleep (weeks) and 
 - **Selected:** a bone fill with graphite text. The strip is a `radiogroup` and each option a `radio`, so the choice is read as one of a set.
 
 ### Recovery Slab (signature)
-- Today's verdict: a full-width slab in the day's recovery colour, 6px corners, dark ink. "RECOVERY" label top left, the score in 6rem Barlow Condensed top right, then the verdict headline and one sentence. With no recovery yet it falls back to the raised graphite surface and "Not scored yet". The colour changes in 150ms.
+- Today's verdict: a full-width slab in the day's recovery colour, 6px corners, dark ink. The date and "RECOVERY" label top left ("SAT 5 DEC · RECOVERY"), the score in 6rem Barlow Condensed top right, the verdict headline under the label beside the score, then one sentence: full width on a phone, beside the score from 768px, where the slab and the body's numbers run across the top of the page. With no recovery yet it falls back to the raised graphite surface and "Not scored yet". The colour changes in 150ms.
 
 ### Sport Blocks and Tags
 - Activity rows lead with a 36px solid block in the sport colour holding the sport icon in ink. The activity page puts a small solid sport tag before the date, and draws the route in the sport colour. Each week's header carries a 4px "kit stripe": that week's load split by sport, full at 500 TSS, over a faint track.

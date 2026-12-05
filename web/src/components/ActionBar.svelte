@@ -59,7 +59,7 @@
       font-size: calc(var(--size-body) * 1.5);
     }
   }
-  @media (min-width: 900px) {
+  @media (min-width: 768px) {
     .inner.column {
       max-width: calc(var(--page-wide) - 2 * var(--gutter));
       display: grid;

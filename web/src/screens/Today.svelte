@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import BedtimeCard from '../components/BedtimeCard.svelte';
   import EveningCard from '../components/EveningCard.svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -96,12 +97,32 @@
   );
   let doneEarly = $derived(!!doneToday && endedEarly(doneToday.progress));
   let hasLoad = $derived(!!ld && ld.ctl > 1);
+  // A check-in waits as one row after Latest when it's for a workout that
+  // ended over a day ago, or one too slight to say much (a walk), so it
+  // never takes the morning's first screen. A lifting session always asks.
+  const CHECKIN_FRESH_MS = 24 * 3600_000;
+  const CHECKIN_MIN_TSS = 15;
+  let checkInLater = $derived.by(() => {
+    const a = today?.checkin?.activity;
+    if (!a) return false;
+    const ended = a.start_at + a.elapsed_s * 1000;
+    const lifting = a.sport === 'strength' && !!a.session_id;
+    return Date.now() - ended > CHECKIN_FRESH_MS || (!lifting && a.tss < CHECKIN_MIN_TSS);
+  });
+  let rateOpen = $state(false);
+  let rateBox = $state<HTMLElement>();
+  // The row goes as the check-in opens in its place: focus its first answer.
+  async function openRate() {
+    rateOpen = true;
+    await tick();
+    rateBox?.querySelector<HTMLElement>('button')?.focus();
+  }
 
   // Monday to Sunday, today marked; days still to come drawn empty.
   let week = $derived.by(() => {
     const names = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     const days = today?.week ?? [];
-    const max = Math.max(60, ...days.map((d) => d.tss));
+    const max = Math.max(30, ...days.map((d) => d.tss));
     return names.map((n, i) => ({ n, d: days[i], max, isToday: i === days.length - 1 }));
   });
   let weekTSS = $derived((today?.week ?? []).reduce((a, d) => a + d.tss, 0));
@@ -158,14 +179,22 @@
     ].filter((s) => s.v > 0);
 </script>
 
+{#snippet checkIn(p: NonNullable<Today['checkin']>)}
+  {#key p.activity.id}
+    <CheckIn path={checkInPath('activity', p.activity.id)} questions={p.questions}
+      session={p.activity.sport === 'strength' && !!p.activity.session_id}
+      heading={askText(p.activity.sport, p.activity.start_at)}
+      sub={`${p.activity.name} · ${time(p.activity.start_at)} · ${duration(p.activity.moving_s || p.activity.elapsed_s)}`}
+      ondone={() => setTimeout(() => void refresh(), 1200)} />
+  {/key}
+{/snippet}
+
 <main class="today">
   <header class="top">
     <span class="wordmark">Domestique</span>
     <AskLink />
     <SyncStatus />
   </header>
-
-  <p class="date mono">{day(new Date())}</p>
 
   {#if load === 'stale' && staleAt}
     <p class="notice">No connection. Showing today as of {time(staleAt)}.</p>
@@ -186,19 +215,18 @@
     </section>
   {:else if today}
     <div class="cols">
-      <div class="col-main">
+      <!-- The morning's read, across the page on wide screens: the call,
+           then the body's numbers under it. -->
+      <div class="lead">
     <!-- The call for the day, painted in the recovery colour like a race
-         graphic: the score, then the verdict in one sentence. -->
+         graphic: the date and score, then the verdict beside the score. -->
     <section class="call band-{band ?? 'none'}" aria-labelledby="call-h">
-      <p class="call-rec">
-        <span class="call-k">Recovery</span>
-        {#if today.recovery && band}
-          <span class="num call-pct">{today.recovery.score}<span class="pct">%</span></span>
-          <span class="visually-hidden"> ({band})</span>
-        {:else}
-          <span class="call-none">Not scored yet</span>
-        {/if}
-      </p>
+      <p class="call-k">{day(new Date())} · Recovery</p>
+      {#if today.recovery && band}
+        <p class="num call-pct">{today.recovery.score}<span class="pct">%</span><span class="visually-hidden"> ({band})</span></p>
+      {:else}
+        <p class="call-none">Not scored yet</p>
+      {/if}
       <h1 id="call-h" class="call-title">{today.readiness.title}</h1>
       <p class="call-detail">{today.readiness.detail}</p>
     </section>
@@ -216,6 +244,8 @@
         {/if}
       </dl>
     </section>
+      </div>
+      <div class="col-main">
     <BedtimeCard />
     <EveningCard />
     {#if plan}
@@ -283,20 +313,13 @@
     {#if note}<p class="small note" role="status">{note}</p>{/if}
     <!-- After the plan: the check-in can run to 16 choices, and today's plan
          comes first. -->
-    {#if today.checkin && load !== 'stale'}
-      {@const p = today.checkin}
-      {#key p.activity.id}
-        <CheckIn path={checkInPath('activity', p.activity.id)} questions={p.questions}
-          session={p.activity.sport === 'strength' && !!p.activity.session_id}
-          heading={askText(p.activity.sport, p.activity.start_at)}
-          sub={`${p.activity.name} · ${time(p.activity.start_at)} · ${duration(p.activity.moving_s || p.activity.elapsed_s)}`}
-          ondone={() => setTimeout(() => void refresh(), 1200)} />
-      {/key}
+    {#if today.checkin && load !== 'stale' && !checkInLater}
+      {@render checkIn(today.checkin)}
     {/if}
 
+    {#if upcoming.length}
     <section class="rides" aria-labelledby="rides-h">
       <h2 id="rides-h" class="sec-h">Rides coming up <button class="more" onclick={() => rideSheet?.open(undefined, ride ? addDays(date, 1) : date)}>Plan a ride</button></h2>
-      {#if upcoming.length}
         <ul class="ride-list">
           {#each upcoming as p (p.date)}
             <li>
@@ -308,10 +331,12 @@
             </li>
           {/each}
         </ul>
-      {:else}
-        <p class="muted small rides-none">Nothing planned for the next two weeks.</p>
-      {/if}
     </section>
+    {:else if plan || ride}
+      <!-- Nothing coming up: one line, not an empty section. With nothing
+           planned today, the picks above already offer a ride. -->
+      <p class="muted small rides-none">No rides coming up. <button class="text-link" onclick={() => rideSheet?.open(undefined, ride ? addDays(date, 1) : date)}>Plan a ride</button></p>
+    {/if}
 
       </div>
       <div class="col-side">
@@ -354,6 +379,18 @@
           <ActivityRow {a} />
         {/each}
       </section>
+    {/if}
+    {#if today.checkin && load !== 'stale' && checkInLater}
+      {#if rateOpen}
+        <div bind:this={rateBox}>{@render checkIn(today.checkin)}</div>
+      {:else}
+        {@const p = today.checkin}
+        <button class="rate" onclick={openRate}>
+          <span class="rate-q">{askText(p.activity.sport, p.activity.start_at)}</span>
+          <span class="mono rate-sub">{p.activity.name} · {duration(p.activity.moving_s || p.activity.elapsed_s)}</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      {/if}
     {/if}
     <GearReminder />
       </div>
@@ -399,13 +436,6 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
-  .date {
-    margin-top: var(--space-2);
-    font-size: var(--size-small);
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
   .notice {
     display: flex;
     flex-wrap: wrap;
@@ -430,25 +460,43 @@
     color: var(--text-muted);
   }
 
-  /* Phone: one column, plan first. iPad/Mac: verdict and plan beside the body. */
-  @media (min-width: 900px) {
+  /* Phone: one column, the call then the plan. From a portrait iPad up: the
+     call and the body's numbers across the top, then the plan beside the
+     week and the latest activities, both columns starting level. */
+  @media (min-width: 768px) {
     .today {
       max-width: var(--page-wide);
     }
     .cols {
       display: grid;
       grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-      gap: var(--space-7);
+      column-gap: var(--space-7);
       align-items: start;
     }
-    .col-side > :first-child {
+    .lead {
+      grid-column: 1 / -1;
+    }
+    .col-main > :global(:first-child),
+    .col-side > :global(:first-child) {
       margin-top: var(--space-5);
+    }
+    /* The whole width: the verdict and its reason sit beside the score. */
+    .call {
+      grid-template-areas: 'k pct' 'title pct' 'detail pct';
+      padding-bottom: var(--space-4);
     }
   }
 
   /* The call: a solid slab in the recovery colour, dark ink on it, like a
      race graphic's caption. No score yet: a quiet raised slab. */
+  /* Phone: the date and verdict fill the corner beside the score; the
+     reason runs the full width under them. */
   .call {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'k pct' 'title pct' 'detail detail';
+    align-items: start;
+    column-gap: var(--space-4);
     margin-top: var(--space-4);
     padding: var(--space-4) var(--space-4) var(--space-5);
     border-radius: var(--radius-m);
@@ -468,19 +516,15 @@
     background: var(--rec-red);
     color: var(--on-color);
   }
-  .call-rec {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
   .call-k {
+    grid-area: k;
     font-size: var(--size-label);
     font-weight: 700;
     letter-spacing: var(--tracking-label);
     text-transform: uppercase;
   }
   .call-pct {
+    grid-area: pct;
     font-size: var(--size-live);
     font-weight: 700;
     line-height: 0.82;
@@ -491,19 +535,23 @@
     margin-left: 0.05em;
   }
   .call-none {
+    grid-area: pct;
     font-size: var(--size-small);
     color: var(--text-muted);
   }
   .call-title {
-    margin-top: var(--space-3);
+    grid-area: title;
+    margin-top: var(--space-2);
     font-size: var(--size-heading);
+    text-wrap: balance;
   }
   /* A monospace theme face runs wider: keep the call on one line. */
   :global(:root[data-outpost-mono]) .call-title {
     font-size: var(--size-lead);
   }
   .call-detail {
-    margin-top: var(--space-1);
+    grid-area: detail;
+    margin-top: var(--space-2);
     max-width: 60ch;
   }
 
@@ -609,7 +657,7 @@
     grid-template-columns: repeat(7, minmax(0, 1fr)) auto;
     align-items: end;
     gap: var(--space-2);
-    margin-top: var(--space-5);
+    margin-top: var(--space-4);
   }
   .wday {
     display: grid;
@@ -621,7 +669,7 @@
     flex-direction: column-reverse;
     gap: 2px;
     width: min(100%, 24px);
-    height: 4rem;
+    height: 2.5rem;
     border-bottom: var(--edge-w) solid var(--line-strong);
   }
   .seg {
@@ -830,7 +878,56 @@
     font-weight: 600;
   }
   .rides-none {
-    margin-top: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  /* Reads as a link in the sentence, like "Choose a workout" beside it. */
+  .text-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  /* A check-in that can wait: one row after Latest, opened in place. */
+  .rate {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
+    width: 100%;
+    min-height: var(--tap-min);
+    margin-top: var(--space-5);
+    padding: var(--space-2) 0;
+    border: 0;
+    border-top: var(--edge-w) solid var(--line-strong);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .rate-q {
+    font-weight: 600;
+  }
+  .rate-sub {
+    grid-row: 2;
+    font-size: var(--size-small);
+    color: var(--text-muted);
+  }
+  .rate :global(svg) {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    color: var(--text-muted);
+  }
+  .rate:hover .rate-q {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+  .rate:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   .plan-head {
     display: flex;
