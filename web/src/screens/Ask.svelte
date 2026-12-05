@@ -241,7 +241,7 @@
     height: 0.5rem;
     margin-right: var(--space-2);
     border-radius: 50%;
-    background: var(--signal);
+    background: var(--signal-mark);
     vertical-align: 0.1em;
     animation: pulse 1.4s cubic-bezier(0.25, 1, 0.5, 1) infinite alternate;
   }

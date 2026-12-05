@@ -472,9 +472,17 @@
       <p id="chime-note" class="muted small">Plays when rest is over. iPhones can't vibrate from a web app, so this is the cue that reaches a phone on the bench.</p>
     </div>
     <div class="pref">
-      <button class="btn" onclick={() => theme.toggle()}>
-        {#if theme.value === 'dark'}<Sun size={18} aria-hidden="true" /> Use light theme{:else}<Moon size={18} aria-hidden="true" /> Use dark theme{/if}
-      </button>
+      {#if theme.outpost}
+        {#if theme.outpostMode === 'auto'}
+          <p class="muted small">Light or dark follows this device, as your Outpost's theme is set to. Whoever runs your Outpost can change its theme there.</p>
+        {:else}
+          <p class="muted small">Your Outpost's theme is fixed to {theme.outpostMode}. Whoever runs your Outpost can change it there.</p>
+        {/if}
+      {:else}
+        <button class="btn" onclick={() => theme.toggle()}>
+          {#if theme.value === 'dark'}<Sun size={18} aria-hidden="true" /> Use light theme{:else}<Moon size={18} aria-hidden="true" /> Use dark theme{/if}
+        </button>
+      {/if}
     </div>
   </section>
 </main>
@@ -517,7 +525,7 @@
   .flash {
     margin-top: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--zone-3);
+    border: 1px solid var(--op-ok, var(--zone-3));
     border-radius: var(--radius-m);
     font-size: var(--size-small);
   }
