@@ -19,7 +19,7 @@
   import { addDays, dateMs, minutesText, rideMeta } from '../lib/rides';
   import { link, router } from '../lib/router.svelte';
   import { fetchTemplates, shapeText } from '../lib/templates';
-  import { beginSession, complete, estimateMinutes } from '../lib/workout.svelte';
+  import { beginSession, emptySession, endedEarly, estimateMinutes } from '../lib/workout.svelte';
   import type { LocalSession, RidePlan, Today } from '../lib/types';
 
   type Load = 'loading' | 'fresh' | 'stale' | 'none' | 'auth';
@@ -87,12 +87,14 @@
   let ride = $derived(today?.ride ?? null);
   let totalSets = $derived(plan ? plan.exercises.reduce((n, e) => n + e.sets.length, 0) : 0);
   let ld = $derived(today?.load ?? null);
-  // Today's planned session, already done.
+  // Today's planned session, already finished: done, or ended early with
+  // something lifted. One where nothing counted is left to discard.
   let doneToday = $derived(
     plan && today
-      ? (today.recent.find((r) => r.template_id === plan.id && r.finished_at && complete(r.progress) && localDate(new Date(r.started_at)) === date) ?? null)
+      ? (today.recent.find((r) => r.template_id === plan.id && r.finished_at && !emptySession(r.progress) && localDate(new Date(r.started_at)) === date) ?? null)
       : null,
   );
+  let doneEarly = $derived(!!doneToday && endedEarly(doneToday.progress));
   let hasLoad = $derived(!!ld && ld.ctl > 1);
 
   // Monday to Sunday, today marked; days still to come drawn empty.
@@ -369,7 +371,7 @@
   </ActionBar>
 {:else if plan && doneToday}
   <ActionBar column>
-    <a class="btn btn-primary" href={`/session/${doneToday.id}/summary`} use:link>{plan.name} done · View summary</a>
+    <a class="btn btn-primary" href={`/session/${doneToday.id}/summary`} use:link>{plan.name} {doneEarly ? 'ended early' : 'done'} · View summary</a>
     <button class="btn btn-quiet again" onclick={start} disabled={starting}>Start {plan.name} again</button>
   </ActionBar>
 {:else if plan}

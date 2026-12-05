@@ -133,6 +133,11 @@ func TestBedtimeAndWakeTimes(t *testing.T) {
 		t.Fatalf("past evening's estimate written: %q", v)
 	}
 
+	// Every night woke at 06:30, so that's every day's fallback.
+	if w := call(t, h, "GET", "/v1/wake-times", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"usual":{"fri":"06:30","mon":"06:30","sat":"06:30","sun":"06:30","thu":"06:30","tue":"06:30","wed":"06:30"}`) {
+		t.Fatalf("usual wakes: %d %s", w.Code, w.Body.String())
+	}
+
 	day := []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}[now.AddDate(0, 0, 1).Weekday()]
 	if w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{"`+day+`":"05:45"}}`); w.Code != 200 {
 		t.Fatalf("set wake: %d %s", w.Code, w.Body.String())
@@ -150,6 +155,19 @@ func TestBedtimeAndWakeTimes(t *testing.T) {
 	for _, bad := range []string{`{"wake_times":{"monday":"06:00"}}`, `{"wake_times":{"mon":"6:00"}}`, `{"wake_times":{"mon":"15:00"}}`} {
 		if w := call(t, h, "PUT", "/v1/wake-times", bad); w.Code != 400 {
 			t.Errorf("%s: %d, want 400", bad, w.Code)
+		}
+	}
+	// Two bad days: the error names the first in weekday order, every time.
+	for range 5 {
+		w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{"thu":"15:00","mon":"02:00"}}`)
+		if w.Code != 400 || !strings.Contains(w.Body.String(), "mon: ") {
+			t.Fatalf("two bad days: %d %s, want mon named", w.Code, w.Body.String())
+		}
+	}
+	for range 5 {
+		w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{"zzz":"06:00","aaa":"06:00"}}`)
+		if w.Code != 400 || !strings.Contains(w.Body.String(), `\"aaa\"`) {
+			t.Fatalf("two unknown days: %d %s, want aaa named", w.Code, w.Body.String())
 		}
 	}
 	if w := call(t, h, "PUT", "/v1/wake-times", `{"wake_times":{}}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"wake_times":{}`) {

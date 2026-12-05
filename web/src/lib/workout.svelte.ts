@@ -339,5 +339,3 @@ export const emptySession = (p: Progress | undefined) => !!p && (p.done === 0 ||
 /** True when sets were left undone: shown as "Ended early". */
 export const endedEarly = (p: Progress | undefined) => !!p && p.planned > 0 && p.done < p.planned;
 
-/** Enough lifted to call it done: half the planned sets, as progression counts it. */
-export const complete = (p: Progress | undefined) => !p || (!emptySession(p) && (p.planned === 0 || p.done * 2 >= p.planned));

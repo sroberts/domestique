@@ -102,24 +102,10 @@ func PlanBedtime(in BedtimeInput) *Bedtime {
 	key := Weekdays[morning.Weekday()]
 	if t, ok := in.Wake[key]; ok && validClock(t) {
 		b.Wake, b.WakeFrom = t, "set"
+	} else if t := usualWake(recent, morning.Weekday(), loc); t != "" {
+		b.Wake, b.WakeFrom = t, "usual"
 	} else {
-		weekend := func(d time.Weekday) bool { return d == time.Saturday || d == time.Sunday }
-		var same, all []float64
-		for _, n := range recent {
-			end := time.UnixMilli(n.EndAt).In(loc)
-			m := float64(fromMidnight(end))
-			all = append(all, m)
-			if weekend(end.Weekday()) == weekend(morning.Weekday()) {
-				same = append(same, m)
-			}
-		}
-		if len(same) < 3 {
-			same = all
-		}
-		if len(same) == 0 {
-			return nil
-		}
-		b.Wake, b.WakeFrom = clockOf(int(math.Round(median(same)))), "usual"
+		return nil
 	}
 
 	// Tonight's need: the usual, some of the week's debt, more after a hard day.
@@ -184,6 +170,54 @@ func PlanBedtime(in BedtimeInput) *Bedtime {
 		b.Why = strings.ToUpper(w[:1]) + w[1:] + "."
 	}
 	return b
+}
+
+// usualWake is the median wake time over nights on the same kind of
+// morning (weekday or weekend) as on, or over all of them when fewer than
+// three match; "" with no nights.
+func usualWake(nights []store.Sleep, on time.Weekday, loc *time.Location) string {
+	weekend := func(d time.Weekday) bool { return d == time.Saturday || d == time.Sunday }
+	var same, all []float64
+	for _, n := range nights {
+		end := time.UnixMilli(n.EndAt).In(loc)
+		m := float64(fromMidnight(end))
+		all = append(all, m)
+		if weekend(end.Weekday()) == weekend(on) {
+			same = append(same, m)
+		}
+	}
+	if len(same) < 3 {
+		same = all
+	}
+	if len(same) == 0 {
+		return ""
+	}
+	return clockOf(int(math.Round(median(same))))
+}
+
+// UsualWakes is the wake time the bedtime falls back to for each weekday
+// with none set ("mon": "06:40"), from the last 14 nights ending by date.
+// Empty with no nights.
+func UsualWakes(nights []store.Sleep, date string, loc *time.Location) map[string]string {
+	if loc == nil {
+		loc = time.Local
+	}
+	ns := append([]store.Sleep(nil), nights...)
+	sort.Slice(ns, func(i, j int) bool { return ns[i].StartAt < ns[j].StartAt })
+	var before []store.Sleep
+	for _, n := range ns {
+		if n.Date <= date {
+			before = append(before, n)
+		}
+	}
+	recent := before[max(0, len(before)-14):]
+	out := map[string]string{}
+	for d, key := range Weekdays {
+		if t := usualWake(recent, time.Weekday(d), loc); t != "" {
+			out[key] = t
+		}
+	}
+	return out
 }
 
 func validClock(t string) bool {

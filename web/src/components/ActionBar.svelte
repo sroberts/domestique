@@ -4,21 +4,27 @@
   /** column: on wide screens, sit under the main column of a two-column page
    * (Today) instead of straddling the gap between them. */
   /** session: match the live session's tablet scale. */
-  let { children, column = false, session = false }: { children: Snippet; column?: boolean; session?: boolean } = $props();
+  /** label: the landmark's name, so a screen reader can jump to the action. */
+  let {
+    children,
+    column = false,
+    session = false,
+    label = 'Actions',
+  }: { children: Snippet; column?: boolean; session?: boolean; label?: string } = $props();
 </script>
 
 <!-- The one action for this state, in the bottom thumb zone. -->
 <div class="spacer" class:tabs={router.chrome} class:session aria-hidden="true"></div>
-<div class="bar" class:tabs={router.chrome}>
+<section class="bar" class:tabs={router.chrome} aria-label={label}>
   <div class="inner" class:column class:session><div class="stack">{@render children()}</div></div>
-</div>
+</section>
 
 <style>
   .spacer {
-    height: calc(var(--action-height) + var(--space-6) + env(safe-area-inset-bottom));
+    height: calc(var(--action-clear) + env(safe-area-inset-bottom));
   }
   .spacer.tabs {
-    height: calc(var(--action-height) + var(--space-6) + var(--tabbar-h) + env(safe-area-inset-bottom));
+    height: calc(var(--action-clear) + var(--tabbar-h) + env(safe-area-inset-bottom));
   }
   .bar.tabs {
     bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
@@ -46,7 +52,7 @@
       max-width: calc(46rem - 2 * var(--gutter));
     }
     .spacer.session {
-      height: calc(var(--action-height) * 1.25 + var(--space-6) + env(safe-area-inset-bottom));
+      height: calc(var(--action-clear) + var(--action-height) * 0.25 + env(safe-area-inset-bottom));
     }
     .inner.session :global(.btn-primary) {
       min-height: calc(var(--action-height) * 1.25);

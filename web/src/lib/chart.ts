@@ -62,3 +62,10 @@ export function nearest(xs: number[], x: number): number {
   }
   return Math.abs(xs[lo]! - x) <= Math.abs(xs[hi]! - x) ? lo : hi;
 }
+
+/** The slot under x (from the plot's left edge), clamped to the ends, so a
+ * finger dragged past either end of a bar chart keeps the first or last. */
+export function slotAt(x: number, slot: number, n: number): number {
+  if (n <= 0 || !(slot > 0)) return 0;
+  return Math.min(n - 1, Math.max(0, Math.floor(x / slot)));
+}

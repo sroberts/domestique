@@ -26,6 +26,10 @@
     ondone?: () => void;
   } = $props();
 
+  // The section is named by what's on screen: the question while it's
+  // asked, "How it felt" once answered, and the same words for none.
+  const hid = $props.id();
+
   // Copied once: the card owns its answers from here on.
   // svelte-ignore state_referenced_locally
   let c = $state<CheckIn>({ ...(initial ?? {}), where: [...(initial?.where ?? [])] });
@@ -101,10 +105,10 @@
   }
 </script>
 
-<section class="checkin" aria-labelledby="ci-h">
+<section class="checkin" aria-labelledby={editing || answered(c) ? hid : undefined} aria-label={editing || answered(c) ? undefined : 'How it felt'}>
   {#if editing}
     <div>
-      <h2 id="ci-h" class="ci-h">{heading}</h2>
+      <h2 id={hid} class="ci-h">{heading}</h2>
       {#if sub}<p class="small muted">{sub}</p>{/if}
     </div>
     {#each shown as q (q.k)}
@@ -144,7 +148,7 @@
     </div>
   {:else if answered(c)}
     <div class="folded">
-      <p><span class="label">How it felt</span> {feltText(c, session)}{#if load > 0}<span class="mono srpe"> · {load} sRPE</span>{/if}</p>
+      <p><span class="label" id={hid}>How it felt</span> {feltText(c, session)}{#if load > 0}<span class="mono srpe"> · {load} sRPE</span>{/if}</p>
       <button type="button" class="link" onclick={() => (editing = true)}>Change<span class="visually-hidden"> how it felt</span></button>
     </div>
     {#if c.notes}<p class="small muted notes">{c.notes}</p>{/if}

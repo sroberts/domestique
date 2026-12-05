@@ -190,6 +190,13 @@
     return s.index === c.index ? 'current' : 'todo';
   }
 
+  /** Brings a stepper that just opened into view, clear of the action bar
+   * (the page's scroll-padding), if it opened below the fold. */
+  function reveal(node: HTMLElement) {
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    node.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+  }
+
   const compact = (reps: number, kg: number) => `${reps}×${weight(kg)}`;
 
   /** The weight a round's rung shows: as logged once done, else the target. */
@@ -234,7 +241,7 @@
         </p>
       </div>
       {#if open}
-        <div id="next-weight-step" class="half">
+        <div id="next-weight-step" class="half" use:reveal>
           <Stepper
             label="Next set weight"
             unit={target.weight_kg === 0 ? 'Weight' : 'kg'}
@@ -335,14 +342,16 @@
           <div class="rest" class:over={restOver}>
             <p class="label rest-label"><span class:signal-label={restOver}>{restOver ? 'Rest over' : 'Rest'}</span> <span class="mono muted">of {fmtClock(c.rest_s)}</span></p>
             <!-- Clock and its adjusters share a row: rest carries the logged
-                 and next sets too, and they need the height. -->
+                 and next sets too, and they need the height. The adjusters
+                 stack in a column of their own, so they stay put when the
+                 clock widens to "+0:07" as rest runs over. -->
             <div class="rest-row">
               <p class="num live" class:signal={restOver} aria-label={restOver ? `${Math.floor(-restLeft)} seconds over` : `${Math.ceil(restLeft)} seconds left`}>
                 {restOver ? `+${fmtClock(-restLeft)}` : fmtClock(Math.ceil(restLeft))}
               </p>
               <span class="rest-adjust">
-                <button class="btn" onclick={() => w!.addRest(-15)} disabled={c.rest_s <= 15} aria-label="15 seconds less rest">−15 s</button>
                 <button class="btn" onclick={() => w!.addRest(15)} aria-label="15 seconds more rest">+15 s</button>
+                <button class="btn" onclick={() => w!.addRest(-15)} disabled={c.rest_s <= 15} aria-label="15 seconds less rest">−15 s</button>
               </span>
             </div>
             <div class="drain" class:gone={restOver} role="progressbar" aria-label="Rest remaining" aria-valuemin={0} aria-valuemax={c.rest_s} aria-valuenow={Math.max(0, Math.ceil(restLeft))}>
@@ -374,7 +383,7 @@
           </button>
         </div>
         {#if open}
-          <div id="logged-fix" class="steppers">
+          <div id="logged-fix" class="steppers" use:reveal>
             <Stepper label="Logged reps" unit="Reps" value={String(ls.reps)} canDecrease={ls.reps > 0} onstep={(d) => w!.adjustLast('reps', d)} />
             <Stepper
               label="Logged weight"
@@ -419,7 +428,7 @@
 
   {#snippet key()}<kbd class="key" aria-hidden="true">Space</kbd>{/snippet}
 
-  <ActionBar session>
+  <ActionBar session label="Session controls">
     {#if c.phase === 'ready'}
       <button class="btn btn-primary btn-go" onclick={start} disabled={busy} aria-keyshortcuts="Space">Start set{@render key()}</button>
     {:else if c.phase === 'active'}
@@ -476,7 +485,7 @@
     padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) 0;
     display: flex;
     flex-direction: column;
-    min-height: calc(100dvh - var(--action-height) - var(--space-6) - env(safe-area-inset-bottom));
+    min-height: calc(100dvh - var(--action-clear) - env(safe-area-inset-bottom));
   }
   /* An iPad propped on the rack is read from two metres: scale the whole
      screen up rather than leave a phone column in the middle. */
@@ -490,7 +499,7 @@
       --size-small: 1.1875rem;
       --size-label: 1.0625rem;
       font-size: var(--size-body);
-      min-height: calc(100dvh - var(--action-height) * 1.25 - var(--space-6) - env(safe-area-inset-bottom));
+      min-height: calc(100dvh - var(--action-clear) - var(--action-height) * 0.25 - env(safe-area-inset-bottom));
     }
   }
   .gone {
@@ -685,14 +694,16 @@
     text-transform: none;
   }
   .rest-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
     gap: var(--space-3);
   }
+  .rest-row .live {
+    white-space: nowrap;
+  }
   .rest-adjust {
-    display: flex;
+    display: grid;
     gap: var(--space-2);
   }
   /* Rest over: the clock turns signal and counts up; the solid Start set
@@ -708,7 +719,7 @@
   }
   .rest-adjust .btn {
     min-height: var(--tap-min);
-    min-width: 4rem;
+    min-width: var(--tap-min);
     font-size: var(--size-small);
   }
   /* Not .done: that's also a finished rung, and its gap would grow the ladder. */

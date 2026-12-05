@@ -171,6 +171,15 @@ components:
   segment-selected:
     backgroundColor: "{colors.bone}"
     textColor: "{colors.graphite}"
+  range:
+    backgroundColor: "transparent"
+    textColor: "{colors.dust}"
+    rounded: "{rounded.m}"
+    padding: "0 12px"
+    height: "44px"
+  range-selected:
+    backgroundColor: "{colors.bone}"
+    textColor: "{colors.graphite}"
 ---
 
 # Design System: Domestique
@@ -291,8 +300,13 @@ The current set number, painted like a race number pinned to a jersey.
 
 ### Segments and Switches
 Used for choosing a view, such as the Combined / per-recording switch on an activity.
-- **Style:** 56px tall, raised-surface background, 1px strong outline, 6px corners, small Public Sans text. They wrap onto further rows rather than scroll.
+- **Style:** 56px tall, surface background, 1px strong outline, 6px corners, small Public Sans text. They wrap onto further rows rather than scroll.
 - **Selected:** inverted to a bone fill with graphite text, weight 600, and exposed as `aria-pressed`.
+
+### Range Pickers
+Used for picking one of a few ranges or filters: the spans on Sleep (weeks) and Trends (months), the Activities filter, the export presets, a ride's kind.
+- **Style:** one joined strip, 44px tall like every other everyday control: a single 1px strong outline with 6px corners, 1px rules between the options, a transparent background, and text at weight 600 in dust: label size on Sleep and Trends, small on the Activities filter and export presets. The ride sheet's Indoor / Outdoor is the exception, in body-size bone text.
+- **Selected:** a bone fill with graphite text. The strip is a `radiogroup` and each option a `radio`, so the choice is read as one of a set.
 
 ### Recovery Slab (signature)
 - Today's verdict: a full-width slab in the day's recovery colour, 6px corners, dark ink. "RECOVERY" label top left, the score in 6rem Barlow Condensed top right, then the verdict headline and one sentence. With no recovery yet it falls back to the raised graphite surface and "Not scored yet". The colour changes in 150ms.
