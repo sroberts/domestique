@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { fly } from 'svelte/transition';
   import { quintOut } from 'svelte/easing';
   import { duration } from '../lib/motion';
   import X from '@lucide/svelte/icons/x';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import ActionBar from '../components/ActionBar.svelte';
   import Plate from '../components/Plate.svelte';
   import Stepper from '../components/Stepper.svelte';
@@ -123,11 +126,17 @@
     }
   });
 
+  let failed = $state('');
   async function act(fn: () => Promise<void>) {
     if (busy) return;
     busy = true;
+    failed = '';
     try {
       await fn();
+    } catch (e) {
+      // Kept on this device either way: say so, so nothing looks lost.
+      console.error(e);
+      failed = "That didn't go through. Your sets are still here; try again.";
     } finally {
       busy = false;
     }
@@ -168,6 +177,27 @@
     return out;
   });
   let planOpen = $state(false);
+  let disarmed = $state(false); // let go by the timer, for the live region
+  let planHead = $state<HTMLElement>();
+  let planToggle = $state<HTMLElement>();
+  async function openPlan() {
+    discardArmed = false;
+    planOpen = true;
+    await tick();
+    planHead?.focus(); // the heading, not a choice: Enter mustn't change the plan
+  }
+  async function closePlan() {
+    planOpen = false;
+    await tick();
+    planToggle?.focus();
+  }
+  // An armed Discard lets go after a few seconds: a stray tap later can't discard.
+  $effect(() => {
+    if (!discardArmed) return;
+    disarmed = false;
+    const t = setTimeout(() => ((discardArmed = false), (disarmed = true)), 4000);
+    return () => clearTimeout(t);
+  });
   const skipExercise = () =>
     act(async () => {
       dialog?.close();
@@ -442,6 +472,7 @@
         {/if}
       </section>
     {/if}
+    {#if failed}<p class="act-error" role="alert">{failed}</p>{/if}
   </main>
 
   {#snippet key()}<kbd class="key" aria-hidden="true">Space</kbd>{/snippet}
@@ -460,38 +491,50 @@
     {/if}
   </ActionBar>
 
-  <dialog bind:this={dialog} class="sheet" aria-labelledby="end-h" onclick={(e) => e.target === dialog && dialog?.close()} onclose={() => ((discardArmed = false), (planOpen = false))}>
+  <dialog bind:this={dialog} class="sheet" aria-labelledby="end-h" onclick={(e) => e.target === dialog && dialog?.close()} onclose={() => ((discardArmed = false), (planOpen = false), (disarmed = false))}>
     <div class="sheet-inner">
-      <h2 id="end-h">{c.phase === 'last' ? 'Finish?' : 'End early?'}</h2>
-      {#if c.phase === 'active'}
-        <p class="muted">The set in progress won't be logged.</p>
-      {/if}
-      <!-- One clear way out, read in two seconds mid-session: Finish leads,
-           plan changes fold behind one button, Keep going is the quiet escape. -->
-      <button class="btn btn-primary sheet-btn" onclick={() => { dialog?.close(); finishSession(); }}>
-        {c.phase === 'last' ? 'Finish session' : 'Finish session now'}
-      </button>
-      {#if planChanges.length === 1}
-        {@render planChange(planChanges[0]!)}
-      {:else if planChanges.length > 1}
-        <button class="btn sheet-btn" aria-expanded={planOpen} aria-controls={planOpen ? 'plan-changes' : undefined} onclick={() => ((planOpen = !planOpen), (discardArmed = false))}>
-          Change the plan <ChevronDown class="plan-chev" size={18} aria-hidden="true" />
+      {#if planOpen}
+        <!-- Drilled in: only the plan changes, and the way back. -->
+        <h2 id="end-h" tabindex="-1" bind:this={planHead}>Change the plan</h2>
+        <div id="plan-changes" class="plan-changes" role="group" aria-labelledby="end-h">
+          {#each planChanges as p (p)}{@render planChange(p)}{/each}
+        </div>
+        <button class="btn btn-quiet sheet-btn keep" onclick={closePlan}>
+          <ChevronLeft size={18} aria-hidden="true" /> Back
         </button>
-        {#if planOpen}
-          <div id="plan-changes" class="plan-changes" role="group" aria-label="Change the plan">
-            {#each planChanges as p (p)}{@render planChange(p)}{/each}
-          </div>
+      {:else}
+        <h2 id="end-h">{c.phase === 'last' ? 'Finish?' : 'End early?'}</h2>
+        {#if c.phase === 'active'}
+          <p class="muted">The set in progress won't be logged.</p>
         {/if}
+        <!-- One clear way out, read in two seconds mid-session: Finish leads
+             (or, with nothing logged, leaving), plan changes sit one step in,
+             and the quiet way back is last. -->
+        {#if w.sets.length === 0}
+          <button class="btn btn-primary sheet-btn" onclick={discard}>Leave without saving</button>
+        {:else}
+          <button class="btn btn-primary sheet-btn" onclick={() => { dialog?.close(); finishSession(); }}>
+            {c.phase === 'last' ? 'Finish session' : 'Finish session now'}
+          </button>
+        {/if}
+        {#if planChanges.length === 1}
+          {@render planChange(planChanges[0]!)}
+        {:else if planChanges.length > 1}
+          <button class="btn sheet-btn" onclick={openPlan} bind:this={planToggle}>
+            Change the plan <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        {/if}
+        {#if discardable && w.sets.length > 0}
+          <!-- Two taps: the first arms it for a few seconds, so a sweaty thumb can't throw a session away. -->
+          <button class="btn btn-danger sheet-btn discard" class:armed={discardArmed} onclick={() => (discardArmed ? discard() : (discardArmed = true))} aria-describedby="discard-note">
+            {#if discardArmed}<TriangleAlert size={18} aria-hidden="true" /> Tap again to discard{:else}Discard session ({w.sets.length} {w.sets.length === 1 ? 'set' : 'sets'}){/if}
+          </button>
+          <p id="discard-note" class="muted discard-note">Discarding removes it from history and training load.</p>
+        {/if}
+        <!-- svelte-ignore a11y_autofocus -->
+        <button class="btn btn-quiet sheet-btn keep" autofocus onclick={() => dialog?.close()}>{c.phase === 'last' ? 'Not yet' : 'Keep going'}</button>
       {/if}
-      {#if discardable}
-        <!-- Two taps: the first arms it, so a sweaty thumb can't throw a session away. -->
-        <button class="btn btn-danger sheet-btn discard" onclick={() => (discardArmed ? discard() : (discardArmed = true))} aria-describedby="discard-note">
-          {discardArmed ? 'Tap again to discard' : `Discard session${w.sets.length ? ` (${w.sets.length} ${w.sets.length === 1 ? 'set' : 'sets'})` : ''}`}
-        </button>
-        <p id="discard-note" class="muted discard-note">Discarding removes it from history and training load.</p>
-      {/if}
-      <!-- svelte-ignore a11y_autofocus -->
-      <button class="btn btn-quiet sheet-btn keep" autofocus onclick={() => dialog?.close()}>Keep going</button>
+      <p class="visually-hidden" aria-live="polite">{discardArmed ? 'Tap Discard again to discard the session.' : disarmed ? 'Discard cancelled.' : ''}</p>
     </div>
   </dialog>
 {/if}
@@ -805,6 +848,14 @@
     font-size: var(--size-target);
     color: var(--text);
   }
+  .sheet h2:focus {
+    outline: none; /* focus lands here so Enter can't pick a choice; it isn't a control */
+  }
+  .act-error {
+    margin-top: var(--space-4);
+    color: var(--danger-ink);
+    font-size: var(--size-small);
+  }
   .discard-note {
     font-size: var(--size-label);
     text-align: center;
@@ -903,13 +954,7 @@
   .sheet-inner h2 {
     font-size: var(--size-heading);
   }
-  .sheet-btn :global(.plan-chev) {
-    transition: transform var(--dur-state) var(--ease-out);
-  }
-  .sheet-btn[aria-expanded='true'] :global(.plan-chev) {
-    transform: rotate(180deg);
-  }
-  /* The plan changes, opened from "Change the plan", right under it. */
+  /* The plan changes, drilled into from "Change the plan". */
   .plan-changes {
     display: grid;
     gap: var(--space-2);
@@ -917,6 +962,10 @@
   /* Apart from the ways on: the one that throws the session away. */
   .discard {
     margin-top: var(--space-3);
+  }
+  /* Armed: a heavier outline and a warning sign, still never a red fill. */
+  .discard.armed {
+    border-width: calc(var(--edge-w) * 2);
   }
   /* The safe way out, a step apart from the rest. */
   .keep {
