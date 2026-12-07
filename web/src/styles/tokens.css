@@ -23,10 +23,12 @@
   --line: var(--op-rule, #2e3138);
   --line-strong: var(--op-field-edge, #444852);
   /* A floating layer (a sheet, a menu): the theme's raised surface ringed in
-     its rule, so it stands off even where the theme draws no shadow. Without
-     a theme, the sheet's own surface and edge, as before. */
+     its layer edge, so it stands off even where the theme draws no shadow.
+     The rule is too close to the raised surface to see there; an older
+     Outpost has no layer edge and gives the rule, as before. Without a
+     theme, the sheet's own surface and edge. */
   --layer: var(--op-surface-raised, #1f2126);
-  --layer-edge: var(--op-rule, #444852);
+  --layer-edge: var(--op-layer-edge, var(--op-rule, #444852));
   --text: var(--op-text, #ece8df);
   --text-muted: var(--op-text-dim, #949aa3);
   /* The one action's fill. Under a theme it is the theme's ink. */
@@ -106,7 +108,7 @@
   --line: var(--op-rule, #ddd8cc);
   --line-strong: var(--op-field-edge, #c4bead);
   --layer: var(--op-surface-raised, #ffffff);
-  --layer-edge: var(--op-rule, #c4bead);
+  --layer-edge: var(--op-layer-edge, var(--op-rule, #c4bead));
   --text: var(--op-text, #1b1c1f);
   --text-muted: var(--op-text-dim, #63676e);
   --signal: var(--op-text, #e6ac00);
