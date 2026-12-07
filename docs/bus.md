@@ -27,6 +27,8 @@ A **card** is a small, display-only picture of one planned workout: a planned bi
   "status": "open",
   "url": "https://domestique.example.ts.net/",
   "date": "2026-12-09",
+  "minutes": 60,
+  "within": "outside",
   "version": 2
 }
 ```
@@ -39,6 +41,8 @@ A **card** is a small, display-only picture of one planned workout: a planned bi
 | `status` | `open`, `active` or `done`, as below. |
 | `url` | Domestique's Today screen, which shows the day's plan. Left out until Domestique knows its address. |
 | `date` | The day the workout is planned for, in the athlete's zone (`DOMESTIQUE_TZ`). Domestique plans by day, so it never sends `due`. |
+| `minutes` | How long the workout takes, so a calendar can find the time (Span proposes a slot). A ride sends its planned length. A strength session sends an estimate from its template: 45 seconds a set plus the exercise's rest, rounded up to five minutes, from 15 to 180. |
+| `within` | Always `outside`: workouts go outside working hours. |
 | `version` | Rises by one with each event for the plan, deletions included. |
 
 ### Status
@@ -54,7 +58,7 @@ A plan never becomes `cancelled`: removing one sends `card.deleted`.
 ### When cards are sent
 
 - Triggers note every change to a plan, and every workout recorded, moved or removed, in the same transaction as the change. The publisher turns those notes into events every two seconds and sends them in order. A resend after a crash carries the same `id`.
-- Only a change to the card sends one. A ride's length, intensity, target or notes stay in Domestique.
+- Only a change to the card sends one: a new day, name, length, status, or a template's exercises (which change a session's estimate). A ride's intensity, target and notes stay in Domestique.
 - A plan dated before yesterday that never had a card gets none, so old plans aren't replayed onto the bus.
 
 ## Receives
@@ -69,4 +73,4 @@ Domestique ignores `block.done`: a plan is done when a workout is recorded, not 
 
 ## Linking to a plan
 
-An app that books time links a block to a plan through its card: `source = {"app": "domestique", "id": "ride-9f2c41d07a3be815"}`. Moving the plan in Domestique (the ride sheet's Day field, `POST /v1/ride-plans/{date}/move`, `POST /v1/plans/{date}/move`, or MCP's `move_planned_workout`) keeps the id, so the block moves with it.
+An app that books time links a block to a plan through its card: `source = {"app": "domestique", "id": "ride-9f2c41d07a3be815"}`. Span does this on its own from `minutes`: it proposes a slot on the plan's day, and once it is accepted the block follows the plan when it moves. Moving the plan in Domestique (the ride sheet's Day field, `POST /v1/ride-plans/{date}/move`, `POST /v1/plans/{date}/move`, or MCP's `move_planned_workout`) keeps the id, so the block moves with it.
