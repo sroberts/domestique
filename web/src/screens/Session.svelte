@@ -3,6 +3,7 @@
   import { quintOut } from 'svelte/easing';
   import { duration } from '../lib/motion';
   import X from '@lucide/svelte/icons/x';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ActionBar from '../components/ActionBar.svelte';
   import Plate from '../components/Plate.svelte';
   import Stepper from '../components/Stepper.svelte';
@@ -157,6 +158,16 @@
   // rather than kept as training.
   let discardable = $derived(!!w && (w.sets.length <= 1 || sessionElapsed < 120));
   let discardArmed = $state(false);
+  // What End can change instead of stopping: end the circuit (not in its
+  // last planned round, where it would end anyway) or skip an exercise.
+  let planChanges = $derived.by(() => {
+    if (!w || !c || c.phase === 'last') return [];
+    const out: ('end' | 'skip')[] = [];
+    if (w.endable && w.endable.rounds < w.endable.circuit.rounds) out.push('end');
+    if (slot && c.phase !== 'active') out.push('skip');
+    return out;
+  });
+  let planOpen = $state(false);
   const skipExercise = () =>
     act(async () => {
       dialog?.close();
@@ -256,6 +267,13 @@
 {/snippet}
 
 {#snippet endText(e: { circuit: Circuit; rounds: number })}End {circuitName(e.circuit)} after {roundsText(e.rounds)}{/snippet}
+{#snippet planChange(p: 'end' | 'skip')}
+  {#if p === 'end' && w?.endable}
+    <button class="btn sheet-btn" onclick={endCircuit}>{@render endText(w.endable)}</button>
+  {:else if p === 'skip' && slot}
+    <button class="btn sheet-btn" onclick={skipExercise}>Skip the rest of {slot.exercise.name}</button>
+  {/if}
+{/snippet}
 
 <div class="visually-hidden" aria-live="assertive">{announce}</div>
 
@@ -442,38 +460,38 @@
     {/if}
   </ActionBar>
 
-  <dialog bind:this={dialog} class="sheet" aria-labelledby="end-h" onclick={(e) => e.target === dialog && dialog?.close()} onclose={() => (discardArmed = false)}>
+  <dialog bind:this={dialog} class="sheet" aria-labelledby="end-h" onclick={(e) => e.target === dialog && dialog?.close()} onclose={() => ((discardArmed = false), (planOpen = false))}>
     <div class="sheet-inner">
       <h2 id="end-h">{c.phase === 'last' ? 'Finish?' : 'End early?'}</h2>
       {#if c.phase === 'active'}
         <p class="muted">The set in progress won't be logged.</p>
       {/if}
-      {#if c.phase !== 'last' && (w.endable || (slot && c.phase !== 'active'))}
-        <div class="sheet-group" role="group" aria-labelledby="plan-h">
-          <h3 id="plan-h" class="label">Change the plan</h3>
-          {#if w.endable}
-            <button class="btn sheet-btn" onclick={endCircuit}>{@render endText(w.endable)}</button>
-          {/if}
-          {#if slot && c.phase !== 'active'}
-            <button class="btn sheet-btn" onclick={skipExercise}>Skip the rest of {slot.exercise.name}</button>
-          {/if}
-        </div>
-      {/if}
-      <div class="sheet-group" role="group" aria-labelledby="stop-h">
-        <h3 id="stop-h" class="label">Stop</h3>
-        <button class="btn sheet-btn" onclick={() => { dialog?.close(); finishSession(); }}>
-          {c.phase === 'last' ? 'Finish session' : 'Finish session now'}
+      <!-- One clear way out, read in two seconds mid-session: Finish leads,
+           plan changes fold behind one button, Keep going is the quiet escape. -->
+      <button class="btn btn-primary sheet-btn" onclick={() => { dialog?.close(); finishSession(); }}>
+        {c.phase === 'last' ? 'Finish session' : 'Finish session now'}
+      </button>
+      {#if planChanges.length === 1}
+        {@render planChange(planChanges[0]!)}
+      {:else if planChanges.length > 1}
+        <button class="btn sheet-btn" aria-expanded={planOpen} aria-controls="plan-changes" onclick={() => (planOpen = !planOpen)}>
+          Change the plan <ChevronDown class="plan-chev" size={18} aria-hidden="true" />
         </button>
-        {#if discardable}
-          <!-- Two taps: the first arms it, so a sweaty thumb can't throw a session away. -->
-          <button class="btn sheet-btn" class:btn-danger={!discardArmed} class:btn-stop={discardArmed} onclick={() => (discardArmed ? discard() : (discardArmed = true))} aria-describedby="discard-note">
-            {discardArmed ? 'Tap again to discard' : `Discard session${w.sets.length ? ` (${w.sets.length} ${w.sets.length === 1 ? 'set' : 'sets'})` : ''}`}
-          </button>
-          <p id="discard-note" class="muted discard-note">Discarding removes it from history and training load.</p>
+        {#if planOpen}
+          <div id="plan-changes" class="plan-changes" role="group" aria-label="Change the plan">
+            {#each planChanges as p (p)}{@render planChange(p)}{/each}
+          </div>
         {/if}
-      </div>
+      {/if}
+      {#if discardable}
+        <!-- Two taps: the first arms it, so a sweaty thumb can't throw a session away. -->
+        <button class="btn btn-danger sheet-btn discard" onclick={() => (discardArmed ? discard() : (discardArmed = true))} aria-describedby="discard-note">
+          {discardArmed ? 'Tap again to discard' : `Discard session${w.sets.length ? ` (${w.sets.length} ${w.sets.length === 1 ? 'set' : 'sets'})` : ''}`}
+        </button>
+        <p id="discard-note" class="muted discard-note">Discarding removes it from history and training load.</p>
+      {/if}
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="btn sheet-btn keep" autofocus onclick={() => dialog?.close()}>Keep going</button>
+      <button class="btn btn-quiet sheet-btn keep" autofocus onclick={() => dialog?.close()}>Keep going</button>
     </div>
   </dialog>
 {/if}
@@ -885,15 +903,19 @@
   .sheet-inner h2 {
     font-size: var(--size-heading);
   }
-  .sheet-group {
+  .sheet-btn :global(.plan-chev) {
+    transition: transform var(--dur-state) var(--ease-out);
+  }
+  .sheet-btn[aria-expanded='true'] :global(.plan-chev) {
+    transform: rotate(180deg);
+  }
+  /* The plan changes, opened from "Change the plan", right under it. */
+  .plan-changes {
     display: grid;
     gap: var(--space-2);
   }
-  .sheet-group h3 {
-    color: var(--text-muted);
-  }
-  /* Set apart from the groups: the safe way out. */
-  .keep {
+  /* Apart from the ways on: the one that throws the session away. */
+  .discard {
     margin-top: var(--space-3);
   }
   .sheet-btn {
