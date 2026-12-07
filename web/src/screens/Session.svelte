@@ -191,6 +191,14 @@
     await tick();
     planToggle?.focus();
   }
+  // Two separate taps: a quick double-tap only arms it.
+  let armedAt = 0;
+  function tapDiscard() {
+    if (!discardArmed) {
+      discardArmed = true;
+      armedAt = performance.now();
+    } else if (performance.now() - armedAt > 400) discard();
+  }
   // An armed Discard lets go after a few seconds: a stray tap later can't discard.
   $effect(() => {
     if (!discardArmed) return;
@@ -526,7 +534,7 @@
         {/if}
         {#if discardable && w.sets.length > 0}
           <!-- Two taps: the first arms it for a few seconds, so a sweaty thumb can't throw a session away. -->
-          <button class="btn btn-danger sheet-btn discard" class:armed={discardArmed} onclick={() => (discardArmed ? discard() : (discardArmed = true))} aria-describedby="discard-note">
+          <button class="btn btn-danger sheet-btn discard" class:armed={discardArmed} onclick={tapDiscard} aria-describedby="discard-note">
             {#if discardArmed}<TriangleAlert size={18} aria-hidden="true" /> Tap again to discard{:else}Discard session ({w.sets.length} {w.sets.length === 1 ? 'set' : 'sets'}){/if}
           </button>
           <p id="discard-note" class="muted discard-note">Discarding removes it from history and training load.</p>
