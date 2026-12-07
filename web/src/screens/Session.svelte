@@ -474,7 +474,7 @@
       {#if planChanges.length === 1}
         {@render planChange(planChanges[0]!)}
       {:else if planChanges.length > 1}
-        <button class="btn sheet-btn" aria-expanded={planOpen} aria-controls="plan-changes" onclick={() => (planOpen = !planOpen)}>
+        <button class="btn sheet-btn" aria-expanded={planOpen} aria-controls={planOpen ? 'plan-changes' : undefined} onclick={() => (planOpen = !planOpen)}>
           Change the plan <ChevronDown class="plan-chev" size={18} aria-hidden="true" />
         </button>
         {#if planOpen}
@@ -491,7 +491,7 @@
         <p id="discard-note" class="muted discard-note">Discarding removes it from history and training load.</p>
       {/if}
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="btn btn-quiet sheet-btn keep" autofocus onclick={() => dialog?.close()}>Keep going</button>
+      <button class="btn btn-quiet sheet-btn" autofocus onclick={() => dialog?.close()}>Keep going</button>
     </div>
   </dialog>
 {/if}
