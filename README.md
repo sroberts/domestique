@@ -43,6 +43,24 @@ estimate is kept and checked against the need Whoop scores next morning.
 | `DOMESTIQUE_MAX_HR` | Fallback max HR until one is detected (default 190) |
 | `DOMESTIQUE_DEMO=1` | Stand-in Whoop data until Whoop is connected |
 | `OUTPOST_AI_URL`, `OUTPOST_AI_TOKEN` | Set by Outpost when the operator has chosen models (service spec §15); see [Outpost's AI models](#outposts-ai-models) |
+| `OUTPOST_BUS_URL`, `OUTPOST_BUS_CREDS`, `OUTPOST_APP` | Set by Outpost when its event bus runs (service spec §19); see [The event bus](#the-event-bus) |
+
+### The event bus
+
+When Outpost runs its event bus, Domestique publishes a **card** for each
+planned ride and strength session: its name, its day, and whether it's done
+(a ride recorded that day, a session finished). A calendar such as Span uses
+cards to show the plan on the time block you book for it, and to keep that
+block on the plan's day. Drag the block to another day in Span and the plan
+moves with it.
+
+Plans keep an id when they move, so the link holds. Move a ride from the ride
+sheet's Day field, a lifting session with `POST /v1/plans/{date}/move`, or
+either with MCP's `move_planned_workout`. The athlete for events, and the
+address card links use, come from the login gateway (or
+`DOMESTIQUE_PUBLIC_URL`), so nothing is sent until the first signed-in
+request. [docs/bus.md](docs/bus.md) is the full contract for apps that build
+against Domestique.
 
 ### Outpost's AI models
 

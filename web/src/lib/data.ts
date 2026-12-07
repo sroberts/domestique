@@ -1,6 +1,6 @@
 // Read-through cache: every screen shows the last copy it saw when the Mac
 // Mini can't be reached, and says how old it is.
-import { AuthError, deleteJSON, getJSON, putForJSON, putJSON } from './api';
+import { AuthError, deleteJSON, getJSON, postJSON, putForJSON, putJSON } from './api';
 import { db } from './db';
 import type { ActivityDetail, ActivityRow, Athlete, CheckIn, CheckInResp, LoadDay, ProviderStatus, RidePlan, SleepTrends, Trends } from './types';
 
@@ -47,6 +47,8 @@ export const fetchConnections = () => cachedGet<{ providers: ProviderStatus[]; r
 export const fetchRidePlans = (from: string) => cachedGet<RidePlan[]>(`/v1/ride-plans?from=${from}`);
 export const saveRidePlan = (p: RidePlan) => putJSON(`/v1/ride-plans/${p.date}`, p);
 export const clearRidePlan = (date: string) => deleteJSON(`/v1/ride-plans/${date}`);
+/** Moves a ride to another day as the same plan, so a calendar block linked to it follows. */
+export const moveRidePlan = (from: string, to: string) => postJSON(`/v1/ride-plans/${from}/move`, { to });
 
 /** A workout's check-in: /v1/sessions/{id}/checkin or /v1/activities/{id}/checkin. */
 export const checkInPath = (kind: 'session' | 'activity', id: string) =>

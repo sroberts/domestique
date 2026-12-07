@@ -26,6 +26,8 @@ import (
 
 	"domestique/internal/api"
 	"domestique/internal/auth"
+	"domestique/internal/blocks"
+	"domestique/internal/bus"
 	"domestique/internal/coach"
 	"domestique/internal/demo"
 	"domestique/internal/importer"
@@ -90,6 +92,15 @@ func run() error {
 		return err
 	}
 
+	// The Outpost event bus (service spec §19); unset means run without it.
+	busURL, busCreds, busApp := os.Getenv("OUTPOST_BUS_URL"), os.Getenv("OUTPOST_BUS_CREDS"), os.Getenv("OUTPOST_APP")
+	if busURL != "" && busCreds == "" {
+		return errors.New("OUTPOST_BUS_URL needs OUTPOST_BUS_CREDS")
+	}
+	if busApp == "" {
+		busApp = "domestique"
+	}
+
 	var ready atomic.Bool
 	gw := auth.FromEnv(log)
 	app := &api.API{MaxHR: maxHR, Log: log, Loc: loc, Uploads: &api.Uploads{}, Providers: map[string]*provider.Client{},
@@ -102,7 +113,14 @@ func run() error {
 	app.Tools = mcpSrv
 	appMux.Handle("/mcp", mcpSrv)
 	appMux.Handle("/", webui.Handler())
-	guarded := gw.Middleware(appMux)
+	// Who card events are for, and where cards link, come from the gateway.
+	rec := &blocks.Recorder{Fixed: os.Getenv("DOMESTIQUE_PUBLIC_URL"), Log: log, Store: func() *store.Store {
+		if ready.Load() { // ready's atomic store publishes app.Store
+			return app.Store
+		}
+		return nil
+	}}
+	guarded := gw.Middleware(rec.Wrap(appMux))
 
 	root := http.NewServeMux()
 	root.HandleFunc("GET /up", func(w http.ResponseWriter, r *http.Request) {
@@ -246,6 +264,26 @@ func run() error {
 		go func() { defer workers.Done(); whoop.Loop(ctx, 30*time.Minute, w1.Sync, after) }()
 		go func() { defer workers.Done(); wahoo.Loop(ctx, 15*time.Minute, w2.Sync, after) }()
 
+		if busURL != "" {
+			// Plans changed while the bus was off go out now.
+			if err := s.ResyncCards(ctx); err != nil {
+				log.Warn("bus resync", "err", err.Error())
+			}
+			b := bus.New(busURL, busCreds, busApp, s, log)
+			b.Flush = func(ctx context.Context) error { return s.FlushCards(ctx, loc) }
+			f := &blocks.Follower{Store: s, Loc: loc, App: busApp, Log: log}
+			done := b.Subscribe(ctx, blocks.Moved, f.Handle)
+			workers.Add(1)
+			go func() {
+				defer workers.Done()
+				b.Publish(ctx, 2*time.Second)
+				<-done
+				b.Close()
+			}()
+		} else if err := s.ForgetCardChanges(ctx); err != nil {
+			log.Warn("bus forget", "err", err.Error())
+		}
+
 		watchDirs := importer.DirsFromEnv(os.Getenv("DOMESTIQUE_WATCH_DIRS"))
 		if len(watchDirs) > 0 {
 			watcher := &importer.Watcher{In: ing, Dirs: watchDirs, Interval: time.Minute, After: after}
@@ -256,7 +294,7 @@ func run() error {
 		ready.Store(true)
 		log.Info("ready", "addr", ln.Addr().String(), "storage", storage, "version", version,
 			"gateway", gw.Enabled, "demo", app.Demo != nil, "whoop", whoopCfg.Configured(),
-			"wahoo", wahooCfg.Configured(), "watch", watchDirs, "tz", loc.String())
+			"wahoo", wahooCfg.Configured(), "watch", watchDirs, "tz", loc.String(), "bus", busURL != "")
 	}()
 
 	var runErr error

@@ -184,3 +184,56 @@ func TestCoachFactsRideAndRecent(t *testing.T) {
 		t.Fatalf("recent %+v, want yesterday's club run only", f.Recent)
 	}
 }
+
+func TestMovePlans(t *testing.T) {
+	_, st, h := testAPI(t)
+	var p store.RidePlan
+	w := call(t, h, "PUT", "/v1/ride-plans/2026-11-20", threshold)
+	_ = json.Unmarshal(w.Body.Bytes(), &p)
+	if !strings.HasPrefix(p.ID, "ride-") {
+		t.Fatalf("no id: %s", w.Body)
+	}
+	// Replanning the day keeps the ride's id; moving it keeps it too.
+	_ = json.Unmarshal(call(t, h, "PUT", "/v1/ride-plans/2026-11-20", `{"name":"Ride","kind":"indoor","duration_min":60}`).Body.Bytes(), &p)
+	id := p.ID
+	w = call(t, h, "POST", "/v1/ride-plans/2026-11-20/move", `{"to":"2026-11-23"}`)
+	_ = json.Unmarshal(w.Body.Bytes(), &p)
+	if w.Code != 200 || p.ID != id || p.Date != "2026-11-23" || p.Name != "Ride" {
+		t.Fatalf("move: %d %s", w.Code, w.Body)
+	}
+	if w := call(t, h, "GET", "/v1/ride-plans/2026-11-20", ""); w.Code != 404 {
+		t.Fatalf("old day: %d", w.Code)
+	}
+	call(t, h, "PUT", "/v1/ride-plans/2026-11-24", threshold)
+	for _, c := range []struct {
+		path, body string
+		code       int
+	}{
+		{"/v1/ride-plans/2026-11-23/move", `{"to":"2026-11-24"}`, 409},
+		{"/v1/ride-plans/2026-11-21/move", `{"to":"2026-11-25"}`, 404},
+		{"/v1/ride-plans/2026-11-23/move", `{"to":"tomorrow"}`, 400},
+		{"/v1/ride-plans/2026-11-23/move", `{"to":"2026-11-23"}`, 200},
+	} {
+		if w := call(t, h, "POST", c.path, c.body); w.Code != c.code {
+			t.Errorf("%s %s: %d %s", c.path, c.body, w.Code, w.Body)
+		}
+	}
+
+	// Strength sessions move the same way.
+	if err := st.PutTemplate(context.Background(), store.Template{ID: "t1", Name: "Upper", Exercises: []store.Exercise{{Name: "Press", Sets: []store.TargetSet{{Reps: 5, WeightKg: 40}}}}, UpdatedAt: time.Now().UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	var lp store.LiftPlan
+	_ = json.Unmarshal(call(t, h, "PUT", "/v1/plans/2026-11-20", `{"template_id":"t1"}`).Body.Bytes(), &lp)
+	w = call(t, h, "POST", "/v1/plans/2026-11-20/move", `{"to":"2026-11-21"}`)
+	var moved store.LiftPlan
+	_ = json.Unmarshal(w.Body.Bytes(), &moved)
+	if w.Code != 200 || !strings.HasPrefix(lp.ID, "lift-") || moved.ID != lp.ID || moved.Date != "2026-11-21" {
+		t.Fatalf("lift move: %d %s (was %+v)", w.Code, w.Body, lp)
+	}
+	var got map[string]any
+	_ = json.Unmarshal(call(t, h, "GET", "/v1/plans/2026-11-21", "").Body.Bytes(), &got)
+	if got["id"] != lp.ID || got["template_id"] != "t1" {
+		t.Fatalf("get plan: %v", got)
+	}
+}

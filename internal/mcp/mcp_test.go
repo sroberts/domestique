@@ -145,6 +145,15 @@ func TestRidePlanTools(t *testing.T) {
 	if out := callTool("get_planned_rides", `{"from":"2026-11-19"}`); !strings.Contains(out, "Jungle Circuit") {
 		t.Fatalf("get_planned_rides: %s", out)
 	}
+	if out := callTool("move_planned_workout", `{"kind":"ride","from":"2026-11-20","to":"2026-11-22"}`); !strings.Contains(out, `2026-11-22`) {
+		t.Fatalf("move_planned_workout: %s", out)
+	}
+	if out := callTool("move_planned_workout", `{"kind":"strength","from":"2026-11-20","to":"2026-11-22"}`); !strings.Contains(out, `"isError":true`) {
+		t.Fatalf("moved a session that isn't planned: %s", out)
+	}
+	if out := callTool("move_planned_workout", `{"kind":"ride","from":"2026-11-22","to":"2026-11-20"}`); strings.Contains(out, `"isError":true`) {
+		t.Fatalf("move back: %s", out)
+	}
 	if out := callTool("clear_planned_ride", `{"date":"2026-11-20"}`); strings.Contains(out, `"isError":true`) {
 		t.Fatalf("clear_planned_ride: %s", out)
 	}

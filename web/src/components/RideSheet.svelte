@@ -1,7 +1,7 @@
 <script lang="ts">
   // Plan a ride for a day, or change or remove one: a sheet from the bottom.
   import { localDate } from '../lib/api';
-  import { clearRidePlan, saveRidePlan } from '../lib/data';
+  import { clearRidePlan, moveRidePlan, saveRidePlan } from '../lib/data';
   import { day } from '../lib/format';
   import { INTENSITIES, addDays, dateMs, formToPlan, type RideForm } from '../lib/rides';
   import type { RidePlan } from '../lib/types';
@@ -39,8 +39,13 @@
     saving = true;
     msg = '';
     try {
+      if (editing && editing.date !== p.date) {
+        // Moved, not replanned: the ride keeps its id, so a calendar block
+        // booked for it follows it to the new day.
+        if (clash) await clearRidePlan(p.date);
+        await moveRidePlan(editing.date, p.date);
+      }
       await saveRidePlan(p);
-      if (editing && editing.date !== p.date) await clearRidePlan(editing.date);
       dialog?.close();
       onsaved(`${p.name} is planned for ${p.date === today ? 'today' : day(dateMs(p.date))}.`);
     } catch {

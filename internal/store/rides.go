@@ -9,6 +9,8 @@ import (
 // RidePlan is a bike ride planned for a day: what to ride and how hard. A
 // day has at most one, beside any lifting plan.
 type RidePlan struct {
+	// ID stays with the ride when it moves to another day; set on insert.
+	ID          string `json:"id"`
 	Date        string `json:"date"` // YYYY-MM-DD, athlete's local date
 	Name        string `json:"name"`
 	Kind        string `json:"kind"` // indoor | outdoor
@@ -19,11 +21,11 @@ type RidePlan struct {
 	UpdatedAt   int64  `json:"updated_at"`
 }
 
-const ridePlanCols = `date, name, kind, duration_min, tss, intensity, notes, updated_at`
+const ridePlanCols = `id, date, name, kind, duration_min, tss, intensity, notes, updated_at`
 
 func scanRidePlan(sc interface{ Scan(...any) error }) (RidePlan, error) {
 	var p RidePlan
-	err := sc.Scan(&p.Date, &p.Name, &p.Kind, &p.DurationMin, &p.TSS, &p.Intensity, &p.Notes, &p.UpdatedAt)
+	err := sc.Scan(&p.ID, &p.Date, &p.Name, &p.Kind, &p.DurationMin, &p.TSS, &p.Intensity, &p.Notes, &p.UpdatedAt)
 	return p, err
 }
 
@@ -35,14 +37,62 @@ func (s *Store) GetRidePlan(ctx context.Context, date string) (RidePlan, error) 
 	return p, err
 }
 
-func (s *Store) PutRidePlan(ctx context.Context, p RidePlan) error {
+// PutRidePlan plans p for its date, replacing what that day had but keeping
+// its ID. It returns the ride as stored.
+func (s *Store) PutRidePlan(ctx context.Context, p RidePlan) (RidePlan, error) {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO ride_plans (`+ridePlanCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO ride_plans (date, name, kind, duration_min, tss, intensity, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(date) DO UPDATE SET name = excluded.name, kind = excluded.kind,
 			duration_min = excluded.duration_min, tss = excluded.tss, intensity = excluded.intensity,
 			notes = excluded.notes, updated_at = excluded.updated_at`,
 		p.Date, p.Name, p.Kind, p.DurationMin, p.TSS, p.Intensity, p.Notes, p.UpdatedAt)
-	return err
+	if err != nil {
+		return RidePlan{}, err
+	}
+	return s.GetRidePlan(ctx, p.Date)
+}
+
+// MoveRidePlan moves the ride planned on from to the day to, keeping its ID.
+// It fails with ErrNotFound when from has none, and ErrTaken when to has one.
+func (s *Store) MoveRidePlan(ctx context.Context, from, to string, now int64) (RidePlan, error) {
+	if err := s.movePlan(ctx, "ride_plans", from, to, `, updated_at = ?`, now); err != nil {
+		return RidePlan{}, err
+	}
+	return s.GetRidePlan(ctx, to)
+}
+
+// RidePlanByID finds a planned ride by its ID.
+func (s *Store) RidePlanByID(ctx context.Context, id string) (RidePlan, error) {
+	p, err := scanRidePlan(s.db.QueryRowContext(ctx, `SELECT `+ridePlanCols+` FROM ride_plans WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, ErrNotFound
+	}
+	return p, err
+}
+
+// movePlan moves table's row from one date to another inside one
+// transaction; extra and args add to the SET clause.
+func (s *Store) movePlan(ctx context.Context, table, from, to, extra string, args ...any) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // a no-op after Commit
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM `+table+` WHERE date = ?`, to).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 && from != to {
+		return ErrTaken
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE `+table+` SET date = ?`+extra+` WHERE date = ?`, append(append([]any{to}, args...), from)...)
+	if err != nil {
+		return err
+	}
+	if k, _ := res.RowsAffected(); k == 0 { // SQLite always reports it
+		return ErrNotFound
+	}
+	return tx.Commit()
 }
 
 func (s *Store) DeleteRidePlan(ctx context.Context, date string) error {

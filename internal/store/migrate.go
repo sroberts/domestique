@@ -266,6 +266,99 @@ var migrations = []string{
 		updated_at INTEGER NOT NULL
 	);
 	`,
+	// 10: the Outpost event bus (docs/bus.md). Plans get ids that survive a
+	// move, assigned by trigger so every insert gets one. Triggers note
+	// each plan whose card may have changed in card_dirty, and the start of
+	// each workout added, moved or removed in activity_dirty (the day it
+	// counts for depends on DOMESTIQUE_TZ, so Go works it out). The bus
+	// loop turns both into outbox events. The triggers skip rows already
+	// noted with NOT EXISTS, not INSERT OR IGNORE: an upsert's conflict
+	// policy overrides the one in a trigger it fires.
+	`
+	ALTER TABLE ride_plans ADD COLUMN id TEXT NOT NULL DEFAULT '';
+	UPDATE ride_plans SET id = 'ride-' || lower(hex(randomblob(8)));
+	CREATE UNIQUE INDEX ride_plans_id ON ride_plans(id);
+	ALTER TABLE plans ADD COLUMN id TEXT NOT NULL DEFAULT '';
+	UPDATE plans SET id = 'lift-' || lower(hex(randomblob(8)));
+	CREATE UNIQUE INDEX plans_id ON plans(id);
+
+	CREATE TRIGGER ride_plans_new_id AFTER INSERT ON ride_plans WHEN NEW.id = ''
+	BEGIN
+		UPDATE ride_plans SET id = 'ride-' || lower(hex(randomblob(8))) WHERE date = NEW.date;
+	END;
+	CREATE TRIGGER plans_new_id AFTER INSERT ON plans WHEN NEW.id = ''
+	BEGIN
+		UPDATE plans SET id = 'lift-' || lower(hex(randomblob(8))) WHERE date = NEW.date;
+	END;
+
+	CREATE TABLE card_dirty (id TEXT PRIMARY KEY) WITHOUT ROWID;
+	CREATE TABLE activity_dirty (at INTEGER PRIMARY KEY); -- epoch ms
+
+	CREATE TRIGGER ride_plans_card_ins AFTER INSERT ON ride_plans WHEN NEW.id <> ''
+	BEGIN INSERT INTO card_dirty (id) SELECT NEW.id WHERE NOT EXISTS (SELECT 1 FROM card_dirty WHERE id = NEW.id); END;
+	CREATE TRIGGER ride_plans_card_upd AFTER UPDATE OF id, date, name ON ride_plans
+	BEGIN INSERT INTO card_dirty (id) SELECT NEW.id WHERE NOT EXISTS (SELECT 1 FROM card_dirty WHERE id = NEW.id); END;
+	CREATE TRIGGER ride_plans_card_del AFTER DELETE ON ride_plans
+	BEGIN INSERT INTO card_dirty (id) SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM card_dirty WHERE id = OLD.id); END;
+
+	CREATE TRIGGER plans_card_ins AFTER INSERT ON plans WHEN NEW.id <> ''
+	BEGIN INSERT INTO card_dirty (id) SELECT NEW.id WHERE NOT EXISTS (SELECT 1 FROM card_dirty WHERE id = NEW.id); END;
+	CREATE TRIGGER plans_card_upd AFTER UPDATE OF id, date, template_id ON plans
+	BEGIN INSERT INTO card_dirty (id) SELECT NEW.id WHERE NOT EXISTS (SELECT 1 FROM card_dirty WHERE id = NEW.id); END;
+	CREATE TRIGGER plans_card_del AFTER DELETE ON plans
+	BEGIN INSERT INTO card_dirty (id) SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM card_dirty WHERE id = OLD.id); END;
+
+	CREATE TRIGGER templates_card_name AFTER UPDATE OF name ON templates
+	BEGIN INSERT INTO card_dirty (id) SELECT id FROM plans WHERE template_id = NEW.id AND id NOT IN (SELECT id FROM card_dirty); END;
+
+	CREATE TRIGGER activities_card_ins AFTER INSERT ON activities
+	BEGIN INSERT INTO activity_dirty (at) SELECT NEW.start_at WHERE NOT EXISTS (SELECT 1 FROM activity_dirty WHERE at = NEW.start_at); END;
+	CREATE TRIGGER activities_card_upd AFTER UPDATE OF start_at, sport ON activities
+	BEGIN
+		INSERT INTO activity_dirty (at) SELECT OLD.start_at WHERE NOT EXISTS (SELECT 1 FROM activity_dirty WHERE at = OLD.start_at);
+		INSERT INTO activity_dirty (at) SELECT NEW.start_at WHERE NOT EXISTS (SELECT 1 FROM activity_dirty WHERE at = NEW.start_at);
+	END;
+	CREATE TRIGGER activities_card_del AFTER DELETE ON activities
+	BEGIN INSERT INTO activity_dirty (at) SELECT OLD.start_at WHERE NOT EXISTS (SELECT 1 FROM activity_dirty WHERE at = OLD.start_at); END;
+
+	CREATE TRIGGER sessions_card_ins AFTER INSERT ON sessions
+	BEGIN INSERT INTO activity_dirty (at) SELECT NEW.started_at WHERE NOT EXISTS (SELECT 1 FROM activity_dirty WHERE at = NEW.started_at); END;
+	CREATE TRIGGER sessions_card_upd AFTER UPDATE OF started_at, finished_at ON sessions
+	BEGIN
+		INSERT INTO activity_dirty (at) SELECT OLD.started_at WHERE NOT EXISTS (SELECT 1 FROM activity_dirty WHERE at = OLD.started_at);
+		INSERT INTO activity_dirty (at) SELECT NEW.started_at WHERE NOT EXISTS (SELECT 1 FROM activity_dirty WHERE at = NEW.started_at);
+	END;
+	CREATE TRIGGER sessions_card_del AFTER DELETE ON sessions
+	BEGIN INSERT INTO activity_dirty (at) SELECT OLD.started_at WHERE NOT EXISTS (SELECT 1 FROM activity_dirty WHERE at = OLD.started_at); END;
+
+	-- The last card published for each plan: an unchanged card isn't sent
+	-- again, and version keeps rising. Outlives the plan.
+	CREATE TABLE cards (
+		id         TEXT PRIMARY KEY,
+		version    INTEGER NOT NULL,
+		body       TEXT NOT NULL,      -- the card's JSON without version; '' once deleted
+		updated_at INTEGER NOT NULL
+	);
+	-- Events waiting for the bus, oldest first. event_id is the CloudEvents
+	-- id, fixed when queued, so a resend is the same event.
+	CREATE TABLE outbox (
+		seq      INTEGER PRIMARY KEY AUTOINCREMENT,
+		event_id TEXT NOT NULL UNIQUE,
+		at       INTEGER NOT NULL,     -- epoch ms
+		name     TEXT NOT NULL,        -- card.changed | card.deleted
+		object   TEXT NOT NULL,        -- the plan id
+		data     TEXT NOT NULL,
+		sent     INTEGER
+	);
+	CREATE INDEX outbox_unsent ON outbox(seq) WHERE sent IS NULL;
+	-- Events consumed, by publishing app and id, so a redelivery isn't acted on twice.
+	CREATE TABLE bus_seen (
+		app      TEXT NOT NULL,
+		event_id TEXT NOT NULL,
+		at       INTEGER NOT NULL,
+		PRIMARY KEY (app, event_id)
+	) WITHOUT ROWID;
+	`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

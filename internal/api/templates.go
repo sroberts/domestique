@@ -23,6 +23,7 @@ func (a *API) registerTemplates(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/plans/{date}", a.getPlan)
 	mux.HandleFunc("PUT /v1/plans/{date}", a.putPlan)
 	mux.HandleFunc("DELETE /v1/plans/{date}", a.deletePlan)
+	mux.HandleFunc("POST /v1/plans/{date}/move", a.movePlan)
 }
 
 // dateParam is the athlete's local date from ?date= (the device knows it;
@@ -354,20 +355,20 @@ func (a *API) getPlan(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "date must be YYYY-MM-DD")
 		return
 	}
-	var id *string
+	var id, planID *string
 	if a.demoOn(r) {
 		if err := a.Demo.EnsureDay(r.Context(), date); err != nil {
 			a.fail(w, r, err)
 			return
 		}
 	}
-	if x, err := a.Store.GetPlan(r.Context(), date); err == nil {
-		id = &x
+	if p, err := a.Store.GetLiftPlan(r.Context(), date); err == nil {
+		id, planID = &p.TemplateID, &p.ID
 	} else if !errors.Is(err, store.ErrNotFound) {
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"date": date, "template_id": id})
+	writeJSON(w, http.StatusOK, map[string]any{"date": date, "template_id": id, "id": planID})
 }
 
 func (a *API) putPlan(w http.ResponseWriter, r *http.Request) {
@@ -393,7 +394,26 @@ func (a *API) putPlan(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"date": date, "template_id": body.TemplateID})
+	p, err := a.Store.GetLiftPlan(r.Context(), date)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+// movePlan moves a day's strength session to {"to": "YYYY-MM-DD"}, keeping
+// its id.
+func (a *API) movePlan(w http.ResponseWriter, r *http.Request) {
+	from, to, ok := moveDates(w, r)
+	if !ok {
+		return
+	}
+	p, err := a.Store.MovePlan(r.Context(), from, to)
+	if !moveErr(w, r, a, err, "session") {
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
 }
 
 func (a *API) deletePlan(w http.ResponseWriter, r *http.Request) {

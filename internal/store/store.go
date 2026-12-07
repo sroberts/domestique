@@ -20,6 +20,9 @@ import (
 // ErrNotFound is returned when a requested row does not exist.
 var ErrNotFound = errors.New("not found")
 
+// ErrTaken is returned when a plan is moved onto a day that has one.
+var ErrTaken = errors.New("that day already has one")
+
 // Store wraps the database handle.
 type Store struct {
 	db *sql.DB
@@ -247,6 +250,42 @@ func (s *Store) PutPlan(ctx context.Context, date, templateID string) error {
 		INSERT INTO plans (date, template_id) VALUES (?, ?)
 		ON CONFLICT(date) DO UPDATE SET template_id = excluded.template_id`, date, templateID)
 	return err
+}
+
+// LiftPlan is a strength session planned for a day.
+type LiftPlan struct {
+	// ID stays with the session when it moves to another day.
+	ID         string `json:"id"`
+	Date       string `json:"date"`
+	TemplateID string `json:"template_id"`
+}
+
+// GetLiftPlan returns the session planned on date.
+func (s *Store) GetLiftPlan(ctx context.Context, date string) (LiftPlan, error) {
+	return s.liftPlan(ctx, `date = ?`, date)
+}
+
+// LiftPlanByID finds a planned session by its ID.
+func (s *Store) LiftPlanByID(ctx context.Context, id string) (LiftPlan, error) {
+	return s.liftPlan(ctx, `id = ?`, id)
+}
+
+func (s *Store) liftPlan(ctx context.Context, where string, arg any) (LiftPlan, error) {
+	var p LiftPlan
+	err := s.db.QueryRowContext(ctx, `SELECT id, date, template_id FROM plans WHERE `+where, arg).Scan(&p.ID, &p.Date, &p.TemplateID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, ErrNotFound
+	}
+	return p, err
+}
+
+// MovePlan moves the session planned on from to the day to, keeping its ID.
+// It fails with ErrNotFound when from has none, and ErrTaken when to has one.
+func (s *Store) MovePlan(ctx context.Context, from, to string) (LiftPlan, error) {
+	if err := s.movePlan(ctx, "plans", from, to, ""); err != nil {
+		return LiftPlan{}, err
+	}
+	return s.GetLiftPlan(ctx, to)
 }
 
 func (s *Store) DeletePlan(ctx context.Context, date string) error {
