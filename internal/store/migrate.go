@@ -359,6 +359,17 @@ var migrations = []string{
 		PRIMARY KEY (app, event_id)
 	) WITHOUT ROWID;
 	`,
+	// 11: cards carry a workout's length (docs/bus.md: minutes asks a
+	// calendar for that much time), so a new ride length or a template's
+	// exercises send a new card.
+	`
+	DROP TRIGGER ride_plans_card_upd;
+	CREATE TRIGGER ride_plans_card_upd AFTER UPDATE OF id, date, name, duration_min ON ride_plans
+	BEGIN INSERT INTO card_dirty (id) SELECT NEW.id WHERE NOT EXISTS (SELECT 1 FROM card_dirty WHERE id = NEW.id); END;
+	DROP TRIGGER templates_card_name;
+	CREATE TRIGGER templates_card_name AFTER UPDATE OF name, exercises ON templates
+	BEGIN INSERT INTO card_dirty (id) SELECT id FROM plans WHERE template_id = NEW.id AND id NOT IN (SELECT id FROM card_dirty); END;
+	`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

@@ -42,13 +42,36 @@ const (
 
 // Card is a planned workout as other apps on the bus see it.
 type Card struct {
-	ID      string `json:"id"`
-	Kind    string `json:"kind"` // ride | strength
-	Title   string `json:"title"`
-	Status  string `json:"status"`
-	URL     string `json:"url,omitempty"`
-	Date    string `json:"date"`
+	ID     string `json:"id"`
+	Kind   string `json:"kind"` // ride | strength
+	Title  string `json:"title"`
+	Status string `json:"status"`
+	URL    string `json:"url,omitempty"`
+	Date   string `json:"date"`
+	// Minutes and Within ask a calendar for time for the workout (Span
+	// proposes a slot): its planned length, outside working hours.
+	Minutes int    `json:"minutes,omitempty"`
+	Within  string `json:"within,omitempty"`
 	Version int64  `json:"version,omitempty"`
+}
+
+// Estimating a strength session's length from its template: each set takes
+// setSeconds plus the exercise's rest, rounded up to five minutes, between
+// minSession and maxSession.
+const (
+	setSeconds = 45
+	minSession = 15
+	maxSession = 180
+)
+
+// sessionMinutes estimates how long a template takes.
+func sessionMinutes(exs []Exercise) int {
+	secs := 0
+	for _, e := range exs {
+		secs += len(e.Sets) * (setSeconds + max(e.RestSeconds, 0))
+	}
+	m := (secs + 5*60 - 1) / (5 * 60) * 5
+	return min(max(m, minSession), maxSession)
 }
 
 // rideSports and strengthSports are the activities that do a plan.
@@ -137,21 +160,34 @@ func flushCard(ctx context.Context, tx *sql.Tx, loc *time.Location, id, origin, 
 
 // planCard builds the card for plan id, reporting false when it is gone.
 func planCard(ctx context.Context, tx *sql.Tx, loc *time.Location, id, origin string) (Card, bool, error) {
-	c := Card{ID: id, Status: CardOpen}
+	c := Card{ID: id, Status: CardOpen, Within: "outside"}
 	var err error
 	if strings.HasPrefix(id, "ride-") {
 		c.Kind = "ride"
-		err = tx.QueryRowContext(ctx, `SELECT date, name FROM ride_plans WHERE id = ?`, id).Scan(&c.Date, &c.Title)
+		err = tx.QueryRowContext(ctx, `SELECT date, name, duration_min FROM ride_plans WHERE id = ?`, id).Scan(&c.Date, &c.Title, &c.Minutes)
 	} else {
 		c.Kind = "strength"
-		err = tx.QueryRowContext(ctx, `SELECT p.date, COALESCE(t.name, 'Strength') FROM plans p
-			LEFT JOIN templates t ON t.id = p.template_id WHERE p.id = ?`, id).Scan(&c.Date, &c.Title)
+		var exs string
+		err = tx.QueryRowContext(ctx, `SELECT p.date, COALESCE(t.name, 'Strength'), COALESCE(t.exercises, '[]') FROM plans p
+			LEFT JOIN templates t ON t.id = p.template_id WHERE p.id = ?`, id).Scan(&c.Date, &c.Title, &exs)
+		if err == nil {
+			var parsed []Exercise
+			if json.Unmarshal([]byte(exs), &parsed) == nil {
+				c.Minutes = sessionMinutes(parsed)
+			}
+		}
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return Card{}, false, nil
 	}
 	if err != nil {
 		return Card{}, false, err
+	}
+	if c.Minutes < 5 || c.Minutes > 24*60 {
+		c.Minutes = 0 // outside what a calendar takes: ask for nothing
+	}
+	if c.Minutes == 0 {
+		c.Within = ""
 	}
 	if origin != "" {
 		c.URL = origin + "/"

@@ -63,17 +63,25 @@ func TestCards(t *testing.T) {
 	if len(got) != 1 || got[0].Name != EventCardChanged || got[0].Object != ride.ID {
 		t.Fatalf("after planning: %+v", got)
 	}
-	want := Card{ID: ride.ID, Kind: "ride", Title: "Zwift: Jungle Circuit", Status: CardOpen, Date: date, Version: 1}
+	want := Card{ID: ride.ID, Kind: "ride", Title: "Zwift: Jungle Circuit", Status: CardOpen, Date: date,
+		Minutes: 60, Within: "outside", Version: 1}
 	if c := card(t, got[0]); c != want {
 		t.Fatalf("card %+v, want %+v", c, want)
 	}
 
 	// A change a card doesn't carry sends nothing; nor does flushing again.
-	if _, err := s.PutRidePlan(ctx, RidePlan{Date: date, Name: "Zwift: Jungle Circuit", Kind: "indoor", DurationMin: 90}); err != nil {
+	if _, err := s.PutRidePlan(ctx, RidePlan{Date: date, Name: "Zwift: Jungle Circuit", Kind: "indoor", DurationMin: 60, TSS: 55, Notes: "spin"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := flushed(t, s, loc); len(got) != 0 {
-		t.Fatalf("length change sent %+v", got)
+		t.Fatalf("target change sent %+v", got)
+	}
+	// A new length asks for more time.
+	if _, err := s.PutRidePlan(ctx, RidePlan{Date: date, Name: "Zwift: Jungle Circuit", Kind: "indoor", DurationMin: 90}); err != nil {
+		t.Fatal(err)
+	}
+	if got := flushed(t, s, loc); len(got) != 1 || card(t, got[0]).Minutes != 90 || card(t, got[0]).Version != 2 {
+		t.Fatalf("length change: %+v", got)
 	}
 
 	// A move is the same card on another day.
@@ -81,7 +89,7 @@ func TestCards(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = flushed(t, s, loc)
-	if len(got) != 1 || card(t, got[0]).Date != next || card(t, got[0]).ID != ride.ID || card(t, got[0]).Version != 2 {
+	if len(got) != 1 || card(t, got[0]).Date != next || card(t, got[0]).ID != ride.ID || card(t, got[0]).Version != 3 {
 		t.Fatalf("after move: %+v", got)
 	}
 
@@ -106,7 +114,7 @@ func TestCards(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = flushed(t, s, loc)
-	if len(got) != 1 || got[0].Name != EventCardDeleted || string(got[0].Data) != `{"id":"`+ride.ID+`","version":4}` {
+	if len(got) != 1 || got[0].Name != EventCardDeleted || string(got[0].Data) != `{"id":"`+ride.ID+`","version":5}` {
 		t.Fatalf("after removing: %+v", got)
 	}
 
@@ -120,7 +128,8 @@ func TestCards(t *testing.T) {
 	}
 	lift, _ := s.GetLiftPlan(ctx, date)
 	got = flushed(t, s, loc)
-	if len(got) != 1 || !strings.HasPrefix(lift.ID, "lift-") || card(t, got[0]) != (Card{ID: lift.ID, Kind: "strength", Title: "Upper", Status: CardOpen, Date: date, Version: 1}) {
+	if len(got) != 1 || !strings.HasPrefix(lift.ID, "lift-") || card(t, got[0]) != (Card{ID: lift.ID, Kind: "strength", Title: "Upper", Status: CardOpen, Date: date,
+		Minutes: 15, Within: "outside", Version: 1}) {
 		t.Fatalf("lift: %+v", got)
 	}
 	if err := s.PutSession(ctx, Session{ID: "s1", TemplateID: "t1", Name: "Upper", StartedAt: day.Add(18 * time.Hour).UnixMilli()}); err != nil {
@@ -134,6 +143,14 @@ func TestCards(t *testing.T) {
 	}
 	if got := flushed(t, s, loc); len(got) != 1 || card(t, got[0]).Title != "Upper body" {
 		t.Fatalf("renamed: %+v", got)
+	}
+	// More work in the template asks for more time.
+	press := Exercise{Name: "Press", RestSeconds: 180, Sets: []TargetSet{{Reps: 5}, {Reps: 5}, {Reps: 5}, {Reps: 5}, {Reps: 5}}}
+	if err := s.PutTemplate(ctx, Template{ID: "t1", Name: "Upper body", Exercises: []Exercise{press, press}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := flushed(t, s, loc); len(got) != 1 || card(t, got[0]).Minutes != 40 {
+		t.Fatalf("a longer template: %+v", got)
 	}
 
 	// Learning the address re-links every card, once.
@@ -157,5 +174,22 @@ func TestCards(t *testing.T) {
 	}
 	if got := flushed(t, s, loc); len(got) != 0 {
 		t.Fatalf("old plan sent %+v", got)
+	}
+}
+
+func TestSessionMinutes(t *testing.T) {
+	set := TargetSet{Reps: 5}
+	for _, tc := range []struct {
+		exs  []Exercise
+		want int
+	}{
+		{nil, minSession},
+		{[]Exercise{{Sets: []TargetSet{set, set, set}, RestSeconds: 120}}, 15},                                                            // 495s
+		{[]Exercise{{Sets: []TargetSet{set, set, set, set}, RestSeconds: 180}, {Sets: []TargetSet{set, set, set}, RestSeconds: 120}}, 25}, // 900+495
+		{[]Exercise{{Sets: make([]TargetSet, 100), RestSeconds: 300}}, maxSession},
+	} {
+		if got := sessionMinutes(tc.exs); got != tc.want {
+			t.Errorf("%+v: %d, want %d", tc.exs, got, tc.want)
+		}
 	}
 }
