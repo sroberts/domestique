@@ -5,7 +5,24 @@ import { discardSession, getSession, saveCursor, saveSession, saveSet, sessionSe
 import { sync } from './sync.svelte';
 import type { Exercise, LocalSession, Progress, SetRecord, TargetSet, Template } from './types';
 import { correctionCarries, loggedAt, stepNext, targetWith } from './weights';
-import { amrapTrimmed, anotherRound, circuitLetter, circuitsOf, endableCircuit, slotsOf, withAmrapRound, withAnotherRound, withCircuitEnded, type Replanned, type Slot } from './rounds';
+import {
+  amrapTrimmed,
+  anotherRound,
+  capClock,
+  capDue,
+  circuitLetter,
+  circuitsOf,
+  endableCircuit,
+  slotsOf,
+  withAmrapRound,
+  withAnotherRound,
+  withCapReached,
+  withCapsSettled,
+  withCircuitEnded,
+  type Circuit,
+  type Replanned,
+  type Slot,
+} from './rounds';
 
 export { circuitsOf, slotsOf, type Circuit, type Slot } from './rounds';
 
@@ -82,20 +99,32 @@ export function estimateMinutes(plan: Exercise[]): number {
 }
 
 /** A plan's size for a card: planned sets, whether an AMRAP circuit adds
- * rounds beyond them, and minutes (an AMRAP's one round only: a floor). */
-export function sizeOf(plan: Exercise[]): { sets: number; amrap: boolean; minutes: number } {
+ * rounds beyond them, and minutes. An open AMRAP counts one round, so the
+ * minutes are a floor (open: true); a capped one counts its cap. */
+export function sizeOf(plan: Exercise[]): { sets: number; amrap: boolean; open: boolean; cap: number; minutes: number } {
+  const amraps = circuitsOf(plan).filter((c) => c.amrap);
+  // A capped AMRAP stands in for its cap: its one round's estimate out,
+  // the cap in.
+  const capped = amraps.filter((c) => c.cap > 0);
+  const rest = plan.filter((_, i) => !capped.some((c) => i >= c.start && i < c.end));
+  const capMinutes = capped.reduce((t, c) => t + c.cap / 60, 0);
   return {
     sets: plan.reduce((t, e) => t + (e.circuit && e.amrap ? 0 : e.sets.length), 0),
-    amrap: plan.some((e) => e.circuit && e.amrap),
-    minutes: estimateMinutes(plan),
+    amrap: amraps.length > 0,
+    open: amraps.some((c) => c.cap === 0),
+    /** The one AMRAP's cap in minutes, to name it; 0 when there's none or several. */
+    cap: amraps.length === 1 ? amraps[0]!.cap / 60 : 0,
+    minutes: capped.length ? Math.round((estimateMinutes(rest) + capMinutes) / 5) * 5 || 5 : estimateMinutes(plan),
   };
 }
 
-/** "12 sets · about 45 min"; with an AMRAP circuit "8 sets + AMRAP · 30+ min". */
+/** "12 sets · about 45 min"; with an AMRAP circuit "8 sets + AMRAP · 30+ min",
+ * or with a capped one "8 sets + AMRAP 10 min · about 40 min". */
 export function sizeText(plan: Exercise[]): string {
-  const { sets: n, amrap, minutes: m } = sizeOf(plan);
+  const { sets: n, amrap, open, cap, minutes: m } = sizeOf(plan);
   if (!amrap) return `${n} ${n === 1 ? 'set' : 'sets'} · about ${m} min`;
-  return `${n ? `${n} ${n === 1 ? 'set' : 'sets'} + AMRAP` : 'AMRAP'} · ${m}+ min`;
+  const a = cap ? `AMRAP ${cap} min` : 'AMRAP';
+  return `${n ? `${n} ${n === 1 ? 'set' : 'sets'} + ${a}` : a} · ${open ? `${m}+ min` : `about ${m} min`}`;
 }
 
 export async function beginSession(t: Template): Promise<LocalSession> {
@@ -285,9 +314,41 @@ export class Workout {
    * next round in the same save, so the screen never shows the circuit
    * as over. */
   private async saveOrContinue(): Promise<void> {
+    if (await this.endAtCap()) return;
     const r = withAmrapRound(this.snap(), $state.snapshot(this.sets) as SetRecord[], Date.now());
     if (r) await this.replan(r);
     else await saveCursor(this.snap());
+  }
+
+  /** The capped AMRAP running, if any: its clock. */
+  get capClock() {
+    return capClock(this.session, this.sets, this.slots);
+  }
+
+  /** Whether a capped AMRAP's time is up and it's waiting to end. */
+  capDue(now: number): boolean {
+    return capDue(this.session, this.sets, now, this.slots);
+  }
+
+  /** The capped AMRAP just ended at its cap, for the screen to say so. */
+  capEnded = $state<Circuit | null>(null);
+  /** Plan index of the circuit `unended` would bring back, when it was
+   * ended by its cap: brought back, it runs on past the cap, uncapped. */
+  private unendedCap: number | null = null;
+
+  /** End a capped AMRAP whose time is up. Like ending it by hand, it can
+   * be undone until the next set starts. */
+  async endAtCap(): Promise<boolean> {
+    const before = this.snap();
+    const sets = $state.snapshot(this.sets) as SetRecord[];
+    const k = capClock(before, sets);
+    const r = withCapReached(before, sets, Date.now());
+    if (!r || !k) return false;
+    await this.replan(r);
+    this.unended = { plan: before.plan, cursor: before.cursor };
+    this.unendedCap = k.circuit.start;
+    this.capEnded = k.circuit;
+    return true;
   }
 
   /** The circuit whose last planned round was just done: it can take
@@ -308,10 +369,16 @@ export class Workout {
   /** End the circuit under way, keeping the rounds started. */
   async endCircuit(): Promise<void> {
     const before = this.snap();
-    const r = withCircuitEnded(before, $state.snapshot(this.sets) as SetRecord[], Date.now());
+    const sets = $state.snapshot(this.sets) as SetRecord[];
+    const r = withCircuitEnded(before, sets, Date.now());
     if (!r) return;
+    // Ended by hand before its cap, a capped AMRAP's score is the time it
+    // took, not the cap: only the circuit ended loses it.
+    const ended = endableCircuit(before, sets)!.circuit.start;
+    r.plan = withCapsSettled(r.plan, sets, Date.now(), (c) => c.start !== ended);
     await this.replan(r);
     this.unended = { plan: before.plan, cursor: before.cursor };
+    this.unendedCap = null;
   }
 
   /** Take back the circuit just ended: the plan and place come back as
@@ -322,7 +389,17 @@ export class Workout {
     if (!r) return;
     // Weights chosen and rest added since the end still stand.
     const now = this.session.cursor;
-    await this.replan({ plan: r.plan, cursor: { ...r.cursor, weight_override: { ...now.weight_override }, rest_s: r.cursor.phase === now.phase ? now.rest_s : r.cursor.rest_s } });
+    const cursor = { ...r.cursor, weight_override: { ...now.weight_override }, rest_s: r.cursor.phase === now.phase ? now.rest_s : r.cursor.rest_s };
+    // Ended by its cap, it now runs past it, until it's ended by hand: this
+    // session's plan drops the cap, so the score is the time it really
+    // took. A round that had just finished gets its next one lined up.
+    const capped = this.unendedCap;
+    this.unendedCap = null;
+    const plan = $state.snapshot(r.plan) as Exercise[]; // r is state: a proxy, which can't be cloned
+    const circ = capped === null ? undefined : circuitsOf(plan).find((x) => x.start === capped);
+    if (circ) for (let e = circ.start; e < circ.end; e++) delete plan[e]!.cap_seconds;
+    await this.replan({ plan, cursor });
+    if (capped !== null) await this.saveOrContinue();
   }
 
   /** Save a changed plan: it syncs, so the Mac Mini's copy has the rounds
@@ -349,7 +426,10 @@ export class Workout {
   /** End the session. An unfinished active set is discarded, not logged. */
   async finish(): Promise<void> {
     const now = Date.now();
-    this.session.plan = amrapTrimmed(this.snap().plan, $state.snapshot(this.sets) as SetRecord[]);
+    const sets = $state.snapshot(this.sets) as SetRecord[];
+    // A capped AMRAP stopped short by finishing keeps no cap: its score is
+    // the time it took.
+    this.session.plan = withCapsSettled(amrapTrimmed(this.snap().plan, sets), sets, now);
     this.session.finished_at = now;
     this.session.updated_at = now;
     await saveSession(this.snap());

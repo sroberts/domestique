@@ -55,6 +55,8 @@
     /** As many rounds as possible: shared by every exercise of its circuit,
      * each then with one set, the target for every round. */
     amrap: boolean;
+    /** An AMRAP's time cap in seconds, shared by its circuit; 0 for none. */
+    cap: number;
   }
   /** A run of adjacent drafts sharing a circuit token: exercises[start, end). */
   interface Group {
@@ -81,7 +83,7 @@
   let saving = $state(false);
   let saveError = $state('');
   let announce = $state('');
-  let removed = $state<{ ex: DraftEx; index: number; before: Map<number, [string, number, boolean]> } | null>(null);
+  let removed = $state<{ ex: DraftEx; index: number; before: Map<number, [string, number, boolean, number]> } | null>(null);
   let leaving = false;
   let pendingTo = '/workouts';
   let keySeq = 0;
@@ -152,6 +154,7 @@
       fresh: false,
       circuit: e.circuit ? `c${e.circuit}` : '',
       amrap: !!e.circuit && !!e.amrap,
+      cap: e.circuit && e.amrap ? (e.cap_seconds ?? 0) : 0,
     };
   }
 
@@ -167,11 +170,12 @@
       fresh: true,
       circuit: '',
       amrap: false,
+      cap: 0,
     };
   }
 
   function snapshot(): string {
-    return JSON.stringify([name, exercises.map((e) => [e.name, e.rest, e.notes, e.circuit, e.amrap, e.sets.map((s) => [s.reps, s.weight])])]);
+    return JSON.stringify([name, exercises.map((e) => [e.name, e.rest, e.notes, e.circuit, e.amrap, e.cap, e.sets.map((s) => [s.reps, s.weight])])]);
   }
 
   let dirty = $derived(load === 'ready' && snapshot() !== initial);
@@ -440,7 +444,10 @@
       i = j;
     }
     // AMRAP belongs to circuits: straight sets lose it.
-    for (const e of exercises) if (!e.circuit) e.amrap = false;
+    for (const e of exercises) {
+      if (!e.circuit) e.amrap = false;
+      if (!e.amrap) e.cap = 0;
+    }
   }
 
   /** Join exercise i and the one after it into a circuit, or into the
@@ -455,6 +462,7 @@
     const gb = groupAt(i + 1);
     const rounds = ga ? a.sets.length : gb ? b.sets.length : a.sets.length;
     const amrap = ga ? a.amrap : gb ? b.amrap : false;
+    const cap = ga ? a.cap : gb ? b.cap : 0;
     const token = a.circuit || b.circuit || newToken();
     const roundRest = a.rest;
     // Merge b's circuit (or b alone) into a's.
@@ -467,6 +475,7 @@
     for (let k = start; k < end; k++) {
       const e = exercises[k]!;
       e.amrap = amrap;
+      e.cap = cap;
       if (e.sets.length !== rounds) {
         resize(e, rounds);
         changed.push(exLabel(e, k));
@@ -526,11 +535,26 @@
       const was = before?.get(e.key);
       const same = was && was.length === n && was[0]!.reps === e.sets[0]?.reps && was[0]!.weight === e.sets[0]?.weight;
       e.amrap = on;
+      if (!on) e.cap = 0;
       if (!on && same) e.sets = was.map((s) => ({ ...s, key: ++keySeq }));
       else resize(e, n);
       e.fresh = false;
     }
     say(`Circuit ${g.letter}: ${on ? 'as many rounds as possible' : roundsText(n)}.`);
+  }
+
+  /** The time caps an AMRAP steps through, in minutes; 0 is none. */
+  const CAPS = [0, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 18, 20, 25, 30, 35, 40, 45, 50, 60];
+  /** Step an AMRAP's time cap to the next one in CAPS, up or down. */
+  function stepCap(g: Group, dir: -1 | 1) {
+    const m = exercises[g.start]!.cap / 60;
+    const next = dir > 0 ? CAPS.find((x) => x > m) : [...CAPS].reverse().find((x) => x < m);
+    if (next === undefined) return;
+    for (const e of exercises.slice(g.start, g.end)) {
+      e.cap = next * 60;
+      e.fresh = false;
+    }
+    say(`Circuit ${g.letter}: ${next ? `${next} minute cap` : 'no time cap, until you end it'}.`);
   }
 
   function validate(): Record<string, string> {
@@ -578,7 +602,7 @@
         name: e.name.trim(),
         rest_seconds: e.rest,
         ...(e.notes.trim() ? { notes: e.notes.trim() } : {}),
-        ...(groupAt(i) ? { circuit: groupAt(i)!.letter.toLowerCase(), ...(e.amrap ? { amrap: true } : {}) } : {}),
+        ...(groupAt(i) ? { circuit: groupAt(i)!.letter.toLowerCase(), ...(e.amrap ? { amrap: true, ...(e.cap ? { cap_seconds: e.cap } : {}) } : {}) } : {}),
         sets: e.sets.map((s) => ({ reps: parseReps(s.reps) ?? 0, weight_kg: parseWeight(s.weight) ?? 0 })),
       })),
     };
@@ -752,7 +776,7 @@
     const e = exercises[i];
     if (!e) return;
     // Removing can dissolve a circuit; undo puts every link back as it was.
-    const before = new Map(exercises.map((x) => [x.key, [x.circuit, x.rest, x.amrap] as [string, number, boolean]]));
+    const before = new Map(exercises.map((x) => [x.key, [x.circuit, x.rest, x.amrap, x.cap] as [string, number, boolean, number]]));
     const g = groupAt(i);
     if (g && i === g.end - 1 && g.end - g.start > 2) exercises[i - 1]!.rest = e.rest;
     exercises.splice(i, 1);
@@ -769,7 +793,7 @@
     exercises.splice(Math.min(index, exercises.length), 0, ex);
     for (const x of exercises) {
       const b = before.get(x.key);
-      if (b) [x.circuit, x.rest, x.amrap] = b;
+      if (b) [x.circuit, x.rest, x.amrap, x.cap] = b;
     }
     removed = null;
     open.add(ex.key);
@@ -933,12 +957,12 @@
             <div
               class="c-head"
               role="group"
-              aria-label={`Circuit ${g.letter}, ${g.end - g.start} exercises, ${e.amrap ? 'as many rounds as possible' : roundsText(rounds)}`}
+              aria-label={`Circuit ${g.letter}, ${g.end - g.start} exercises, ${e.amrap ? `as many rounds as possible${e.cap ? ` in ${e.cap / 60} minutes` : ''}` : roundsText(rounds)}`}
             >
               <div class="c-title">
                 <span class="c-name">Circuit {g.letter}</span>
                 <span class="muted c-sub">
-                  {g.end - g.start} exercises, one set of each per round
+                  {g.end - g.start} exercises, one set of each per round{e.amrap ? (e.cap ? `, as many as you can in ${e.cap / 60} min` : ', until you end it') : ''}
                 </span>
               </div>
               <!-- The choice comes before the controls it changes. -->
@@ -948,11 +972,15 @@
               </label>
               <div class="c-rounds">
                 {#if e.amrap}
-                  <!-- Holds the stepper's place so Rest doesn't jump when AMRAP is toggled. -->
-                  <p class="amrap-value">
-                    <span class="label">Rounds</span>
-                    <span class="amrap-text">Until you end it</span>
-                  </p>
+                  <!-- Takes the Rounds stepper's place: an AMRAP runs to its cap, or until it's ended. -->
+                  <Stepper
+                    label="Time cap, minutes"
+                    unit="Time cap, min"
+                    value={e.cap ? String(e.cap / 60) : 'None'}
+                    canDecrease={e.cap > 0}
+                    canIncrease={e.cap < CAPS[CAPS.length - 1]! * 60}
+                    onstep={(d) => stepCap(g, d)}
+                  />
                 {:else}
                   <Stepper label="Rounds" value={String(rounds)} canDecrease={rounds > 1} onstep={(d) => setRounds(g, rounds + d)} />
                 {/if}
@@ -1351,21 +1379,6 @@
   .round-end {
     font-size: var(--size-small);
     align-self: center;
-  }
-  .amrap-value {
-    display: grid;
-    gap: var(--space-1);
-    align-content: start;
-    margin: 0;
-  }
-  .amrap-value .label {
-    padding-left: var(--space-1);
-  }
-  .amrap-value .amrap-text {
-    display: flex;
-    align-items: center;
-    min-height: var(--tap-min);
-    padding-left: var(--space-1);
   }
   .amrap {
     display: flex;

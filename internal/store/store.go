@@ -95,6 +95,10 @@ type Exercise struct {
 	// session adds rounds until the athlete ends the circuit. Every
 	// exercise in the circuit carries it.
 	Amrap bool `json:"amrap,omitempty"`
+	// CapSeconds time-boxes an AMRAP circuit: it ends on its own this long
+	// after its first set started. 0 leaves it open until the athlete ends
+	// it. Every exercise in the circuit carries it.
+	CapSeconds int `json:"cap_seconds,omitempty"`
 	// Change explains how today's targets differ from the template, when a
 	// prescription adjusted them ("Up 2.5 kg: every set hit 6 on Sat").
 	Change string `json:"change,omitempty"`
@@ -127,6 +131,9 @@ type CircuitSpec struct {
 	// RoundRestSeconds is the rest after each round; nil keeps the last
 	// exercise's rest_seconds.
 	RoundRestSeconds *int `json:"round_rest_seconds,omitempty"`
+	// CapSeconds time-boxes an AMRAP circuit (0 takes the cap off); nil
+	// keeps it as it is. Read, it is only there on a capped AMRAP.
+	CapSeconds *int `json:"cap_seconds,omitempty"`
 }
 
 // Recovery is a morning recovery reading (Whoop).

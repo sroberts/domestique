@@ -16,6 +16,8 @@ export interface Exercise {
   circuit?: string;
   /** As many rounds as possible: every exercise of the circuit carries it, with one set, the target for every round. */
   amrap?: boolean;
+  /** An AMRAP circuit's time cap: it ends this long after its first set starts. Every exercise of the circuit carries it. */
+  cap_seconds?: number;
 }
 
 /** A circuit's rounds and rest between rounds (the last exercise's rest). */
@@ -25,6 +27,8 @@ export interface CircuitSpec {
   rounds?: number;
   amrap?: boolean;
   round_rest_seconds?: number;
+  /** An AMRAP circuit's time cap; 0 takes it off. */
+  cap_seconds?: number;
 }
 
 export interface Template {
