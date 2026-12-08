@@ -220,7 +220,10 @@
       void fetchPlan(localDate()); // refresh the offline copy
       planMsg = was ? 'Today has no workout planned now.' : `${name.trim() || 'This workout'} is today's plan.`;
     } catch (err) {
-      planMsg = failText(err);
+      planMsg =
+        err instanceof OfflineError ? "Couldn't reach the Mac Mini. Today's plan hasn't changed."
+        : err instanceof AuthError ? 'Your Outpost sign-in has expired. Reload to sign in again.'
+        : failText(err);
       planError = true;
     } finally {
       planBusy = false;
