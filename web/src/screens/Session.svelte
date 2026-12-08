@@ -244,15 +244,18 @@
     });
   /** What the last End circuit did, shown with its undo. */
   let ended = $state('');
-  const undoEnd = () =>
-    act(async () => {
+  const undoEnd = async () => {
+    await act(async () => {
       await w!.undoEndCircuit();
       announce = `${ended.replace(/ ended\.$/, '')} is back on.`;
       ended = '';
-      // The Undo row is gone: focus goes to the way back out again.
-      await tick();
-      document.querySelector<HTMLElement>('.end-circuit')?.focus();
     });
+    // The Undo row is gone: focus goes to the way back out again, or to the
+    // next step where there's none (mid-round). Not before act is done:
+    // buttons are disabled while it runs, and can't take focus.
+    await tick();
+    (document.querySelector<HTMLElement>('.end-circuit') ?? document.querySelector<HTMLElement>('.btn-primary'))?.focus();
+  };
   // Between rounds (resting before the next one starts), ending is offered
   // in place, not only from End.
   let betweenRounds = $derived(!!slot && !!w?.lastSet && slot.setIndex > w.lastSet.set_index);
