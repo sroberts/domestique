@@ -12,6 +12,7 @@ export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'auth' | 'error';
 class Sync {
   status = $state<SyncStatus>('idle');
   pending = $state(0);
+  pendingSets = $state(0); // of pending, the set records: what the athlete counts
   rejected = $state(0);
   lastSynced = $state<number | null>(null);
 
@@ -43,8 +44,10 @@ class Sync {
 
   async refreshCount(): Promise<void> {
     const all = await (await db()).getAll('outbox');
-    this.rejected = all.filter((e) => e.rejected).length;
-    this.pending = all.length - this.rejected;
+    const live = all.filter((e) => !e.rejected);
+    this.rejected = all.length - live.length;
+    this.pending = live.length;
+    this.pendingSets = live.filter((e) => e.kind === 'set').length;
   }
 
   async flush(): Promise<void> {

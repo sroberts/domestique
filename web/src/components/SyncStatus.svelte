@@ -1,21 +1,21 @@
 <script lang="ts">
+  import { waitingNoun } from '../lib/pending';
   import { sync } from '../lib/sync.svelte';
 
-  const noun = (n: number) => (n === 1 ? '1 set' : `${n} sets`);
-  // Sessions and sets share the queue; "sets" is what the athlete cares about.
   let text = $derived.by(() => {
     const n = sync.pending;
+    const noun = () => waitingNoun(sync.pendingSets, n - sync.pendingSets);
     switch (sync.status) {
       case 'auth':
-        return n > 0 ? `Sign in to sync ${noun(n)}` : 'Sign in to sync';
+        return n > 0 ? `Sign in to sync ${noun()}` : 'Sign in to sync';
       case 'offline':
-        return n > 0 ? `Offline · ${noun(n)} waiting` : 'Offline';
+        return n > 0 ? `Offline · ${noun()} waiting` : 'Offline';
       case 'error':
-        return n > 0 ? `Retrying · ${noun(n)} waiting` : 'Retrying';
+        return n > 0 ? `Retrying · ${noun()} waiting` : 'Retrying';
       case 'syncing':
-        return n > 0 ? `Syncing ${noun(n)}` : 'Syncing';
+        return n > 0 ? `Syncing ${noun()}` : 'Syncing';
       default:
-        return n > 0 ? `${noun(n)} waiting` : 'Synced';
+        return n > 0 ? `${noun()} waiting` : 'Synced';
     }
   });
 </script>
