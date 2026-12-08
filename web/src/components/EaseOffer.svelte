@@ -23,7 +23,8 @@
     // "3 sets · 10 × 12 kg": reps × kg, the way the session writes a set.
     const reps = new Set(ex.sets.map((s) => s.reps));
     const kgs = new Set(ex.sets.map((s) => s.weight_kg));
-    const n = `${ex.sets.length} ${ex.sets.length === 1 ? 'set' : 'sets'}`;
+    // An AMRAP exercise's one set is the target for every round.
+    const n = ex.circuit && ex.amrap ? 'each round' : `${ex.sets.length} ${ex.sets.length === 1 ? 'set' : 'sets'}`;
     if (reps.size !== 1 || kgs.size !== 1) return n;
     return `${n} · ${setText(ex.sets[0]!.reps, ex.sets[0]!.weight_kg)}`;
   }

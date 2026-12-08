@@ -938,9 +938,14 @@
               <div class="c-title">
                 <span class="c-name">Circuit {g.letter}</span>
                 <span class="muted c-sub">
-                  {g.end - g.start} exercises, one set of each per round{e.amrap ? ', as many rounds as you can' : ''}
+                  {g.end - g.start} exercises, one set of each per round{e.amrap ? ', until you end it' : ''}
                 </span>
               </div>
+              <!-- The choice comes before the controls it changes. -->
+              <label class="amrap">
+                <input type="checkbox" id={`ex${e.key}-amrap`} checked={e.amrap} onchange={(ev) => setAmrap(g, ev.currentTarget.checked)} />
+                As many rounds as possible (AMRAP)
+              </label>
               <div class="c-rounds">
                 {#if e.amrap}
                   <!-- Holds the stepper's place so Rest doesn't jump when AMRAP is toggled. -->
@@ -956,10 +961,6 @@
                   <Stepper label="Rest between rounds, seconds" value={String(endEx.rest)} canDecrease={endEx.rest > 0} onstep={(d) => stepRest(endEx, d)} />
                 {/if}
               </div>
-              <label class="amrap">
-                <input type="checkbox" id={`ex${e.key}-amrap`} checked={e.amrap} onchange={(ev) => setAmrap(g, ev.currentTarget.checked)} />
-                As many rounds as possible (AMRAP)
-              </label>
             </div>
           {/if}
           {#if !open.has(e.key)}
@@ -1006,13 +1007,14 @@
           <div class="ex-body">
             <div class="sets" role="group" aria-label={`Sets for ${label}`}>
               <div class="set-row set-head" aria-hidden="true">
-                <span class="label">{inG ? 'Rnd' : 'Set'}</span><span class="label">Reps</span><span></span><span class="label">Kg</span><span></span>
+                <span class="label">{e.amrap ? 'Each' : inG ? 'Rnd' : 'Set'}</span><span class="label">Reps</span><span></span><span class="label">Kg</span><span></span>
               </div>
               {#each e.sets as s, j (s.key)}
                 {@const se = setErrors(e, s)}
                 {@const eid = `ex${e.key}-s${s.key}-err`}
                 <div class="set-row">
-                  <span class="num set-n" aria-hidden="true">{j + 1}</span>
+                  <!-- An AMRAP's one set is every round's target, not round 1's. -->
+                  <span class="num set-n" aria-hidden="true">{e.amrap ? '' : j + 1}</span>
                   <input
                     id={`ex${e.key}-s${s.key}-reps`}
                     class="text numin"
@@ -1359,7 +1361,7 @@
     display: grid;
     place-items: center;
     min-height: var(--tap-min);
-    border: var(--edge-w) dashed var(--line);
+    border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     font-size: var(--size-stat);
   }

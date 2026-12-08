@@ -142,7 +142,7 @@
   const totalOf = (s: LocalSession) => s.plan.reduce((n, e) => n + e.sets.length, 0);
 
   /** "3 sets" and "10 × 12": reps × kg, the way the session writes a set. */
-  function summarizeSets(sets: { reps: number; weight_kg: number }[]): { count: string; load: string; bw: boolean } {
+  function summarizeSets(sets: { reps: number; weight_kg: number }[], amrap = false): { count: string; load: string; bw: boolean } {
     const range = (xs: number[], f: (n: number) => string) => {
       const lo = Math.min(...xs), hi = Math.max(...xs);
       return lo === hi ? f(lo) : `${f(lo)}–${f(hi)}`;
@@ -151,7 +151,8 @@
     const bw = kgs.every((k) => k === 0);
     const reps = range(sets.map((s) => s.reps), String);
     return {
-      count: `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`,
+      // An AMRAP exercise's one set is the target for every round.
+      count: amrap ? 'each round' : `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`,
       load: `${reps} × ${bw ? 'BW' : range(kgs, weight)}`,
       bw,
     };
@@ -259,7 +260,7 @@
         {/if}
         <ol class="sheet">
           {#each plan.exercises as ex, i (i)}
-            {@const s = summarizeSets(ex.sets)}
+            {@const s = summarizeSets(ex.sets, !!ex.circuit && !!ex.amrap)}
             <li>
               <span class="ex-name">{ex.name}</span>
               <span class="ex-count">{s.count}</span>

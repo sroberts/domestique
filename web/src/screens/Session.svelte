@@ -76,7 +76,7 @@
   /** How many sets or rounds the current one is out of: none in an AMRAP
    * circuit, which goes on until it's ended. */
   let total = $derived(slot?.circuit?.amrap ? null : exerciseSlots.length);
-  let ofTotal = $derived(total === null ? '' : ` of ${total}`);
+  let ofTotal = $derived(total === null ? ' · AMRAP' : ` of ${total}`);
   let then = $derived(w && shown?.circuit ? w.nextAfter(shown.index) : null);
   /** Where a circuit goes after this exercise: the next one in the round,
    * rest before the next round, or whatever follows the circuit. */
@@ -244,6 +244,13 @@
   // Between rounds (resting before the next one starts), ending is offered
   // in place, not only from End.
   let betweenRounds = $derived(!!slot && !!w?.lastSet && slot.setIndex > w.lastSet.set_index);
+  /** Each AMRAP circuit's rounds, for the end of the session: its score. */
+  let amrapRounds = $derived(
+    circuits
+      .filter((x) => x.amrap)
+      .map((x) => ({ name: circuitName(x), rounds: new Set(w?.sets.filter((s) => s.exercise_index >= x.start && s.exercise_index < x.end).map((s) => s.set_index)).size }))
+      .filter((x) => x.rounds > 0),
+  );
   /** Done as planned: the last set is logged, or all that's left is the
    * next round of an AMRAP circuit that ends the workout. */
   let complete = $derived.by(() => {
@@ -407,7 +414,7 @@
           {@render nextWeight()}
           {#if slot.circuit?.amrap && betweenRounds && w.endable}
             <!-- With no rest between rounds there's no rest screen to end an AMRAP from. -->
-            <button class="btn btn-quiet end-circuit" onclick={endCircuit} disabled={busy}>{@render endText(w.endable)}</button>
+            <button class="btn end-circuit amrap" onclick={endCircuit} disabled={busy}>{@render endText(w.endable)}</button>
           {/if}
         {:else if c.phase === 'active' && slot && target}
           <Plate n={slot.setIndex + 1} of={total} {unit} active />
@@ -443,6 +450,9 @@
         {:else if c.phase === 'last'}
           <div class="all-in">
             <h1 class="done-title">All sets in.</h1>
+            {#each amrapRounds as a (a.name)}
+              <p class="amrap-score"><span class="num">{a.rounds}</span> {a.rounds === 1 ? 'round' : 'rounds'} of {a.name}</p>
+            {/each}
             <p class="muted">Check the last set, then finish. Heart rate attaches when your watch syncs.</p>
           </div>
         {/if}
@@ -502,7 +512,8 @@
         {/if}
         {@render nextWeight()}
         {#if betweenRounds && w.endable}
-          <button class="btn btn-quiet end-circuit" onclick={endCircuit} disabled={busy}>{@render endText(w.endable)}</button>
+          <!-- Ending is how an AMRAP stops, so there it's a full button; elsewhere it's the exception. -->
+          <button class="btn end-circuit" class:btn-quiet={!w.endable.circuit.amrap} class:amrap={w.endable.circuit.amrap} onclick={endCircuit} disabled={busy}>{@render endText(w.endable)}</button>
         {/if}
       </section>
     {/if}
@@ -944,6 +955,18 @@
     margin-top: var(--space-3);
     min-height: var(--tap-min);
     margin-left: calc(var(--space-3) * -1);
+  }
+  .end-circuit.amrap {
+    margin-left: 0;
+    width: 100%;
+    min-height: var(--tap-min);
+  }
+  .amrap-score {
+    margin-top: var(--space-2);
+    font-size: var(--size-lead);
+  }
+  .amrap-score .num {
+    font-size: var(--size-stat);
   }
   .next-main {
     margin-top: var(--space-1);

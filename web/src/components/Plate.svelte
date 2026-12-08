@@ -17,7 +17,8 @@
   <span class="plate num" class:active aria-hidden="true">{n}</span>
   <!-- Circuits say "rounds" so the plate never reads as the exercise count. -->
   {#if of === null}
-    <span class="num total" aria-hidden="true">AMRAP</span>
+    <!-- The unit stays: the number is the round under way, of no set total. -->
+    <span class="num total" aria-hidden="true">round · AMRAP</span>
   {:else}
     <span class="num total" aria-hidden="true">of {of}{unit === 'Round' ? (of === 1 ? ' round' : ' rounds') : ''}</span>
   {/if}
