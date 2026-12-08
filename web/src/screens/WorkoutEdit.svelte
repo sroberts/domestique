@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -14,6 +16,7 @@
   import { link, router } from '../lib/router.svelte';
   import { sync } from '../lib/sync.svelte';
   import {
+    clearToday,
     deleteTemplate,
     fetchExercises,
     fetchPlan,
@@ -21,12 +24,14 @@
     fetchTemplates,
     planToday,
     saveTemplate,
+    shapeText,
     startTemplate,
     type ExerciseSuggestion,
   } from '../lib/templates';
   import { MAX_ROUNDS, circuitLetter } from '../lib/rounds';
-  import { newId } from '../lib/workout.svelte';
-  import type { Template } from '../lib/types';
+  import { newId, sizeText } from '../lib/workout.svelte';
+  import { activeSession } from '../lib/db';
+  import type { LocalSession, Template } from '../lib/types';
 
   let { id }: { id: string } = $props();
 
@@ -80,10 +85,16 @@
   let leaving = false;
   let pendingTo = '/workouts';
   let keySeq = 0;
+  // The workout as last saved, for the heading and for Revert; null until
+  // it's on the server.
+  let saved = $state<Template | null>(null);
+  let saveNote = $state('');
+  // Exercises open for editing, by key. A saved workout opens as a list of
+  // summaries; tap one to edit it.
+  const open = new SvelteSet<number>();
 
   let summaryEl = $state<HTMLDivElement | null>(null);
   let guardDialog = $state<HTMLDialogElement | null>(null);
-  let savedDialog = $state<HTMLDialogElement | null>(null);
   let deleteDialog = $state<HTMLDialogElement | null>(null);
   let dialogBusy = $state(false);
   let dialogError = $state('');
@@ -116,6 +127,7 @@
       // Empty, untouched exercises give way; anything typed in is kept.
       const keep = exercises.filter((e) => !(e.fresh && !e.name.trim()));
       exercises = [...keep, ...read];
+      for (const e of read) open.add(e.key);
       if (!name.trim() && t.name) name = t.name;
       typed = '';
       say(`${read.length} ${read.length === 1 ? 'exercise' : 'exercises'} added from your text. Check them, then save.`);
@@ -144,8 +156,10 @@
   }
 
   function blank(): DraftEx {
+    const key = ++keySeq;
+    open.add(key);
     return {
-      key: ++keySeq,
+      key,
       name: '',
       rest: 120,
       notes: '',
@@ -175,6 +189,7 @@
       if (t) {
         name = isNew ? `${t.name} copy` : t.name;
         exercises = t.exercises.map(draftOf);
+        if (!isNew) saved = t;
       } else {
         name = '';
         exercises = [blank()];
@@ -192,6 +207,78 @@
         : err instanceof AuthError ? 'auth'
         : err instanceof HTTPError && err.status === 404 ? 'missing'
         : 'error';
+    }
+  }
+
+  // Today's plan, for a saved workout: whether it's this one, and the toggle
+  // that sets or clears it. null until known (or offline).
+  let planned = $state<boolean | null>(null);
+  // Another workout that's today's plan, by name, so planning this one
+  // never replaces it unannounced; and the one it replaced, once it has.
+  let otherPlan = $state<string | null>(null);
+  let replaced = $state('');
+  let planBusy = $state(false);
+  let planMsg = $state('');
+  let planError = $state(false);
+  $effect(() => {
+    if (load !== 'ready' || !onServer) return;
+    void untrack(() => refreshPlan());
+  });
+  async function refreshPlan() {
+    const p = await fetchPlan(localDate());
+    planned = p.stale || p.error ? null : p.data?.template_id === tid;
+    const other = planned === false ? p.data?.template_id : null;
+    otherPlan = other ? ((await fetchTemplates()).data?.find((t) => t.id === other)?.name ?? 'another workout') : null;
+  }
+  async function togglePlan() {
+    if (planBusy) return;
+    planBusy = true;
+    planError = false;
+    const was = planned;
+    try {
+      if (was) await clearToday();
+      else await planToday(tid);
+      // The write succeeded, so we know the answer; a refresh that failed
+      // now would hide the button under the athlete's finger.
+      planned = !was;
+      replaced = was ? '' : (otherPlan ?? '');
+      otherPlan = null;
+      void fetchPlan(localDate()); // refresh the offline copy
+    } catch (err) {
+      planMsg =
+        err instanceof OfflineError ? "Couldn't reach the Mac Mini. Today's plan hasn't changed."
+        : err instanceof AuthError ? 'Your Outpost sign-in has expired. Reload to sign in again.'
+        : failText(err);
+      planError = true;
+    } finally {
+      planBusy = false;
+    }
+  }
+
+  // Opened just to look: until something is edited, the one action is to
+  // start it (or to resume the session already running). Editing turns it
+  // into Save.
+  let running = $state<LocalSession | null>(null);
+  let starting = $state(false);
+  $effect(() => {
+    activeSession().then(
+      (s) => (running = s ?? null),
+      () => (running = null),
+    );
+  });
+  let canStart = $derived(onServer && !dirty && !removed);
+  async function startHere() {
+    if (starting) return;
+    starting = true;
+    saveError = '';
+    try {
+      const s = await startTemplate(toTemplate());
+      leaving = true;
+      router.go(`/session/${s.id}`);
+    } catch (err) {
+      console.error(err);
+      saveError = "Couldn't start this workout. Try again.";
+      starting = false;
     }
   }
 
@@ -260,6 +347,46 @@
   }
 
   const exLabel = (e: DraftEx, i: number) => e.name.trim() || `Exercise ${i + 1}`;
+
+  const restText = (s: number) => (s % 60 === 0 ? `${s / 60} min` : s > 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
+
+  /** One line for a closed exercise: "3 sets of 8 × 60 kg · 2 min rest". */
+  function summary(e: DraftEx, i: number): string {
+    const sets = e.sets.map((x) => {
+      const r = parseReps(x.reps);
+      const w = parseWeight(x.weight);
+      return r === null || w === null ? '?' : setText(r, w);
+    });
+    const one = new Set(sets).size === 1;
+    const g = groupAt(i);
+    const body = g ? (one ? `${sets[0]} each round` : sets.join(', ')) : one ? `${sets.length} ${sets.length === 1 ? 'set' : 'sets'} of ${sets[0]}` : sets.join(', ');
+    const rest = g ? (g.end - 1 === i ? '' : e.rest > 0 ? `${restText(e.rest)} rest after` : '') : e.rest > 0 ? `${restText(e.rest)} rest` : '';
+    return rest ? `${body} · ${rest}` : body;
+  }
+
+  const hasError = (e: DraftEx) => Object.keys(errors).some((k) => k.startsWith(`ex${e.key}-`));
+
+  async function openEx(e: DraftEx) {
+    open.add(e.key);
+    await tick();
+    document.getElementById(`ex${e.key}-name`)?.focus();
+  }
+  async function closeEx(e: DraftEx) {
+    open.delete(e.key);
+    await tick();
+    document.getElementById(`ex${e.key}-toggle`)?.focus();
+  }
+
+  /** Grow a textarea with what's typed in it. */
+  function autosize(node: HTMLTextAreaElement) {
+    const fit = () => {
+      node.style.height = 'auto';
+      node.style.height = `${node.scrollHeight}px`;
+    };
+    fit();
+    node.addEventListener('input', fit);
+    return { destroy: () => node.removeEventListener('input', fit) };
+  }
 
   // ---- Circuits ----
 
@@ -467,7 +594,9 @@
     if (saving) return;
     showErrors = true;
     saveError = '';
-    if (Object.keys(validate()).length > 0) {
+    const bad = validate();
+    if (Object.keys(bad).length > 0) {
+      for (const e of exercises) if (Object.keys(bad).some((k) => k.startsWith(`ex${e.key}-`))) open.add(e.key);
       await tick();
       summaryEl?.focus();
       return;
@@ -481,18 +610,37 @@
       return;
     }
     saving = false;
+    saved = $state.snapshot(toTemplate()) as Template;
     initial = snapshot();
+    showErrors = false;
+    open.clear();
     void fetchTemplates(); // refresh the offline copy
     if (!onServer) {
       onServer = true;
       history.replaceState(null, '', `/workouts/${tid}`);
-      dialogError = '';
-      savedDialog?.showModal();
-    } else {
-      flash(`Saved ${name.trim()}.`);
-      leave('/workouts');
     }
+    // Stay here: the bar turns back to Start, so "change a weight, then
+    // start" is two taps.
+    saveNote = `Saved ${name.trim()}.`;
+    say(saveNote);
   }
+
+  // Back to the workout as last saved.
+  function revert() {
+    if (!saved) return;
+    name = saved.name;
+    exercises = saved.exercises.map(draftOf);
+    initial = snapshot();
+    showErrors = false;
+    removed = null;
+    open.clear();
+    say('Changes undone. Back to the saved workout.');
+  }
+
+  // Editing again clears the "Saved" note.
+  $effect(() => {
+    if (dirty) saveNote = '';
+  });
 
   // ---- Editing ----
 
@@ -612,7 +760,7 @@
     removed = { ex: e, index: i, before };
     say(`${exLabel(e, i)} removed.`);
     const next = exercises[i] ?? exercises[i - 1];
-    void focus(next ? `ex${next.key}-name` : 'add-ex');
+    void focus(next ? (open.has(next.key) ? `ex${next.key}-name` : `ex${next.key}-toggle`) : 'add-ex');
   }
 
   function undoRemove() {
@@ -624,40 +772,12 @@
       if (b) [x.circuit, x.rest, x.amrap] = b;
     }
     removed = null;
+    open.add(ex.key);
     say(`${exLabel(ex, index)} is back.`);
     void focus(`ex${ex.key}-name`);
   }
 
   // ---- After save, duplicate, delete ----
-
-  async function startNow() {
-    dialogBusy = true;
-    leaving = true;
-    const s = await startTemplate(toTemplate());
-    savedDialog?.close();
-    router.go(`/session/${s.id}`, { replace: true });
-  }
-
-  async function makePlan() {
-    dialogBusy = true;
-    dialogError = '';
-    try {
-      await planToday(tid);
-    } catch (err) {
-      dialogError = failText(err);
-      dialogBusy = false;
-      return;
-    }
-    savedDialog?.close();
-    leaving = true;
-    router.go('/', { replace: true });
-  }
-
-  function doneAfterSave() {
-    savedDialog?.close();
-    flash(`Saved ${name.trim()}.`);
-    leave('/workouts');
-  }
 
   async function askDelete() {
     dialogError = '';
@@ -698,7 +818,7 @@
   </header>
 
   {#if load === 'loading'}
-    <h1>{isNew ? 'New workout' : 'Edit workout'}</h1>
+    <h1>{isNew ? 'New workout' : 'Workout'}</h1>
   {:else if load === 'offline'}
     <section class="state">
       <h1>Editing needs the Mac Mini</h1>
@@ -726,7 +846,26 @@
       <button class="btn" onclick={() => loadDraft()}>Try again</button>
     </section>
   {:else}
-    <h1>{isNew && !onServer ? (fromId ? 'Copy of workout' : 'New workout') : 'Edit workout'}</h1>
+    {@const shape = toTemplate().exercises}
+    <h1>{saved ? saved.name : fromId ? 'Copy of workout' : 'New workout'}</h1>
+    {#if shape.length > 0 && exercises.some((e) => e.name.trim())}
+      <p class="shape mono">{sizeText(shape)} · {shapeText(shape)}</p>
+    {/if}
+
+    <!-- Today's plan is saved the moment it's changed, apart from Save workout. -->
+    {#if onServer && planned !== null}
+      <div class="plan-line">
+        <p class="plan-state" role="status">
+          {planned
+            ? replaced ? `Today's plan now, in place of ${replaced}.` : "Today's plan."
+            : otherPlan ? `Today's plan is ${otherPlan}.` : 'Nothing planned today.'}
+        </p>
+        <button class="btn" onclick={togglePlan} disabled={planBusy}>
+          {planned ? "Clear today's plan" : otherPlan ? 'Plan this instead' : "Make it today's plan"}
+        </button>
+        {#if planError}<p class="plan-msg" role="alert">{planMsg}</p>{/if}
+      </div>
+    {/if}
 
     {#if sync.status === 'offline'}
       <p class="notice">You're offline. Saving needs the Mac Mini; your edits stay on this screen until then.</p>
@@ -785,7 +924,8 @@
           class:in-circuit={inG}
           class:c-first={g?.start === i}
           class:c-last={g && g.end - 1 === i}
-          aria-labelledby={`ex${e.key}-n ex${e.key}-name`}
+          class:closed={!open.has(e.key)}
+          aria-labelledby={open.has(e.key) ? `ex${e.key}-n ex${e.key}-name` : `ex${e.key}-toggle`}
         >
           {#if g && g.start === i}
             {@const rounds = e.sets.length}
@@ -811,7 +951,10 @@
                 {:else}
                   <Stepper label="Rounds" value={String(rounds)} canDecrease={rounds > 1} onstep={(d) => setRounds(g, rounds + d)} />
                 {/if}
-                <Stepper label="Rest between rounds, seconds" value={String(endEx.rest)} canDecrease={endEx.rest > 0} onstep={(d) => stepRest(endEx, d)} />
+                <!-- One round has nothing between rounds to rest; an AMRAP always has more. -->
+                {#if rounds > 1 || e.amrap}
+                  <Stepper label="Rest between rounds, seconds" value={String(endEx.rest)} canDecrease={endEx.rest > 0} onstep={(d) => stepRest(endEx, d)} />
+                {/if}
               </div>
               <label class="amrap">
                 <input type="checkbox" id={`ex${e.key}-amrap`} checked={e.amrap} onchange={(ev) => setAmrap(g, ev.currentTarget.checked)} />
@@ -819,6 +962,26 @@
               </label>
             </div>
           {/if}
+          {#if !open.has(e.key)}
+            <button
+              class="ex-sum"
+              class:invalid={hasError(e)}
+              id={`ex${e.key}-toggle`}
+              aria-expanded="false"
+              aria-label={`Edit ${label}, ${posOf(i)}`}
+              aria-describedby={`ex${e.key}-sumsets${e.notes.trim() ? ` ex${e.key}-sumnotes` : ''}${hasError(e) ? ` ex${e.key}-sumerr` : ''}`}
+              onclick={() => openEx(e)}
+            >
+              <span class="num ex-n" aria-hidden="true">{posOf(i)}</span>
+              <span class="sum-main">
+                <span class="sum-name">{label}</span>
+                <span class="sum-sets mono" id={`ex${e.key}-sumsets`}>{summary(e, i)}</span>
+                {#if e.notes.trim()}<span class="sum-notes" id={`ex${e.key}-sumnotes`}>{e.notes.trim()}</span>{/if}
+                {#if hasError(e)}<span class="sum-err" id={`ex${e.key}-sumerr`}>Needs fixing before saving</span>{/if}
+              </span>
+              <ChevronDown size={20} aria-hidden="true" />
+            </button>
+          {:else}
           <div class="ex-head">
             <span class="num ex-n" id={`ex${e.key}-n`} aria-hidden="true">{posOf(i)}</span>
             <div class="ex-name">
@@ -897,7 +1060,14 @@
             <div class="ex-side">
               {#if g && g.end - 1 === i}
                 <!-- The last exercise's rest is the circuit's: set in its header. -->
-                <p class="muted round-end">Then {e.rest > 0 ? `${e.rest} s rest before` : 'straight on to'} the next round.</p>
+                {#if e.sets.length > 1}
+                  <p class="muted round-end">Then {e.rest > 0 ? `${restText(e.rest)} rest before` : 'straight on to'} the next round.</p>
+                {/if}
+              {:else if g && e.rest === 0}
+                <!-- No rest is the usual inside a circuit: offer it, don't show a stepper at 0. -->
+                <button class="btn btn-quiet add-rest" onclick={() => (e.rest = 30)} aria-label={`Add rest after ${label}`}>
+                  <Plus size={18} aria-hidden="true" /> Add rest after
+                </button>
               {:else}
                 <Stepper
                   label={!g ? 'Rest seconds' : 'Rest after, seconds'}
@@ -908,7 +1078,7 @@
               {/if}
               <div class="field">
                 <label class="fl" for={`ex${e.key}-notes`}>Notes <span class="muted">(optional)</span></label>
-                <input id={`ex${e.key}-notes`} class="text notes" bind:value={e.notes} maxlength="500" autocomplete="off" />
+                <textarea id={`ex${e.key}-notes`} class="text notes" rows="1" bind:value={e.notes} maxlength="500" use:autosize></textarea>
               </div>
             </div>
           </div>
@@ -921,6 +1091,7 @@
               <ArrowDown size={18} aria-hidden="true" /> Down
             </button>
             <button class="btn btn-quiet remove" onclick={() => removeExercise(i)} aria-label={`Remove ${label}`}>Remove</button>
+            <button class="btn done" onclick={() => closeEx(e)} aria-label={`Done with ${label}`}>Done</button>
           </div>
 
           {#if i < exercises.length - 1}
@@ -936,6 +1107,7 @@
                 </button>
               {/if}
             </div>
+          {/if}
           {/if}
         </li>
       {/each}
@@ -967,7 +1139,19 @@
       </div>
     {/if}
     {#if saveError}<p class="err bar-err" role="alert">{saveError}</p>{/if}
-    <button class="btn btn-primary" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save workout'}</button>
+    {#if saveNote}<p class="bar-note" role="status">{saveNote}</p>{/if}
+    {#if canStart && running}
+      <a class="btn btn-primary" href={`/session/${running.id}`} use:link>Resume {running.name}</a>
+    {:else if canStart}
+      <button class="btn btn-primary" onclick={startHere} disabled={starting}>{starting ? 'Starting…' : `Start ${name.trim()}`}</button>
+    {:else if saved}
+      <div class="bar-row">
+        <button class="btn revert" onclick={revert} disabled={saving}>Undo changes</button>
+        <button class="btn btn-primary" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save workout'}</button>
+      </div>
+    {:else}
+      <button class="btn btn-primary" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save workout'}</button>
+    {/if}
   </ActionBar>
 {/if}
 
@@ -979,19 +1163,6 @@
       <button class="btn btn-danger sheet-btn" onclick={discardAndLeave}>Discard changes</button>
       <!-- svelte-ignore a11y_autofocus -->
       <button class="btn sheet-btn" autofocus onclick={() => guardDialog?.close()}>Keep editing</button>
-    </div>
-  </div>
-</dialog>
-
-<dialog bind:this={savedDialog} class="sheet" aria-labelledby="saved-h">
-  <div class="sheet-inner">
-    <h2 id="saved-h">Saved {name.trim()}</h2>
-    <p class="muted">Start it now, or make it today's plan.</p>
-    {#if dialogError}<p class="err" role="alert">{dialogError}</p>{/if}
-    <div class="sheet-actions">
-      <button class="btn btn-primary" onclick={startNow} disabled={dialogBusy}>Start now</button>
-      <button class="btn sheet-btn" onclick={makePlan} disabled={dialogBusy}>Make today's plan</button>
-      <button class="btn btn-quiet sheet-btn" onclick={doneAfterSave} disabled={dialogBusy}>Done</button>
     </div>
   </div>
 </dialog>
@@ -1322,6 +1493,10 @@
   }
   .notes {
     font-size: var(--size-body);
+    padding: 0.7rem var(--space-3);
+    resize: none;
+    overflow: hidden;
+    line-height: 1.4;
   }
   .ex-tools {
     display: flex;
@@ -1332,6 +1507,78 @@
   }
   .ex-tools .remove {
     margin-left: auto;
+  }
+  .ex-tools .done {
+    min-width: 5rem;
+  }
+  /* A closed exercise: one tappable summary, ruled like a list row. */
+  .ex.closed {
+    padding-bottom: var(--space-3);
+  }
+  .ex.closed:not(:last-child) {
+    padding-bottom: var(--space-3);
+    border-bottom: var(--rule-w) solid var(--line);
+  }
+  .ex.closed.in-circuit:not(.c-last) {
+    border-bottom-style: dashed;
+  }
+  .ex-sum {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--tap-min);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ex-sum .ex-n {
+    line-height: 1.6rem;
+  }
+  .ex-sum > :global(svg) {
+    margin-top: 0.2rem;
+    color: var(--text-muted);
+  }
+  .ex-sum:hover .sum-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .sum-main {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .sum-name {
+    font-size: var(--size-lead);
+    font-weight: 600;
+  }
+  .sum-sets {
+    font-size: var(--size-label);
+    color: var(--text-muted);
+  }
+  .sum-notes {
+    font-size: var(--size-small);
+    color: var(--text-muted);
+  }
+  .sum-err {
+    font-size: var(--size-small);
+    font-weight: 600;
+    color: var(--danger-ink);
+  }
+  .add-rest {
+    justify-self: start;
+    gap: var(--space-2);
+    margin-left: calc(var(--space-2) * -1);
+    font-size: var(--size-small);
+  }
+  .shape {
+    margin-top: var(--space-1);
+    font-size: var(--size-label);
+    color: var(--text-muted);
   }
   .add-ex {
     width: 100%;
@@ -1347,6 +1594,22 @@
     padding-top: var(--space-4);
     border-top: var(--rule-w) solid var(--line);
   }
+  .plan-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-3);
+    font-size: var(--size-small);
+  }
+  .plan-state {
+    font-weight: 600;
+  }
+  .plan-msg {
+    flex-basis: 100%;
+    font-size: var(--size-small);
+    color: var(--danger-ink);
+  }
   .undo {
     display: flex;
     align-items: center;
@@ -1356,6 +1619,21 @@
     border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
     background: var(--surface);
+    font-size: var(--size-small);
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .bar-row .revert {
+    min-height: var(--action-height);
+    background: var(--bg);
+  }
+  .bar-note {
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface);
+    border-radius: var(--radius-m);
     font-size: var(--size-small);
   }
   .bar-err {

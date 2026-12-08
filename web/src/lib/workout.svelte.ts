@@ -81,12 +81,19 @@ export function estimateMinutes(plan: Exercise[]): number {
   return Math.round(s / 60 / 5) * 5;
 }
 
-/** "12 sets · about 45 min" for a card. An AMRAP circuit has no set count,
- * so it reads "8 sets + AMRAP · 30+ min", its one round in the minutes. */
+/** A plan's size for a card: planned sets, whether an AMRAP circuit adds
+ * rounds beyond them, and minutes (an AMRAP's one round only: a floor). */
+export function sizeOf(plan: Exercise[]): { sets: number; amrap: boolean; minutes: number } {
+  return {
+    sets: plan.reduce((t, e) => t + (e.circuit && e.amrap ? 0 : e.sets.length), 0),
+    amrap: plan.some((e) => e.circuit && e.amrap),
+    minutes: estimateMinutes(plan),
+  };
+}
+
+/** "12 sets · about 45 min"; with an AMRAP circuit "8 sets + AMRAP · 30+ min". */
 export function sizeText(plan: Exercise[]): string {
-  const amrap = plan.some((e) => e.circuit && e.amrap);
-  const n = plan.reduce((t, e) => t + (e.circuit && e.amrap ? 0 : e.sets.length), 0);
-  const m = estimateMinutes(plan);
+  const { sets: n, amrap, minutes: m } = sizeOf(plan);
   if (!amrap) return `${n} ${n === 1 ? 'set' : 'sets'} · about ${m} min`;
   return `${n ? `${n} ${n === 1 ? 'set' : 'sets'} + AMRAP` : 'AMRAP'} · ${m}+ min`;
 }
