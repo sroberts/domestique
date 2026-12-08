@@ -97,9 +97,14 @@
   );
   let doneEarly = $derived(!!doneToday && endedEarly(doneToday.progress));
   let hasLoad = $derived(!!ld && ld.ctl > 1);
-  // Late in the evening a session is unlikely: Start steps back so the
-  // night's log isn't competing with it for the one primary action.
+  // Late in the evening a session is unlikely: Start leaves the bottom bar
+  // for a quiet link by the plan, so the night's log is the one task.
   const lateEvening = new Date().getHours() >= 21;
+  let startInline = $derived(lateEvening && !active && !doneToday);
+  // When Whoop last counted: the time on the day, the weekday too when it
+  // was an earlier day, so an old count doesn't pass for today's.
+  const weekdayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
+  const asOfText = (ms: number) => (localDate(new Date(ms)) === date ? time(ms) : `${weekdayFmt.format(ms)} ${time(ms)}`);
   // A check-in waits as one row after Latest when it's for a workout that
   // ended over a day ago, or one too slight to say much (a walk), so it
   // never takes the morning's first screen. A lifting session always asks.
@@ -201,7 +206,7 @@
      count says how current it is, since it only moves when Whoop syncs. -->
 {#snippet stepsFig(s: DaySteps)}
   <dl class="steps">
-    <div><dt class="label">Steps</dt><dd><span class="num">{thousands(s.steps)}</span>{#if s.partial}{' '}<span class="unit">{s.as_of ? `by ${time(s.as_of)}` : 'so far'}</span>{/if}</dd></div>
+    <div><dt class="label">Steps</dt><dd><span class="num">{thousands(s.steps)}</span>{#if s.partial}{' '}<span class="unit">{s.as_of ? `by ${asOfText(s.as_of)}` : 'so far'}</span>{/if}</dd></div>
   </dl>
 {/snippet}
 
@@ -239,7 +244,7 @@
     <section class="call band-{band ?? 'none'}" aria-labelledby="call-h">
       <p class="call-k">{day(new Date())}<span class="call-k-what">{' · Recovery'}</span></p>
       {#if today.recovery && band}
-        <p class="num call-pct">{today.recovery.score}<span class="pct">%</span><span class="visually-hidden"> ({band})</span></p>
+        <p class="num call-pct">{today.recovery.score}<span class="pct">%</span><span class="visually-hidden"> ({band === 'yellow' ? 'amber' : band})</span></p>
       {:else}
         <p class="call-none">Not scored yet</p>
       {/if}
@@ -268,7 +273,9 @@
       <section class="plan" aria-labelledby="plan-h">
         <div class="plan-head">
           <h2 id="plan-h" class="plan-name">{plan.name}</h2>
-          <a class="more" href="/workouts" use:link aria-label="Change today's workout">Change</a>
+          <span class="plan-acts">
+            <a class="more" href="/workouts" use:link aria-label="Change today's workout">Change</a>
+          </span>
         </div>
         <p class="mono plan-meta">{shapeText(plan.exercises)} · {totalSets} sets · about {estimateMinutes(plan.exercises)} min</p>
         {#if (today.ease || today.eased) && !doneToday}
@@ -289,6 +296,7 @@
             </li>
           {/each}
         </ol>
+        {#if startInline}<button class="btn start-inline" onclick={start} disabled={starting}>Start {plan.name}</button>{/if}
       </section>
     {:else if !ride}
       <section class="plan empty-plan" aria-labelledby="plan-h">
@@ -302,12 +310,11 @@
     {/if}
     {#if ride}
       <section class="plan ride" aria-labelledby="ride-h">
-        <p class="kicker">Ride</p>
         <div class="plan-head">
           <h2 id="ride-h" class="plan-name">{ride.name}</h2>
           <button class="more" onclick={() => rideSheet?.open(ride)} aria-label="Change today's ride">Change</button>
         </div>
-        <p class="mono plan-meta">{rideMeta(ride)}</p>
+        <p class="mono plan-meta"><span class="sport-tag">Ride</span>{' '}{rideMeta(ride)}</p>
         {#if ride.done}
           <a class="ride-done" href={`/activity/${ride.done.id}`} use:link>
             <span class="tick" aria-hidden="true">✓</span>
@@ -335,7 +342,7 @@
 
     {#if upcoming.length}
     <section class="rides" aria-labelledby="rides-h">
-      <h2 id="rides-h" class="sec-h">Rides coming up <button class="more" onclick={() => rideSheet?.open(undefined, ride ? addDays(date, 1) : date)}>Plan a ride</button></h2>
+      <div class="sec-h"><h2 id="rides-h">Rides coming up</h2><button class="more" onclick={() => rideSheet?.open(undefined, ride ? addDays(date, 1) : date)}>Plan a ride</button></div>
         <ul class="ride-list">
           {#each upcoming as p (p.date)}
             <li>
@@ -359,7 +366,7 @@
 
     {#if hasLoad && ld}
       <section class="form" aria-labelledby="form-h">
-        <h2 id="form-h" class="sec-h">Training load <a class="more" href="/trends" use:link>Trends <ChevronRight size={16} aria-hidden="true" /></a></h2>
+        <div class="sec-h"><h2 id="form-h">Training load</h2><a class="more" href="/trends" use:link>Trends <ChevronRight size={16} aria-hidden="true" /></a></div>
         <dl class="figs">
           <div><dt class="label">Fitness</dt><dd><span class="num">{Math.round(ld.ctl)}</span>{#if today.ramp_ctl}<span class="unit">{today.ramp_ctl > 0 ? '+' : ''}{today.ramp_ctl} in 7 days</span>{/if}</dd></div>
           <div><dt class="label">Fatigue</dt><dd><span class="num">{Math.round(ld.atl)}</span></dd></div>
@@ -380,11 +387,11 @@
           {/each}
           <p class="mono wsum"><span class="label">Week</span><span class="num">{Math.round(weekTSS)}</span>TSS · {weekHours.toFixed(1)} h</p>
         </div>
-        <p class="legend small">
+        {#if weekTSS > 0}<p class="legend small">
           <span><span class="lk seg-ride" aria-hidden="true"></span>Rides</span>
           <span><span class="lk seg-strength" aria-hidden="true"></span>Strength</span>
           <span><span class="lk seg-other" aria-hidden="true"></span>Other</span>
-        </p>
+        </p>{/if}
         {#if today.steps}{@render stepsFig(today.steps)}{/if}
       </section>
     {:else if today.steps}
@@ -393,7 +400,7 @@
 
     {#if today.latest.length > 0}
       <section class="recent" aria-labelledby="recent-h">
-        <h2 id="recent-h" class="sec-h">Latest <a class="more" href="/activities" use:link>All activities <ChevronRight size={16} aria-hidden="true" /></a></h2>
+        <div class="sec-h"><h2 id="recent-h">Latest</h2><a class="more" href="/activities" use:link>All activities <ChevronRight size={16} aria-hidden="true" /></a></div>
         {#each today.latest.slice(0, 3) as a (a.id)}
           <ActivityRow {a} />
         {/each}
@@ -430,9 +437,9 @@
     <a class="btn btn-primary" href={`/session/${doneToday.id}/summary`} use:link>{plan.name} {doneEarly ? 'ended early' : 'done'} · View summary</a>
     <button class="btn btn-quiet again" onclick={start} disabled={starting}>Start {plan.name} again</button>
   </ActionBar>
-{:else if plan}
+{:else if plan && !startInline}
   <ActionBar column single={sideEmpty}>
-    <button class="btn" class:btn-primary={!lateEvening} class:start-late={lateEvening} onclick={start} disabled={starting}>Start {plan.name}</button>
+    <button class="btn btn-primary" onclick={start} disabled={starting}>Start {plan.name}</button>
   </ActionBar>
 {/if}
 
@@ -544,10 +551,17 @@
     background: var(--rec-red);
     color: var(--on-color);
   }
-  /* Under 360px the date alone: the score already says it's recovery. */
+  /* Under 360px the date alone (the score already says it's recovery), and
+     a smaller score and verdict, so the slab leaves room for the plan. */
   @media (max-width: 359px) {
     .call-k-what {
       display: none;
+    }
+    .call .call-pct {
+      font-size: calc(var(--size-live) * 0.75);
+    }
+    .call .call-title {
+      font-size: var(--size-lead);
     }
   }
   .call-k {
@@ -600,10 +614,6 @@
   }
   .again {
     min-height: var(--control-h);
-  }
-  /* Outlined, it would show the page through the bar's fade. */
-  .start-late {
-    background: var(--bg);
   }
   .vitals {
     display: flex;
@@ -704,8 +714,10 @@
     display: grid;
     gap: var(--space-1);
   }
+  /* Stat size, per the stat grid: load is context, so it stays under the
+     verdict's score and no bigger than it needs to be. */
   .figs .num {
-    font-size: var(--size-target);
+    font-size: var(--size-stat);
   }
   .steps {
     margin: var(--space-4) 0 0;
@@ -861,7 +873,7 @@
     color: var(--text-muted);
   }
   .ex-change.up::before {
-    content: '▲ ';
+    content: '▲ ' / '';
     color: var(--text);
     font-size: 0.7em;
   }
@@ -874,12 +886,31 @@
   .picks .pick {
     margin-top: 0;
   }
-  .kicker {
+  /* The sport, painted like a team-car door panel, as on an activity. */
+  .sport-tag {
+    display: inline-block;
+    margin-right: var(--space-1); /* plus the real space after it */
+    padding: 0.0625rem 0.4375rem;
+    border-radius: var(--radius-s);
+    font-family: var(--font-ui);
     font-size: var(--size-label);
     font-weight: 700;
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-    color: var(--sport-ride);
+    letter-spacing: 0.02em;
+    color: var(--on-sport);
+    background: var(--sport-ride);
+    vertical-align: 0.0625rem;
+  }
+  .plan-acts {
+    display: inline-flex;
+    gap: var(--space-4);
+  }
+  /* The evening's Start: in the plan, outlined, away from Change. */
+  .start-inline {
+    width: 100%;
+    margin-top: var(--space-3);
+  }
+  .sec-h h2 {
+    font-size: inherit;
   }
   .ride-done {
     display: flex;
