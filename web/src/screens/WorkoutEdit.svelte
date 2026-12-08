@@ -214,7 +214,10 @@
     try {
       if (was) await clearToday();
       else await planToday(tid);
-      await refreshPlan();
+      // The write succeeded, so we know the answer; a refresh that failed
+      // now would hide the button under the athlete's finger.
+      planned = !was;
+      void fetchPlan(localDate()); // refresh the offline copy
       planMsg = was ? 'Today has no workout planned now.' : `${name.trim() || 'This workout'} is today's plan.`;
     } catch (err) {
       planMsg = failText(err);
