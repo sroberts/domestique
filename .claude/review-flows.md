@@ -7,8 +7,9 @@ sessions. Each step lists its expected outcome.
 
 ## 1. Today briefing
 1. Open `/`. → Wordmark, date, a readiness card (title + one-sentence detail), recovery score with band swatch, HRV and resting HR.
-2. Scroll. → Training load: fitness, fatigue, form numbers; Mon–Sun bars with legend; planned session sheet with per-lift change notes; three latest activities.
-3. → Primary "Start <plan>" button sits above the tab bar; no horizontal scroll.
+2. Scroll. → Training load: fitness, fatigue, form numbers; Mon–Sun bars with legend, then Steps (Whoop's whole-day count, "N by HH:MM" while the day is still counting; on its own in the side column when there's no load; absent when Whoop has no count); planned session sheet with per-lift change notes; three latest activities. The vitals under the verdict (HRV, Resting, Sleep) sit on one line at 375 and 390.
+3. → Primary "Start <plan>" button sits above the tab bar; no horizontal scroll. From 21:00 it's an outlined button on a solid ground (the Tonight log has the evening), not signal yellow.
+4. At 1024 wide with nothing for the side column (no load, no steps, no latest). → One column; the Start button is as wide as the plan.
 
 ## 2. Live strength session
 1. From Today, tap "Start <plan>". → `/session/<id>`: exercise name, set ladder, plate "1 of N", target reps × weight, "Start set". Tab bar hidden.
@@ -51,7 +52,7 @@ sessions. Each step lists its expected outcome.
 5. Open `/trends`. → A "Sleep, last 2 weeks" row (a night, needed, short this week) that opens `/sleep`.
 
 ## 9. Evening log
-1. On Today between 18:00 and 12:00, scroll to "Tonight" (or "Last night" after 04:00). → Six chips and "Nothing tonight".
+1. On Today between 18:00 and 12:00, scroll to "Tonight" (or "Last night" after 04:00). → Six chips and "Nothing tonight", every row the same height.
 2. Tap two chips. → Each toggles and saves ("Logged"); reload keeps them.
 3. Tap "Nothing tonight". → Chips clear and it's logged as a clear evening.
 4. Open `/sleep`. → Evenings section counts logged evenings; items with 8 each way show a with/without table, the rest a "Still gathering" line.

@@ -149,13 +149,24 @@ func cycleDay(c whoopCycle, loc *time.Location) string {
 	return c.Start.In(loc).Add(12 * time.Hour).Format("2006-01-02")
 }
 
+// maxCycleSteps bounds one cycle's count. It's far past any real day (a
+// cycle can run past 24 hours), and keeps a count Whoop can't mean out of a
+// day's sum, where a huge one would overflow and fail every read of the day.
+const maxCycleSteps = 250_000
+
+// cycleSteps is a cycle's count, and whether it has one worth keeping.
+func cycleSteps(c whoopCycle) (int, bool) {
+	if c.StepCount == nil || *c.StepCount < 0 || *c.StepCount > maxCycleSteps {
+		return 0, false
+	}
+	return *c.StepCount, true
+}
+
 // stepsOf is a cycle's step count as stored.
 func stepsOf(c whoopCycle, loc *time.Location) store.StepPeriod {
 	p := store.StepPeriod{ID: "whoop:" + strconv.FormatInt(c.ID, 10), Date: cycleDay(c, loc),
 		StartAt: c.Start.UnixMilli(), Source: "whoop", UpdatedAt: c.UpdatedAt.UnixMilli()}
-	if c.StepCount != nil {
-		p.Steps = *c.StepCount
-	}
+	p.Steps, _ = cycleSteps(c)
 	if c.End != nil {
 		end := c.End.UnixMilli()
 		p.EndAt = &end
@@ -265,29 +276,35 @@ func (w *Whoop) Sync(ctx context.Context) error {
 
 	// Steps come on the cycle. The running cycle's count grows all day, and
 	// the two-day overlap in since reads it again on every sync. A cycle
-	// with no count (the strap was off) keeps nothing. Cycles Whoop no longer
-	// has (an edited sleep re-splits the days) are dropped, so a day isn't
-	// counted twice or left partial for good.
+	// with no count (the strap was off), or one out of range, keeps nothing.
+	// Cycles Whoop no longer has (an edited sleep re-splits the days) are
+	// dropped, so a day isn't counted twice or left partial for good. Steps
+	// are a side figure: a cycle page that fails is logged and read again
+	// next sync, and doesn't hold up sleep, workouts or the load recalc.
 	cycleSince, cyclesSeen := w.since(ctx, "cycle"), map[string]bool{}
 	cycleErr := collect(ctx, w.C, "/v2/cycle", cycleSince, func(c whoopCycle) error {
+		if c.ID <= 0 || c.Start.IsZero() {
+			return nil // nothing to file it under
+		}
 		p := stepsOf(c, loc)
 		cyclesSeen[p.ID] = true
-		if c.StepCount == nil {
+		if _, ok := cycleSteps(c); !ok {
 			return st.DeleteSteps(ctx, p.ID)
 		}
 		return st.PutSteps(ctx, p)
 	})
 	if cycleErr != nil && !errors.Is(cycleErr, errIncomplete) {
-		return cycleErr
-	}
-	if cycleErr == nil {
-		if err := w.reconcile(ctx, cycleSince, cyclesSeen, st.StepIDsSince, func(id string) error {
-			return st.DeleteSteps(ctx, id)
-		}); err != nil {
-			return err
+		w.C.Log.Warn("whoop: cycles not synced; steps wait for the next sync", "err", cycleErr.Error())
+	} else {
+		if cycleErr == nil {
+			if err := w.reconcile(ctx, cycleSince, cyclesSeen, st.StepIDsSince, func(id string) error {
+				return st.DeleteSteps(ctx, id)
+			}); err != nil {
+				return err
+			}
 		}
+		w.mark(ctx, "cycle")
 	}
-	w.mark(ctx, "cycle")
 
 	// Sleep detail (stages, need, naps) was kept from schema v8 on: one
 	// walk of the whole history fills it in for the nights before.

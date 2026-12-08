@@ -503,7 +503,9 @@
     .cols.single {
       grid-template-columns: minmax(0, 1fr);
     }
-    .cols.single .col-main {
+    /* The side column still holds the gear reminder, under the plan. */
+    .cols.single .col-main,
+    .cols.single .col-side {
       max-width: var(--page-list);
     }
     /* The whole width: the verdict and its reason sit beside the score. */

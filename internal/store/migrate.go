@@ -374,10 +374,10 @@ var migrations = []string{
 	// under the day the cycle covers. A day's steps are the sum of its rows.
 	`
 	CREATE TABLE steps (
-		id       TEXT PRIMARY KEY,   -- source:cycle id
-		date     TEXT NOT NULL,      -- YYYY-MM-DD, athlete's local date
-		start_at INTEGER NOT NULL,   -- epoch ms
-		end_at   INTEGER,            -- epoch ms; NULL while the cycle is running
+		id         TEXT PRIMARY KEY,  -- source:cycle id
+		date       TEXT NOT NULL,     -- YYYY-MM-DD, athlete's local date
+		start_at   INTEGER NOT NULL,  -- epoch ms
+		end_at     INTEGER,           -- epoch ms; NULL while the cycle is running
 		steps      INTEGER NOT NULL,
 		source     TEXT NOT NULL,
 		updated_at INTEGER NOT NULL   -- epoch ms: when the source last counted
