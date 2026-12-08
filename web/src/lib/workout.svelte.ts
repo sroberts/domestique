@@ -162,6 +162,7 @@ export class Workout {
   async startSet(): Promise<void> {
     const c = this.session.cursor;
     if (!this.current || c.phase === 'active' || c.phase === 'last') return;
+    this.unended = null;
     c.phase = 'active';
     c.phase_started_at = Date.now();
     await saveCursor(this.snap());
@@ -263,6 +264,7 @@ export class Workout {
     const c = this.session.cursor;
     const slot = this.current;
     if (!slot || c.phase === 'active') return;
+    this.unended = null; // a later change to the plan: no going back past it
     for (const s of this.slots.slice(c.index)) {
       if (s.exerciseIndex === slot.exerciseIndex && !c.skipped.includes(s.index)) c.skipped.push(s.index);
     }
@@ -299,9 +301,25 @@ export class Workout {
     await this.replan(withAnotherRound(this.snap(), $state.snapshot(this.sets) as SetRecord[], Date.now()));
   }
 
+  /** The plan and place before a circuit was ended, until the next set
+   * starts: ending is one tap, so it can be taken back. */
+  unended = $state<Replanned | null>(null);
+
   /** End the circuit under way, keeping the rounds started. */
   async endCircuit(): Promise<void> {
-    await this.replan(withCircuitEnded(this.snap(), $state.snapshot(this.sets) as SetRecord[], Date.now()));
+    const before = this.snap();
+    const r = withCircuitEnded(before, $state.snapshot(this.sets) as SetRecord[], Date.now());
+    if (!r) return;
+    await this.replan(r);
+    this.unended = { plan: before.plan, cursor: before.cursor };
+  }
+
+  /** Take back the circuit just ended: the plan and place come back as
+   * they were, a rest running carries on. */
+  async undoEndCircuit(): Promise<void> {
+    const r = this.unended;
+    this.unended = null;
+    await this.replan(r);
   }
 
   /** Save a changed plan: it syncs, so the Mac Mini's copy has the rounds

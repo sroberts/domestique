@@ -938,7 +938,7 @@
               <div class="c-title">
                 <span class="c-name">Circuit {g.letter}</span>
                 <span class="muted c-sub">
-                  {g.end - g.start} exercises, one set of each per round{e.amrap ? ', until you end it' : ''}
+                  {g.end - g.start} exercises, one set of each per round
                 </span>
               </div>
               <!-- The choice comes before the controls it changes. -->
@@ -949,10 +949,10 @@
               <div class="c-rounds">
                 {#if e.amrap}
                   <!-- Holds the stepper's place so Rest doesn't jump when AMRAP is toggled. -->
-                  <div class="amrap-value">
+                  <p class="amrap-value">
                     <span class="label">Rounds</span>
-                    <span class="num">AMRAP</span>
-                  </div>
+                    <span class="amrap-text">Until you end it</span>
+                  </p>
                 {:else}
                   <Stepper label="Rounds" value={String(rounds)} canDecrease={rounds > 1} onstep={(d) => setRounds(g, rounds + d)} />
                 {/if}
@@ -1007,7 +1007,7 @@
           <div class="ex-body">
             <div class="sets" role="group" aria-label={`Sets for ${label}`}>
               <div class="set-row set-head" aria-hidden="true">
-                <span class="label">{e.amrap ? 'Each' : inG ? 'Rnd' : 'Set'}</span><span class="label">Reps</span><span></span><span class="label">Kg</span><span></span>
+                <span class="label">{e.amrap ? '' : inG ? 'Rnd' : 'Set'}</span><span class="label">Reps</span><span></span><span class="label">Kg</span><span></span>
               </div>
               {#each e.sets as s, j (s.key)}
                 {@const se = setErrors(e, s)}
@@ -1053,6 +1053,9 @@
                 <button class="btn add-set" id={`ex${e.key}-add`} onclick={() => addSet(e)} aria-label={`Add a set to ${label}`}>
                   <Plus size={18} aria-hidden="true" /> Add set
                 </button>
+              {/if}
+              {#if e.amrap}
+                <p class="hint muted">The target for every round.</p>
               {/if}
               {#if e.sets.length > 1 && i === 0}
                 <p class="hint muted">While every {inG ? 'round' : 'set'} matches, editing {inG ? 'round' : 'set'} 1 changes them all.</p>
@@ -1353,17 +1356,16 @@
     display: grid;
     gap: var(--space-1);
     align-content: start;
+    margin: 0;
   }
   .amrap-value .label {
     padding-left: var(--space-1);
   }
-  .amrap-value .num {
-    display: grid;
-    place-items: center;
+  .amrap-value .amrap-text {
+    display: flex;
+    align-items: center;
     min-height: var(--tap-min);
-    border: var(--edge-w) solid var(--line-strong);
-    border-radius: var(--radius-m);
-    font-size: var(--size-stat);
+    padding-left: var(--space-1);
   }
   .amrap {
     display: flex;

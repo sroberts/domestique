@@ -13,12 +13,12 @@
 </script>
 
 <p class="plate-row">
-  <span class="visually-hidden">{unit} {n}{of === null ? ', as many rounds as possible' : ` of ${of}`}</span>
+  <span class="visually-hidden">{unit} {n}{of === null ? `, as many rounds as possible, ${n - 1} done` : ` of ${of}`}</span>
   <span class="plate num" class:active aria-hidden="true">{n}</span>
   <!-- Circuits say "rounds" so the plate never reads as the exercise count. -->
   {#if of === null}
-    <!-- The unit stays: the number is the round under way, of no set total. -->
-    <span class="num total" aria-hidden="true">round · AMRAP</span>
+    <!-- No total to count to: beside the round under way, the rounds done. -->
+    <span class="num total" aria-hidden="true">AMRAP · {n - 1} done</span>
   {:else}
     <span class="num total" aria-hidden="true">of {of}{unit === 'Round' ? (of === 1 ? ' round' : ' rounds') : ''}</span>
   {/if}

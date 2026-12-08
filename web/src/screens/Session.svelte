@@ -239,7 +239,16 @@
       dialog?.close();
       const e = w!.endable!;
       await w!.endCircuit();
-      announce = `${circuitName(e.circuit)} ended after ${roundsText(e.rounds)}.`;
+      ended = `${circuitName(e.circuit)} ended after ${roundsText(e.rounds)}.`;
+      announce = `${ended} Undo is offered until the next set starts.`;
+    });
+  /** What the last End circuit did, shown with its undo. */
+  let ended = $state('');
+  const undoEnd = () =>
+    act(async () => {
+      await w!.undoEndCircuit();
+      announce = `${ended.replace(/ ended .*/, '')} is back on.`;
+      ended = '';
     });
   // Between rounds (resting before the next one starts), ending is offered
   // in place, not only from End.
@@ -338,7 +347,9 @@
   {#if p === 'end' && w?.endable}
     <button class="btn sheet-btn" onclick={endCircuit}>{@render endText(w.endable)}</button>
   {:else if p === 'skip' && slot}
-    <button class="btn sheet-btn" onclick={skipExercise}>Skip the rest of {slot.exercise.name}</button>
+    <button class="btn sheet-btn" onclick={skipExercise}>
+      {#if slot.circuit?.amrap}Drop {slot.exercise.name} from the rounds{:else}Skip the rest of {slot.exercise.name}{/if}
+    </button>
   {/if}
 {/snippet}
 
@@ -490,6 +501,14 @@
         <p class="muted adj" class:reserve={open} aria-live="polite">
           {#if ls.reps !== ls.target_reps || ls.weight_kg !== ls.target_weight_kg}Target was {setText(ls.target_reps, ls.target_weight_kg)}{ls.weight_kg !== ls.target_weight_kg && w.carries(ls) ? '. New weight carries to the next sets.' : '.'}{/if}
         </p>
+      </section>
+    {/if}
+
+    {#if w.unended && ended}
+      <!-- Ending is one tap: it can be taken back until the next set starts. -->
+      <section class="undo-end" aria-label="Circuit ended">
+        <p>{ended}</p>
+        <button class="btn btn-quiet undo-btn" onclick={undoEnd} disabled={busy}>Undo</button>
       </section>
     {/if}
 
@@ -960,6 +979,19 @@
     margin-left: 0;
     width: 100%;
     min-height: var(--tap-min);
+  }
+  .undo-end {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding-top: var(--space-2);
+    border-top: var(--rule-w) solid var(--line);
+  }
+  .undo-btn {
+    min-height: var(--tap-min);
+    min-width: 6rem;
   }
   .amrap-score {
     margin-top: var(--space-2);
