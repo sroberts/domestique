@@ -27,7 +27,8 @@
   } from '../lib/templates';
   import { MAX_ROUNDS, circuitLetter } from '../lib/rounds';
   import { newId } from '../lib/workout.svelte';
-  import type { Template } from '../lib/types';
+  import { activeSession } from '../lib/db';
+  import type { LocalSession, Template } from '../lib/types';
 
   let { id }: { id: string } = $props();
 
@@ -233,6 +234,33 @@
       planError = true;
     } finally {
       planBusy = false;
+    }
+  }
+
+  // Opened just to look: until something is edited, the one action is to
+  // start it (or to resume the session already running). Editing turns it
+  // into Save.
+  let running = $state<LocalSession | null>(null);
+  let starting = $state(false);
+  $effect(() => {
+    activeSession().then(
+      (s) => (running = s ?? null),
+      () => (running = null),
+    );
+  });
+  let canStart = $derived(onServer && !dirty && !removed);
+  async function startHere() {
+    if (starting) return;
+    starting = true;
+    saveError = '';
+    try {
+      const s = await startTemplate(toTemplate());
+      leaving = true;
+      router.go(`/session/${s.id}`);
+    } catch (err) {
+      console.error(err);
+      saveError = "Couldn't start this workout. Try again.";
+      starting = false;
     }
   }
 
@@ -973,7 +1001,13 @@
       </div>
     {/if}
     {#if saveError}<p class="err bar-err" role="alert">{saveError}</p>{/if}
-    <button class="btn btn-primary" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save workout'}</button>
+    {#if canStart && running}
+      <a class="btn btn-primary" href={`/session/${running.id}`} use:link>Resume {running.name}</a>
+    {:else if canStart}
+      <button class="btn btn-primary" onclick={startHere} disabled={starting}>{starting ? 'Starting…' : `Start ${name.trim()}`}</button>
+    {:else}
+      <button class="btn btn-primary" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save workout'}</button>
+    {/if}
   </ActionBar>
 {/if}
 
