@@ -194,6 +194,10 @@
   // Today's plan, for a saved workout: whether it's this one, and the toggle
   // that sets or clears it. null until known (or offline).
   let planned = $state<boolean | null>(null);
+  // Another workout that's today's plan, by name, so planning this one
+  // never replaces it unannounced; and the one it replaced, once it has.
+  let otherPlan = $state<string | null>(null);
+  let replaced = $state('');
   let planBusy = $state(false);
   let planMsg = $state('');
   let planError = $state(false);
@@ -204,11 +208,12 @@
   async function refreshPlan() {
     const p = await fetchPlan(localDate());
     planned = p.stale || p.error ? null : p.data?.template_id === tid;
+    const other = planned === false ? p.data?.template_id : null;
+    otherPlan = other ? ((await fetchTemplates()).data?.find((t) => t.id === other)?.name ?? 'another workout') : null;
   }
   async function togglePlan() {
     if (planBusy) return;
     planBusy = true;
-    planMsg = '';
     planError = false;
     const was = planned;
     try {
@@ -217,8 +222,9 @@
       // The write succeeded, so we know the answer; a refresh that failed
       // now would hide the button under the athlete's finger.
       planned = !was;
+      replaced = was ? '' : (otherPlan ?? '');
+      otherPlan = null;
       void fetchPlan(localDate()); // refresh the offline copy
-      planMsg = was ? 'Today has no workout planned now.' : `${name.trim() || 'This workout'} is today's plan.`;
     } catch (err) {
       planMsg =
         err instanceof OfflineError ? "Couldn't reach the Mac Mini. Today's plan hasn't changed."
@@ -731,6 +737,21 @@
   {:else}
     <h1>{isNew && !onServer ? (fromId ? 'Copy of workout' : 'New workout') : 'Edit workout'}</h1>
 
+    <!-- Today's plan is saved the moment it's changed, apart from Save workout. -->
+    {#if onServer && planned !== null}
+      <div class="plan-line">
+        <p class="plan-state" role="status">
+          {planned
+            ? replaced ? `Today's plan now, in place of ${replaced}.` : "Today's plan."
+            : otherPlan ? `Today's plan is ${otherPlan}.` : 'Nothing planned today.'}
+        </p>
+        <button class="btn" onclick={togglePlan} disabled={planBusy}>
+          {planned ? "Clear today's plan" : otherPlan ? 'Plan this instead' : "Make it today's plan"}
+        </button>
+        {#if planError}<p class="plan-msg" role="alert">{planMsg}</p>{/if}
+      </div>
+    {/if}
+
     {#if sync.status === 'offline'}
       <p class="notice">You're offline. Saving needs the Mac Mini; your edits stay on this screen until then.</p>
     {/if}
@@ -936,12 +957,8 @@
 
     {#if onServer}
       <div class="more">
-        {#if planned !== null}
-          <button class="btn" onclick={togglePlan} disabled={planBusy}>{planned ? "Clear today's plan" : "Make today's plan"}</button>
-        {/if}
         <a class="btn" href={`/workouts/new?from=${encodeURIComponent(tid)}`} use:link>Duplicate</a>
         <button class="btn btn-danger" onclick={askDelete}>Delete workout</button>
-        <p class="plan-msg" class:error={planError} role="status">{planMsg}</p>
       </div>
     {/if}
   {/if}
@@ -1308,16 +1325,20 @@
     padding-top: var(--space-4);
     border-top: var(--rule-w) solid var(--line);
   }
+  .plan-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-3);
+    font-size: var(--size-small);
+  }
+  .plan-state {
+    font-weight: 600;
+  }
   .plan-msg {
     flex-basis: 100%;
-    min-height: 1.3em;
     font-size: var(--size-small);
-    color: var(--text-muted);
-  }
-  .plan-msg:empty {
-    min-height: 0;
-  }
-  .plan-msg.error {
     color: var(--danger-ink);
   }
   .undo {
