@@ -499,6 +499,22 @@ type liftPR struct {
 	History    [][2]float64 `json:"history"` // [epoch ms, best e1RM that session]
 }
 
+// sortLifts orders lifts most-trained first. Ties (common early on, when
+// every lift has a session or two) go to the one trained most recently,
+// then by name, so the list doesn't reshuffle with Go's map order.
+func sortLifts(prs []liftPR) {
+	sort.Slice(prs, func(i, j int) bool {
+		a, b := prs[i], prs[j]
+		if a.Sessions != b.Sessions {
+			return a.Sessions > b.Sessions
+		}
+		if a.LatestAt != b.LatestAt {
+			return a.LatestAt > b.LatestAt
+		}
+		return strings.ToLower(a.Exercise) < strings.ToLower(b.Exercise)
+	})
+}
+
 type ftpPoint struct {
 	Month string `json:"month"`
 	FTP   int    `json:"ftp"`
@@ -622,7 +638,7 @@ func (a *API) getTrends(w http.ResponseWriter, r *http.Request) {
 	for _, p := range lifts {
 		prs = append(prs, *p)
 	}
-	sort.Slice(prs, func(i, j int) bool { return prs[i].Sessions > prs[j].Sessions })
+	sortLifts(prs)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"curve_all_time": allTime, "curve_90d": recent, "weeks": weeks, "ftp_history": ftp, "lifts": prs,
