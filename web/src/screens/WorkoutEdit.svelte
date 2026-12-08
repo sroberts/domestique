@@ -14,6 +14,7 @@
   import { link, router } from '../lib/router.svelte';
   import { sync } from '../lib/sync.svelte';
   import {
+    clearToday,
     deleteTemplate,
     fetchExercises,
     fetchPlan,
@@ -187,6 +188,39 @@
         : err instanceof AuthError ? 'auth'
         : err instanceof HTTPError && err.status === 404 ? 'missing'
         : 'error';
+    }
+  }
+
+  // Today's plan, for a saved workout: whether it's this one, and the toggle
+  // that sets or clears it. null until known (or offline).
+  let planned = $state<boolean | null>(null);
+  let planBusy = $state(false);
+  let planMsg = $state('');
+  let planError = $state(false);
+  $effect(() => {
+    if (load !== 'ready' || !onServer) return;
+    void untrack(() => refreshPlan());
+  });
+  async function refreshPlan() {
+    const p = await fetchPlan(localDate());
+    planned = p.stale || p.error ? null : p.data?.template_id === tid;
+  }
+  async function togglePlan() {
+    if (planBusy) return;
+    planBusy = true;
+    planMsg = '';
+    planError = false;
+    const was = planned;
+    try {
+      if (was) await clearToday();
+      else await planToday(tid);
+      await refreshPlan();
+      planMsg = was ? 'Today has no workout planned now.' : `${name.trim() || 'This workout'} is today's plan.`;
+    } catch (err) {
+      planMsg = failText(err);
+      planError = true;
+    } finally {
+      planBusy = false;
     }
   }
 
@@ -896,8 +930,12 @@
 
     {#if onServer}
       <div class="more">
+        {#if planned !== null}
+          <button class="btn" onclick={togglePlan} disabled={planBusy}>{planned ? "Clear today's plan" : "Make today's plan"}</button>
+        {/if}
         <a class="btn" href={`/workouts/new?from=${encodeURIComponent(tid)}`} use:link>Duplicate</a>
         <button class="btn btn-danger" onclick={askDelete}>Delete workout</button>
+        <p class="plan-msg" class:error={planError} role="status">{planMsg}</p>
       </div>
     {/if}
   {/if}
@@ -1263,6 +1301,18 @@
     margin-top: var(--space-6);
     padding-top: var(--space-4);
     border-top: var(--rule-w) solid var(--line);
+  }
+  .plan-msg {
+    flex-basis: 100%;
+    min-height: 1.3em;
+    font-size: var(--size-small);
+    color: var(--text-muted);
+  }
+  .plan-msg:empty {
+    min-height: 0;
+  }
+  .plan-msg.error {
+    color: var(--danger-ink);
   }
   .undo {
     display: flex;
