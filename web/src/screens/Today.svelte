@@ -99,7 +99,13 @@
   let hasLoad = $derived(!!ld && ld.ctl > 1);
   // Late in the evening a session is unlikely: Start leaves the bottom bar
   // for a quiet link by the plan, so the night's log is the one task.
-  const lateEvening = new Date().getHours() >= 21;
+  // Watched by the minute: a Today left open at 20:50 still steps back.
+  let hour = $state(new Date().getHours());
+  $effect(() => {
+    const t = setInterval(() => (hour = new Date().getHours()), 60_000);
+    return () => clearInterval(t);
+  });
+  let lateEvening = $derived(hour >= 21);
   let startInline = $derived(lateEvening && !active && !doneToday);
   // When Whoop last counted: the time on the day, the weekday too when it
   // was an earlier day, so an old count doesn't pass for today's.
