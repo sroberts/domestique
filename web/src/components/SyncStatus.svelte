@@ -4,7 +4,7 @@
 
   let text = $derived.by(() => {
     const n = sync.pending;
-    const noun = () => waitingNoun(sync.pendingSets, n - sync.pendingSets);
+    const noun = () => waitingNoun(sync.pendingSets, sync.pendingOthers);
     switch (sync.status) {
       case 'auth':
         return n > 0 ? `Sign in to sync ${noun()}` : 'Sign in to sync';
