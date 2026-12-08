@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { fly } from 'svelte/transition';
   import { quintOut } from 'svelte/easing';
   import { duration } from '../lib/motion';
@@ -15,7 +15,7 @@
   import { buzz, chime, clock, keepAwake, primeAudio } from '../lib/device.svelte';
   import { clock as fmtClock, roundsText, setText, weight } from '../lib/format';
   import { link, router } from '../lib/router.svelte';
-  import { circuitLetter, circuitsOf, type Circuit } from '../lib/rounds';
+  import { amrapScores, circuitLetter, circuitsOf, type Circuit } from '../lib/rounds';
   import { Workout, type Slot } from '../lib/workout.svelte';
   import { weightStep } from '../lib/weights';
 
@@ -138,6 +138,41 @@
     }
   });
 
+  // A capped AMRAP's clock: the time left once its first set starts. At
+  // the cap a set under way is finished; then the circuit ends on its own.
+  let cap = $derived(w?.capClock ?? null);
+  let capLeft = $derived(cap?.deadline ? (cap.deadline - clock.now) / 1000 : null);
+  let capUp = $derived(capLeft !== null && capLeft <= 0);
+  let timeCalled = $state<number | null>(null);
+  $effect(() => {
+    if (capUp && cap && c?.phase === 'active' && timeCalled !== cap.deadline) {
+      timeCalled = cap.deadline;
+      untrack(() => {
+        buzz();
+        chime();
+        announce = `Time. Finish this set: ${circuitName(cap!.circuit)} ends after it.`;
+      });
+    }
+  });
+  $effect(() => {
+    if (w && !busy && w.capDue(clock.now)) untrack(() => act(async () => void (await w!.endAtCap())));
+  });
+  $effect(() => {
+    const k = w?.capEnded;
+    if (!k) return;
+    untrack(() => {
+      const score = amrapScores(w!.session.plan, w!.sets).find((x) => x.circuit.start === k.start);
+      endedName = circuitName(k);
+      ended = `Time: ${endedName} ended.`;
+      announce = `Time. ${endedName} ended after ${roundsText(score?.rounds ?? 0)}. Undo to keep going past the cap, until the next set starts.`;
+      if (timeCalled !== cap?.deadline) {
+        buzz();
+        chime();
+      }
+      w!.capEnded = null;
+    });
+  });
+
   let failed = $state('');
   async function act(fn: () => Promise<void>) {
     if (busy) return;
@@ -239,30 +274,30 @@
       dialog?.close();
       const e = w!.endable!;
       await w!.endCircuit();
-      ended = `${circuitName(e.circuit)} ended.`;
+      endedName = circuitName(e.circuit);
+      ended = `${endedName} ended.`;
       announce = `${circuitName(e.circuit)} ended after ${roundsText(e.rounds)}. Undo is offered until the next set starts.`;
     });
   /** What the last End circuit did, shown with its undo. */
   let ended = $state('');
-  const undoEnd = () =>
-    act(async () => {
+  let endedName = $state('');
+  const undoEnd = async () => {
+    await act(async () => {
       await w!.undoEndCircuit();
-      announce = `${ended.replace(/ ended\.$/, '')} is back on.`;
+      announce = `${endedName} is back on.`;
       ended = '';
-      // The Undo row is gone: focus goes to the way back out again.
-      await tick();
-      document.querySelector<HTMLElement>('.end-circuit')?.focus();
     });
+    // The Undo row is gone: focus goes to the way back out again, or to the
+    // next step where there's none (mid-round). Not before act is done:
+    // buttons are disabled while it runs, and can't take focus.
+    await tick();
+    (document.querySelector<HTMLElement>('.end-circuit') ?? document.querySelector<HTMLElement>('.btn-primary'))?.focus();
+  };
   // Between rounds (resting before the next one starts), ending is offered
   // in place, not only from End.
   let betweenRounds = $derived(!!slot && !!w?.lastSet && slot.setIndex > w.lastSet.set_index);
-  /** Each AMRAP circuit's rounds, for the end of the session: its score. */
-  let amrapRounds = $derived(
-    circuits
-      .filter((x) => x.amrap)
-      .map((x) => ({ name: circuitName(x), rounds: new Set(w?.sets.filter((s) => s.exercise_index >= x.start && s.exercise_index < x.end).map((s) => s.set_index)).size }))
-      .filter((x) => x.rounds > 0),
-  );
+  /** Each AMRAP circuit's rounds and time, for the end of the session: its score. */
+  let amrapRounds = $derived(w ? amrapScores(w.session.plan, w.sets) : []);
   /** Done as planned: the last set is logged, or all that's left is the
    * next round of an AMRAP circuit that ends the workout. */
   let complete = $derived.by(() => {
@@ -385,6 +420,18 @@
           <h1 class="ex-name" in:fly={{ y: 6, duration: duration('--dur-state', 150), easing: quintOut }}>{shown.exercise.name}</h1>
         {/key}
         <p class="mono ex-pos">{posText}</p>
+        {#if cap && shown.circuit?.start === cap.circuit.start}
+          <!-- A capped AMRAP races its clock: the time left, from its first set. -->
+          {#if capLeft === null}
+            <p class="cap-clock"><span class="label">Time cap</span> <span class="num cap-num">{fmtClock(cap.circuit.cap)}</span> <span class="mono muted">from the first set</span></p>
+          {:else}
+            <p class="cap-clock" class:up={capUp}>
+              <span class="label" class:signal-label={capUp}>{capUp ? 'Time' : 'Time left'}</span>
+              <span class="num cap-num" class:signal={capUp} role="timer" aria-label={capUp ? 'Time is up' : `${Math.ceil(capLeft)} seconds left`}>{fmtClock(Math.ceil(Math.max(0, capLeft)))}</span>
+              {#if capUp}<span class="mono">finish this set</span>{/if}
+            </p>
+          {/if}
+        {/if}
         {#if shown.exercise.notes}
           <!-- The coach's cue, there when wanted, never over the numbers mid-set.
                Held (invisible, still taking its space) in a set, so the plate
@@ -464,8 +511,8 @@
         {:else if c.phase === 'last'}
           <div class="all-in">
             <h1 class="done-title">All sets in.</h1>
-            {#each amrapRounds as a (a.name)}
-              <p class="amrap-score"><span class="num">{a.rounds}</span> {a.rounds === 1 ? 'round' : 'rounds'} of {a.name}</p>
+            {#each amrapRounds as a (a.letter)}
+              <p class="amrap-score"><span class="num">{a.rounds}</span> {a.rounds === 1 ? 'round' : 'rounds'} of Circuit {a.letter} in <span class="num">{fmtClock(a.seconds)}</span></p>
             {/each}
             <p class="muted">Check the last set, then finish. Heart rate attaches when your watch syncs.</p>
           </div>
@@ -533,6 +580,10 @@
         {#if newExercise}
           <p class="next-main">{slot.exercise.name}</p>
           <p class="mono muted">{unit} {slot.setIndex + 1}{ofTotal} · {setText(target.reps, target.weight_kg)}</p>
+          {#if cap && cap.deadline === null && slot.circuit?.start === cap.circuit.start}
+            <!-- Said before it starts: the clock runs from this set. -->
+            <p class="mono cap-next">Time cap {fmtClock(cap.circuit.cap)} · the clock starts with this set</p>
+          {/if}
         {:else}
           <p class="next-main">{unit} {slot.setIndex + 1}{ofTotal} · <span class="num next-num">{setText(target.reps, target.weight_kg)}</span></p>
         {/if}
@@ -1008,6 +1059,18 @@
   .undo-btn {
     min-height: var(--tap-min);
     min-width: 6rem;
+  }
+  .cap-clock {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+  .cap-next {
+    margin-top: var(--space-1);
+  }
+  .cap-num {
+    font-size: var(--size-stat);
   }
   .amrap-score {
     margin-top: var(--space-2);

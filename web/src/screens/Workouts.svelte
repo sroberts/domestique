@@ -122,6 +122,7 @@
   {#snippet row(t: TemplateRow, hero: boolean)}
     {@const more = t.exercises.length - 3}
     {@const size = sizeOf(t.exercises)}
+    {@const amrapText = size.cap ? `AMRAP ${size.cap} min` : 'AMRAP'}
     <li class="row" class:hero>
       <a
         class="open"
@@ -133,13 +134,14 @@
         <h3 class="name" id={`w-${t.id}`}>{t.name}</h3>
         {#if hero}
           <span class="figs" id={`w-${t.id}-meta`}>
-            <!-- An AMRAP circuit has no set count: its rounds come on top, and the minutes are a floor. -->
+            <!-- An AMRAP circuit has no set count: its rounds come on top, and
+                 open-ended, the minutes are a floor; capped, it names its cap. -->
             <span
               >{#if size.sets || !size.amrap}<span class="num">{size.sets}</span> {size.sets === 1 ? 'set' : 'sets'}{/if}{size.amrap
-                ? size.sets ? ' + AMRAP' : 'AMRAP'
+                ? size.sets ? ` + ${amrapText}` : amrapText
                 : ''}</span
             >
-            <span>{size.amrap ? '' : 'about '}<span class="num">{size.minutes}{size.amrap ? '+' : ''}</span> min</span>
+            <span>{size.open ? '' : 'about '}<span class="num">{size.minutes}{size.open ? '+' : ''}</span> min</span>
             <span class="mono shape">{shapeText(t.exercises)}</span>
           </span>
         {:else}

@@ -62,8 +62,12 @@ sessions. Each step lists its expected outcome.
 
 ## 11. AMRAP circuit
 1. Open `/workouts`, open a workout, edit it so two adjacent exercises are linked as a circuit (link button between them). → Circuit header with Rounds and Rest between rounds steppers and an "As many rounds as possible (AMRAP)" checkbox.
-2. Tick AMRAP. → Rounds shows "AMRAP"; each exercise in the circuit drops to one set; Rest between rounds stays. Untick → the earlier rounds come back as they were. Tick again and save.
+2. Tick AMRAP. → A "Time cap, min" stepper (None) takes the Rounds stepper's place; each exercise in the circuit drops to one set; Rest between rounds stays. Untick → the earlier rounds come back as they were. Tick again and save.
 3. → `/workouts` card for it reads "N sets + AMRAP · M+ min" (just "AMRAP" when the whole workout is the circuit).
 4. Start it and reach the circuit. → Plate shows the round number with "AMRAP" beside it (no "of N"); position line on the round's last exercise reads "then rest" (or "then round N" with no round rest).
 5. Finish every exercise of a round. → The next round lines up on its own (no "Add round" button); rest screen offers "End Circuit X after N rounds".
 6. Tap it. → The session moves on to what follows the circuit; finishing the session shows no "Ended early" for the AMRAP; the summary lists "Circuit X · Round N" with no total.
+7. Give the AMRAP a time cap (Time cap stepper, e.g. 3 min) and save. → Its card reads "N sets + AMRAP 3 min · about M min".
+8. Start it and reach the circuit. → Before its first set, "Time cap 3:00 from the first set"; once a set starts, "Time left" counts down.
+9. Let the cap run out mid-set. → "Time · finish this set" with a buzz; on Finish set the circuit ends ("Time: Circuit X ended." with Undo). Undo → the circuit is back, with no clock, until it's ended by hand; its score then shows the time it really took.
+10. Finish. → "N rounds of Circuit X in 3:00" under "All sets in."; the summary reads "Circuit X · AMRAP 3:00 · N rounds in 3:00".

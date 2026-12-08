@@ -394,6 +394,69 @@ func TestPutTemplateCircuitAmrap(t *testing.T) {
 	}
 }
 
+// A time cap boxes an AMRAP circuit: set on the circuit, it lands on every
+// exercise, reads back, and goes when the circuit stops being AMRAP.
+func TestPutTemplateCircuitAmrapCap(t *testing.T) {
+	_, _, h := testAPI(t)
+	body := func(circuit string) string {
+		return `{"name":"Finisher","exercises":[
+		{"name":"Swing","circuit":"a","rest_seconds":0,"sets":[{"reps":15,"weight_kg":24}]},
+		{"name":"Push-up","circuit":"a","rest_seconds":15,"sets":[{"reps":12,"weight_kg":0}]}],
+		"circuits":[` + circuit + `]}`
+	}
+	var got store.Template
+	w := call(t, h, "PUT", "/v1/templates/fin", body(`{"key":"a","amrap":true,"cap_seconds":600}`))
+	if w.Code != http.StatusOK {
+		t.Fatalf("put: %d %s", w.Code, w.Body)
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &got)
+	if got.Exercises[0].CapSeconds != 600 || got.Exercises[1].CapSeconds != 600 {
+		t.Fatalf("exercises %+v, want a 600 s cap on both", got.Exercises)
+	}
+	if c := got.Circuits[0]; c.CapSeconds == nil || *c.CapSeconds != 600 {
+		t.Fatalf("circuit %+v, want cap_seconds 600", c)
+	}
+	// What was read saves unchanged.
+	again, _ := json.Marshal(got)
+	if w := call(t, h, "PUT", "/v1/templates/fin", string(again)); w.Code != http.StatusOK {
+		t.Fatalf("round trip: %d %s", w.Code, w.Body)
+	}
+	// 0 takes the cap off; a number of rounds takes it off with AMRAP.
+	for _, c := range []string{`{"key":"a","cap_seconds":0}`, `{"key":"a","rounds":3}`} {
+		_ = call(t, h, "PUT", "/v1/templates/fin", body(`{"key":"a","amrap":true,"cap_seconds":600}`))
+		got = store.Template{}
+		_ = json.Unmarshal(call(t, h, "GET", "/v1/templates/fin", "").Body.Bytes(), &got)
+		got.Circuits = nil
+		again, _ := json.Marshal(got)
+		var raw map[string]any
+		_ = json.Unmarshal(again, &raw)
+		raw["circuits"] = []json.RawMessage{json.RawMessage(c)}
+		again, _ = json.Marshal(raw)
+		w := call(t, h, "PUT", "/v1/templates/fin", string(again))
+		var off store.Template
+		_ = json.Unmarshal(w.Body.Bytes(), &off)
+		if w.Code != http.StatusOK || off.Exercises[0].CapSeconds != 0 || off.Exercises[1].CapSeconds != 0 || off.Circuits[0].CapSeconds != nil {
+			t.Fatalf("%s: %d %s, want no cap", c, w.Code, w.Body)
+		}
+	}
+
+	for _, c := range []struct{ name, body, want string }{
+		{"short", body(`{"key":"a","amrap":true,"cap_seconds":30}`), "cap_seconds must be 60-3600"},
+		{"long", body(`{"key":"a","amrap":true,"cap_seconds":3601}`), "cap_seconds must be 60-3600"},
+		{"not amrap", body(`{"key":"a","rounds":3,"cap_seconds":600}`), "not a number of rounds"},
+		{"no amrap", body(`{"key":"a","cap_seconds":600}`), "give amrap true too"},
+		{"amrap off", body(`{"key":"a","amrap":false,"cap_seconds":600}`), "give amrap true too"},
+		{"exercise", `{"name":"F","exercises":[{"name":"A","circuit":"a","cap_seconds":600,"rest_seconds":0,"sets":[{"reps":5,"weight_kg":0}]},
+			{"name":"B","circuit":"a","rest_seconds":0,"sets":[{"reps":5,"weight_kg":0}]}]}`, "cap_seconds is for AMRAP circuits"},
+		{"differ", `{"name":"F","exercises":[{"name":"A","circuit":"a","amrap":true,"cap_seconds":600,"rest_seconds":0,"sets":[{"reps":5,"weight_kg":0}]},
+			{"name":"B","circuit":"a","amrap":true,"cap_seconds":300,"rest_seconds":0,"sets":[{"reps":5,"weight_kg":0}]}]}`, "the same on every exercise"},
+	} {
+		if w := call(t, h, "PUT", "/v1/templates/bad", c.body); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), c.want) {
+			t.Errorf("%s: %d %s, want 400 with %q", c.name, w.Code, w.Body, c.want)
+		}
+	}
+}
+
 // An AMRAP session logs a set a round: suggestions offer the one set its
 // plan had, not the round count.
 func TestExercisesAmrapSuggestion(t *testing.T) {

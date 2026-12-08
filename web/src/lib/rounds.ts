@@ -20,6 +20,8 @@ export interface Circuit {
   rounds: number;
   /** As many rounds as possible: rounds keep coming until it is ended. */
   amrap: boolean;
+  /** An AMRAP's time cap in seconds, 0 for none. */
+  cap: number;
 }
 
 export interface Slot {
@@ -43,7 +45,7 @@ export function circuitsOf(plan: Exercise[]): Circuit[] {
     }
     let j = i + 1;
     while (j < plan.length && plan[j]!.circuit === key) j++;
-    out.push({ key, start: i, end: j, rounds: plan[i]!.sets.length, amrap: !!plan[i]!.amrap });
+    out.push({ key, start: i, end: j, rounds: plan[i]!.sets.length, amrap: !!plan[i]!.amrap, cap: plan[i]!.amrap ? (plan[i]!.cap_seconds ?? 0) : 0 });
     i = j;
   }
   return out;
@@ -196,4 +198,83 @@ export function amrapTrimmed(plan: Exercise[], sets: SetRecord[]): Exercise[] {
     }
   }
   return out;
+}
+
+/** A capped AMRAP's clock: the circuit under way (or whose round just
+ * ended), when its first set started (null before then), and when its
+ * time is up. Null when no capped AMRAP is running. */
+export interface CapClock {
+  circuit: Circuit;
+  started: number | null;
+  deadline: number | null;
+}
+
+export function capClock(s: LocalSession, sets: SetRecord[], slots = slotsOf(s.plan)): CapClock | null {
+  const c = s.cursor;
+  const last = sets.find((x) => x.id === c.last_set_id);
+  const lastCirc = last ? slots.find((x) => x.exerciseIndex === last.exercise_index)?.circuit : undefined;
+  const circ = [lastCirc, slots[c.index]?.circuit].find(
+    (x) => x?.amrap && x.cap > 0 && !c.ended?.includes(x.start),
+  );
+  if (!circ) return null;
+  const starts = sets.filter((x) => inCircuit(circ, x.exercise_index)).map((x) => x.started_at);
+  if (c.phase === 'active' && slots[c.index]?.circuit?.start === circ.start) starts.push(c.phase_started_at);
+  const started = starts.length ? Math.min(...starts) : null;
+  return { circuit: circ, started, deadline: started === null ? null : started + circ.cap * 1000 };
+}
+
+/** Whether a capped AMRAP's time is up: it ends then, though a set under
+ * way is finished and logged first. */
+export function capDue(s: LocalSession, sets: SetRecord[], now: number, slots = slotsOf(s.plan)): boolean {
+  const k = capClock(s, sets, slots);
+  return !!k?.deadline && now >= k.deadline && s.cursor.phase !== 'active';
+}
+
+/** A capped AMRAP ended at its cap, as if ended by hand: the rounds
+ * started stand. One whose round had just finished, with no next round
+ * lined up, ends where it stands. */
+export function withCapReached(s: LocalSession, sets: SetRecord[], now: number): Replanned | null {
+  const slots = slotsOf(s.plan);
+  if (!capDue(s, sets, now, slots)) return null;
+  const k = capClock(s, sets, slots)!;
+  const r = withCircuitEnded(s, sets, now);
+  if (r) return r;
+  const cursor = structuredClone(s.cursor);
+  cursor.ended = [...(cursor.ended ?? []), k.circuit.start];
+  return { plan: s.plan, cursor };
+}
+
+/** A plan whose capped AMRAPs stopped short of their cap (ended by hand,
+ * the session finished, or kept going past it) lose the cap: in a session's
+ * plan, a cap says the circuit ran its clock out. Ones not started, or
+ * still running with time left, keep it. */
+export function withCapsSettled(plan: Exercise[], sets: SetRecord[], now: number, keep: (c: Circuit) => boolean = () => false): Exercise[] {
+  const out = structuredClone(plan);
+  for (const c of circuitsOf(plan)) {
+    if (!c.cap || keep(c)) continue;
+    const starts = sets.filter((x) => inCircuit(c, x.exercise_index)).map((x) => x.started_at);
+    if (starts.length === 0 || now >= Math.min(...starts) + c.cap * 1000) continue;
+    for (let e = c.start; e < c.end; e++) delete out[e]!.cap_seconds;
+  }
+  return out;
+}
+
+/** Each AMRAP circuit's score: rounds reached, and the time they took. A
+ * capped one in a session's plan ran its clock out (see withCapsSettled),
+ * so its time is the cap. Circuits not started are left out. */
+export interface AmrapScore {
+  circuit: Circuit;
+  letter: string;
+  rounds: number;
+  seconds: number;
+}
+
+export function amrapScores(plan: Exercise[], sets: Pick<SetRecord, 'exercise_index' | 'set_index' | 'started_at' | 'ended_at'>[]): AmrapScore[] {
+  return circuitsOf(plan).flatMap((c, n) => {
+    const done = sets.filter((x) => inCircuit(c, x.exercise_index));
+    if (!c.amrap || done.length === 0) return [];
+    const ms = Math.max(...done.map((x) => x.ended_at)) - Math.min(...done.map((x) => x.started_at));
+    const seconds = c.cap > 0 ? c.cap : ms / 1000;
+    return [{ circuit: c, letter: circuitLetter(n), rounds: new Set(done.map((x) => x.set_index)).size, seconds }];
+  });
 }

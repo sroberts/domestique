@@ -16,9 +16,12 @@ const (
 	MaxSetsPerLift  = 20
 	MaxNotes        = 500
 	MaxRestSeconds  = 900
-	MaxReps         = 100
-	MaxWeightKg     = 1000
-	WeightStepKg    = 0.25
+	// MinCapSeconds and MaxCapSeconds bound an AMRAP circuit's time cap.
+	MinCapSeconds = 60
+	MaxCapSeconds = 3600
+	MaxReps       = 100
+	MaxWeightKg   = 1000
+	WeightStepKg  = 0.25
 )
 
 var (
@@ -75,6 +78,10 @@ func CleanTemplate(t Template) (Template, error) {
 			return t, invalid("%s: circuit must be 1-16 letters, digits, dashes or underscores", e.Name)
 		case e.Amrap && e.Circuit == "":
 			return t, invalid("%s: amrap is for circuits: give it a circuit key", e.Name)
+		case e.CapSeconds != 0 && !e.Amrap:
+			return t, invalid("%s: cap_seconds is for AMRAP circuits", e.Name)
+		case e.CapSeconds != 0 && (e.CapSeconds < MinCapSeconds || e.CapSeconds > MaxCapSeconds):
+			return t, invalid("%s: cap_seconds must be %d-%d, or 0 for no cap", e.Name, MinCapSeconds, MaxCapSeconds)
 		}
 		e.Sets = append([]TargetSet(nil), e.Sets...)
 		for j, s := range e.Sets {
@@ -128,11 +135,17 @@ func applyCircuitSpecs(ex []Exercise, specs []CircuitSpec) error {
 			return invalid("circuit %s: with amrap false, give its rounds too", key)
 		case sp.RoundRestSeconds != nil && (*sp.RoundRestSeconds < 0 || *sp.RoundRestSeconds > MaxRestSeconds):
 			return invalid("circuit %s: round_rest_seconds must be 0-%d", key, MaxRestSeconds)
+		case sp.CapSeconds != nil && *sp.CapSeconds != 0 && (*sp.CapSeconds < MinCapSeconds || *sp.CapSeconds > MaxCapSeconds):
+			return invalid("circuit %s: cap_seconds must be %d-%d, or 0 for no cap", key, MinCapSeconds, MaxCapSeconds)
+		case sp.CapSeconds != nil && *sp.CapSeconds != 0 && sp.Rounds > 0:
+			return invalid("circuit %s: cap_seconds is for AMRAP circuits, not a number of rounds", key)
+		case sp.CapSeconds != nil && *sp.CapSeconds != 0 && !c.Amrap(ex) && (sp.Amrap == nil || !*sp.Amrap):
+			return invalid("circuit %s: cap_seconds is for AMRAP circuits: give amrap true too", key)
 		}
 		if n := sp.Rounds; n > 0 {
 			// A number of rounds is not AMRAP, whatever the exercises say.
 			for i := c.Start; i < c.End; i++ {
-				ex[i].Amrap = false
+				ex[i].Amrap, ex[i].CapSeconds = false, 0
 			}
 			for i := c.Start; i < c.End; i++ {
 				switch sets := ex[i].Sets; len(sets) {
@@ -166,6 +179,14 @@ func applyCircuitSpecs(ex []Exercise, specs []CircuitSpec) error {
 					ex[i].Sets = ex[i].Sets[:1]
 				}
 				ex[i].Amrap = *sp.Amrap
+				if !*sp.Amrap {
+					ex[i].CapSeconds = 0
+				}
+			}
+		}
+		if sp.CapSeconds != nil {
+			for i := c.Start; i < c.End; i++ {
+				ex[i].CapSeconds = *sp.CapSeconds
 			}
 		}
 	}
@@ -182,6 +203,9 @@ func CircuitSpecs(ex []Exercise) []CircuitSpec {
 		if c.Amrap(ex) {
 			amrap := true
 			sp.Rounds, sp.Amrap = 0, &amrap
+			if cap := c.Cap(ex); cap > 0 {
+				sp.CapSeconds = &cap
+			}
 		}
 		out = append(out, sp)
 	}
@@ -200,6 +224,9 @@ func (c Circuit) Rounds(ex []Exercise) int { return len(ex[c.Start].Sets) }
 
 // Amrap reports a circuit done for as many rounds as possible.
 func (c Circuit) Amrap(ex []Exercise) bool { return ex[c.Start].Amrap }
+
+// Cap is an AMRAP circuit's time box in seconds, 0 for none.
+func (c Circuit) Cap(ex []Exercise) int { return ex[c.Start].CapSeconds }
 
 // Circuits finds the circuits in a list of exercises, in order.
 func Circuits(ex []Exercise) []Circuit {
@@ -238,10 +265,17 @@ func checkCircuits(ex []Exercise) error {
 				return invalid("circuit %s: amrap must be set on every exercise in it or none (%s and %s differ)",
 					c.Key, ex[c.Start].Name, e.Name)
 			}
+			if e.CapSeconds != c.Cap(ex) {
+				return invalid("circuit %s: cap_seconds must be the same on every exercise in it (%s and %s differ)",
+					c.Key, ex[c.Start].Name, e.Name)
+			}
 			if len(e.Sets) != n {
 				return invalid("circuit %s: every exercise needs the same number of sets (%s has %d, %s has %d)",
 					c.Key, ex[c.Start].Name, n, e.Name, len(e.Sets))
 			}
+		}
+		if !c.Amrap(ex) && c.Cap(ex) != 0 {
+			return invalid("circuit %s: cap_seconds is for AMRAP circuits", c.Key)
 		}
 		if c.Amrap(ex) && n != 1 {
 			return invalid("circuit %s is as many rounds as possible: give each exercise one set, the target for every round", c.Key)

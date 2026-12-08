@@ -17,6 +17,7 @@
   import { sessionExports } from '../lib/export';
   import { clock, day, duration, roundsText, setText, thousands, time, weight } from '../lib/format';
   import { backTarget, link, router } from '../lib/router.svelte';
+  import { amrapScores } from '../lib/rounds';
   import { Workout, earlyText, emptySession, endedEarly, isReal, progressOf, roundsOf, shortText, type CircuitPlace } from '../lib/workout.svelte';
   import type { CheckInResp, Exercise, MergePreview, SessionRef, SetRecord, SetStat, Summary } from '../lib/types';
 
@@ -159,13 +160,9 @@
 
   let stats = $derived(new Map<string, SetStat>((summary?.set_stats ?? []).map((s) => [s.set_id, s])));
   let places = $derived(summary ? roundsOf(summary.session.plan, summary.sets).places : new Map<string, CircuitPlace>());
-  /** An AMRAP's score is its rounds: one figure per AMRAP circuit, lettered
-   * when there's more than one. */
-  let amrapRounds = $derived.by(() => {
-    const by = new Map<string, number>();
-    for (const r of summary ? roundsOf(summary.session.plan, summary.sets).rounds : []) if (r.amrap) by.set(r.letter, (by.get(r.letter) ?? 0) + 1);
-    return [...by].map(([letter, n]) => ({ letter, n }));
-  });
+  /** An AMRAP's score is its rounds, and the time they took: one per
+   * AMRAP circuit. */
+  let amrapRounds = $derived(summary ? amrapScores(summary.session.plan, summary.sets) : []);
   // Straight sets group by lift; a circuit groups by round, as it was done.
   let groups = $derived.by(() => {
     const out: { name: string; sets: SetRecord[] }[] = [];
@@ -345,7 +342,10 @@
     </dl>
     {#each amrapRounds as a (a.letter)}
       <!-- An AMRAP's score is its rounds: named, under the session's figures. -->
-      <p class="amrap-line">Circuit {a.letter} · AMRAP · <span class="num">{a.n}</span> {a.n === 1 ? 'round' : 'rounds'}</p>
+      <p class="amrap-line">
+        Circuit {a.letter} · AMRAP{a.circuit.cap ? ` ${clock(a.circuit.cap)}` : ''} ·
+        <span class="num">{a.rounds}</span> {a.rounds === 1 ? 'round' : 'rounds'} in <span class="num">{clock(a.seconds)}</span>
+      </p>
     {/each}
 
     {#if summary.note?.text}<CoachNote text={summary.note.text} />{/if}

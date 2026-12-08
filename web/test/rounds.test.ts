@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's own test runner; Node strips the types).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { amrapTrimmed, anotherRound, endableCircuit, slotsOf, withAmrapRound, withAnotherRound, withCircuitEnded } from '../src/lib/rounds.ts';
+import { amrapScores, amrapTrimmed, anotherRound, capClock, capDue, endableCircuit, slotsOf, withAmrapRound, withAnotherRound, withCapReached, withCapsSettled, withCircuitEnded } from '../src/lib/rounds.ts';
 import type { Cursor, Exercise, LocalSession, SetRecord } from '../src/lib/types.ts';
 
 // Squat 2 × 5, then circuit a: swing and push-up for 3 rounds with 90 s
@@ -180,4 +180,76 @@ test('an AMRAP stopped mid-round, or with an exercise dropped, misses nothing', 
   assert.equal(trimmed[2]!.sets.length, 2, 'push-up: 2 rounds');
   // Push-up never done at all: it keeps a round, a miss.
   assert.equal(amrapTrimmed(p, sets.filter((x) => x.exercise_index === 1))[2]!.sets.length, 1);
+});
+
+// The AMRAP plan with a 2 minute cap. Slots: squat 0-1, A1 swing 2, B1
+// push-up 3, curl 4-5; slot i's set starts at i minutes.
+const cappedPlan = (cap = 120): Exercise[] => amrapPlan().map((e) => (e.circuit ? { ...e, cap_seconds: cap } : e));
+
+test("a capped AMRAP's clock starts with its first set", () => {
+  const p = cappedPlan();
+  const before = at(2, 'ready', [], p);
+  const k = capClock(before.session, before.sets)!;
+  assert.equal(k.circuit.cap, 120);
+  assert.equal(k.deadline, null, 'not started');
+  assert.equal(capDue(before.session, before.sets, 10_000_000), false);
+  // The first set under way starts it.
+  const active = { ...before.session, cursor: { ...before.session.cursor, phase: 'active' as const, phase_started_at: 125_000 } };
+  assert.equal(capClock(active, before.sets)!.deadline, 245_000);
+
+  const { session, sets } = at(3, 'ready', [], p);
+  assert.equal(capClock(session, sets)!.deadline, 240_000);
+  assert.equal(capDue(session, sets, 239_999), false);
+  assert.equal(capDue(session, sets, 240_000), true);
+  // A set under way is finished first.
+  assert.equal(capDue({ ...session, cursor: { ...session.cursor, phase: 'active' } }, sets, 300_000), false);
+  // Ended: no clock.
+  assert.equal(capClock({ ...session, cursor: { ...session.cursor, ended: [1] } }, sets), null);
+  // Uncapped (or its cap taken off, kept going past it): no clock.
+  const open = at(3, 'ready', [], amrapPlan());
+  assert.equal(capClock(open.session, open.sets), null);
+});
+
+test('at its cap an AMRAP ends mid-round, keeping the round started', () => {
+  const { session, sets } = at(3, 'ready', [], cappedPlan());
+  assert.equal(withCapReached(session, sets, 239_999), null);
+  const r = withCapReached(session, sets, 240_000)!;
+  assert.deepEqual(r.cursor.ended, [1]);
+  assert.equal(r.plan[1]!.sets.length, 1);
+  const slots = slotsOf(r.plan);
+  assert.equal(slots[r.cursor.index]!.exercise.name, 'Curl');
+  assert.deepEqual(r.cursor.skipped.map((i) => slots[i]!.exercise.name), ['Push-up']);
+});
+
+test('at its cap after a round, no next round lines up', () => {
+  const { session, sets } = at(4, 'rest', [], cappedPlan());
+  const r = withCapReached(session, sets, 300_000)!;
+  assert.deepEqual(r.cursor.ended, [1]);
+  assert.equal(r.cursor.index, session.cursor.index, 'the place stays: the curl is next');
+  assert.equal(withAmrapRound({ ...session, cursor: r.cursor }, sets, 300_000), null);
+  // Before the cap the next round comes as ever.
+  assert.equal(withCapReached(session, sets, 200_000), null);
+  assert.ok(withAmrapRound(session, sets, 200_000));
+});
+
+test("an AMRAP's score is its rounds and their time, to the cap", () => {
+  const { sets } = at(4, 'rest', [], amrapPlan());
+  // Swing from 2:00, push-up done at 3:30.
+  assert.deepEqual(amrapScores(amrapPlan(), sets).map((x) => [x.letter, x.rounds, x.seconds]), [['A', 1, 90]]);
+  // Capped, in a session's plan it ran its clock out: the cap is the time.
+  assert.deepEqual(amrapScores(cappedPlan(60), sets).map((x) => x.seconds), [60]);
+  assert.deepEqual(amrapScores(cappedPlan(600), sets).map((x) => x.seconds), [600]);
+  assert.deepEqual(amrapScores(plan(), sets), [], 'not AMRAP');
+});
+
+test('a capped AMRAP stopped short of its cap loses it', () => {
+  const { sets } = at(4, 'rest', [], cappedPlan());
+  // Started at 2:00 with a 2 minute cap: before 4:00 it's short of it.
+  assert.equal(withCapsSettled(cappedPlan(), sets, 200_000)[1]!.cap_seconds, undefined);
+  assert.equal(withCapsSettled(cappedPlan(), sets, 200_000)[2]!.cap_seconds, undefined);
+  assert.equal(withCapsSettled(cappedPlan(), sets, 240_000)[1]!.cap_seconds, 120, 'ran it out');
+  assert.equal(withCapsSettled(cappedPlan(), sets, 200_000, () => true)[1]!.cap_seconds, 120, 'kept');
+  const none = at(2, 'ready', [], cappedPlan());
+  assert.equal(withCapsSettled(cappedPlan(), none.sets, 0)[1]!.cap_seconds, 120, 'not started');
+  assert.equal(cappedPlan()[1]!.cap_seconds, 120, 'the plan given is untouched');
 });

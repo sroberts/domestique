@@ -301,8 +301,10 @@ var tools = []tool{
 			"the set is repeated for every round. In a circuit, an exercise's rest_seconds is the rest after it before the " +
 			"next one, usually 0. For as many rounds as possible (AMRAP), send amrap true instead of rounds: each exercise " +
 			"keeps one set, the target for every round, and in the session each round lines up on its own until the athlete " +
-			"ends the circuit. Reading a template returns each circuit's rounds (or amrap) and round_rest_seconds, and amrap " +
-			"on each exercise of an AMRAP circuit; when saving a template you read, keep amrap on its exercises (or send " +
+			"ends the circuit. Give an AMRAP a time cap with cap_seconds (60-3600, e.g. 600 for AMRAP 10:00): it then ends on its " +
+			"own that long after its first set starts; 0 takes the cap off. Reading a template returns each circuit's rounds " +
+			"(or amrap and any cap_seconds) and round_rest_seconds, and amrap and cap_seconds on each exercise of an AMRAP " +
+			"circuit; when saving a template you read, keep them on its exercises (or send " +
 			"circuits again), or the circuit becomes one round.",
 		InputSchema: obj(map[string]any{
 			"id":   str("Stable ID: letters, digits, dashes"),
@@ -313,6 +315,7 @@ var tools = []tool{
 				"notes":        str("Optional cue"),
 				"circuit":      str("Optional circuit key, e.g. 'a': adjacent exercises sharing it form a circuit"),
 				"amrap":        map[string]any{"type": "boolean", "description": "True on every exercise of an as-many-rounds-as-possible circuit (each then has one set); keep it when re-saving"},
+				"cap_seconds":  num("An AMRAP circuit's time cap, the same on every exercise in it; keep it when re-saving"),
 				"sets": map[string]any{"type": "array", "items": obj(map[string]any{
 					"reps": num("Target reps"), "weight_kg": num("Target weight; 0 for bodyweight"),
 				}, "reps", "weight_kg")},
@@ -322,6 +325,7 @@ var tools = []tool{
 				"rounds":             num("How many rounds: 1-20. Each exercise's single set is repeated this many times. Leave out when amrap is true"),
 				"amrap":              map[string]any{"type": "boolean", "description": "As many rounds as possible instead of a set number. To go back, send rounds (amrap false is optional then)"},
 				"round_rest_seconds": num("Rest after each round, 0-900"),
+				"cap_seconds":        num("AMRAP only: end the circuit this long after its first set starts, 60-3600; 0 for no cap"),
 			}, "key")},
 		}, "id", "name", "exercises"),
 		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {
