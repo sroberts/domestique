@@ -120,11 +120,17 @@
   <ul class="list">
     {#each sorted as t (t.id)}
       <li class="row">
-        <a class="open" href={`/workouts/${t.id}`} use:link>
-          <span class="name">{t.name}</span>
-          {#if t.id === planId}<span class="tag">Today's plan</span>{/if}
-          <span class="meta mono">{shapeText(t.exercises)} · {setCount(t.exercises)} sets · about {estimateMinutes(t.exercises)} min</span>
-          <span class="lifts">{lastDone(t.last_done_at)} · {t.exercises.map((e) => e.name).join(', ')}</span>
+        <a
+          class="open"
+          href={`/workouts/${t.id}`}
+          use:link
+          aria-labelledby={t.id === planId ? `w-${t.id} w-${t.id}-tag` : `w-${t.id}`}
+          aria-describedby={`w-${t.id}-meta w-${t.id}-lifts`}
+        >
+          <h2 class="name" id={`w-${t.id}`}>{t.name}</h2>
+          {#if t.id === planId}<span class="tag" id={`w-${t.id}-tag`}>Today's plan</span>{/if}
+          <span class="meta mono" id={`w-${t.id}-meta`}>{shapeText(t.exercises)} · {setCount(t.exercises)} sets · about {estimateMinutes(t.exercises)} min</span>
+          <span class="lifts" id={`w-${t.id}-lifts`}>{lastDone(t.last_done_at)} · {t.exercises.map((e) => e.name).join(', ')}</span>
         </a>
         <button class="btn start" onclick={() => start(t)} disabled={!!busy || !!active} aria-label={`Start ${t.name}`}>
           {busy === t.id ? 'Starting…' : 'Start'}
