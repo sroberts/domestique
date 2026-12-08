@@ -319,7 +319,10 @@ export class Workout {
   async undoEndCircuit(): Promise<void> {
     const r = this.unended;
     this.unended = null;
-    await this.replan(r);
+    if (!r) return;
+    // Weights chosen and rest added since the end still stand.
+    const now = this.session.cursor;
+    await this.replan({ plan: r.plan, cursor: { ...r.cursor, weight_override: { ...now.weight_override }, rest_s: r.cursor.phase === now.phase ? now.rest_s : r.cursor.rest_s } });
   }
 
   /** Save a changed plan: it syncs, so the Mac Mini's copy has the rounds

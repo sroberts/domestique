@@ -510,7 +510,7 @@
     {#if w.unended && ended}
       <!-- Ending is one tap: it can be taken back until the next set starts. -->
       <section class="undo-end" aria-label="Circuit ended">
-        <p>{ended} <span class="muted">Until the next set starts.</span></p>
+        <p>{ended} <span class="muted">You can undo it until the next set starts.</span></p>
         <button class="btn btn-quiet undo-btn" onclick={undoEnd} disabled={busy}>Undo</button>
       </section>
     {/if}
