@@ -15,7 +15,7 @@ sessions. Each step lists its expected outcome.
 2. Tap "Start set". → Plate ringed in signal colour, "In set" timer counting.
 3. Tap "Finish set". → Rest screen: countdown, draining bar, "Logged" steppers prefilled at target, "Next" preview.
 4. Tap "−" reps and "+" weight. → Values change; "Target was …" note; next targets carry the new weight.
-5. Tap "End" → sheet with "Skip the rest of …", "Finish session now", "Keep going" (focused). Escape closes it.
+5. Tap "End" → sheet titled "End early?": "Finish session now" (primary; "Leave without saving" when no set is logged), one plan change ("Skip the rest of …") or, in a circuit with both, "Change the plan ›" which swaps the sheet for "End … after N rounds", "Skip the rest of …" and "Back" (no End circuit in its last round), red-outlined "Discard session (N sets)" while the session is short (first tap arms it with a warning sign for 4 s, second discards), and a quiet "Keep going" ("Not yet" after the last set), focused. Escape closes it.
 6. Repeat start/finish until "Finish session"; tap it. → `/session/<id>/summary` with sets table; heart-rate trace or "arrives after Whoop syncs" state.
 
 ## 3. Activities list
