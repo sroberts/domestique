@@ -58,8 +58,13 @@
   async function start(t: TemplateRow) {
     if (busy) return;
     busy = t.id;
-    const s = await startTemplate(t);
-    router.go(`/session/${s.id}`);
+    try {
+      const s = await startTemplate(t);
+      router.go(`/session/${s.id}`);
+    } catch {
+      status = `Couldn't start ${t.name}. Try again.`;
+      busy = null;
+    }
   }
 
   function lastDone(at: number | null): string {
