@@ -26,6 +26,7 @@ One Outpost service with three importers, a normalization layer, a dedup engine,
 - Official Whoop Developer API, OAuth 2.0
 - Webhooks for new workouts, recovery, and sleep, plus a nightly backfill poll
 - Data: strain, heart rate zones, recovery, HRV, sleep (stages, need, naps; see Sleep)
+- Steps: the whole day's count, not only workouts, from `step_count` on Whoop's cycles (`read:cycles`, already granted). A cycle runs from one sleep onset to the next, so a day's steps are the cycle that started the night before (filed by start + 12 hours, which also catches falling asleep after midnight). There is no cycle webhook: today's count refreshes on each sync and is marked partial until the cycle ends, with the time Whoop last counted ("8,317 by 14:20"). A cycle with no count (strap off) stores nothing rather than zero. On Today it sits with training load, not with the recovery figures: steps are activity, not readiness. Also by day in `GET /v1/recovery` and MCP `get_recovery`
 
 ### Wahoo Importer
 

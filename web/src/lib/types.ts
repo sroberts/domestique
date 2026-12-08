@@ -200,6 +200,8 @@ export interface Today {
   date: string;
   recovery: Recovery | null;
   sleep: SleepRecord | null;
+  /** Whoop steps for the day: the whole day, not only workouts. */
+  steps: DaySteps | null;
   plan: Template | null;
   /** The day's planned ride. */
   ride?: RideView | null;
@@ -420,6 +422,15 @@ export interface Readiness {
   source?: 'llm';
   /** The model is writing today's call now; ask again shortly. */
   pending?: boolean;
+}
+
+export interface DaySteps {
+  date: string;
+  steps: number;
+  /** Still being counted (today). */
+  partial?: boolean;
+  /** When Whoop last counted (epoch ms). */
+  as_of?: number;
 }
 
 export interface SleepRecord {

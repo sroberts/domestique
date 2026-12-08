@@ -5,6 +5,7 @@
 import { AuthError, HTTPError, OfflineError, deleteJSON, fetchMerges, fetchSummary, mergedInto, putJSON } from './api';
 import { clockOffset } from './clock';
 import { applyMerge, db, getSession, mergesSince, pendingFor, setMergesSince, type OutboxEntry } from './db';
+import { countWaiting } from './pending';
 import type { Summary } from './types';
 
 export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'auth' | 'error';
@@ -12,6 +13,8 @@ export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'auth' | 'error';
 class Sync {
   status = $state<SyncStatus>('idle');
   pending = $state(0);
+  pendingSets = $state(0); // of pending, the set records: what the athlete counts
+  pendingOthers = $state(0); // of pending, changes that aren't a set or its own session
   rejected = $state(0);
   lastSynced = $state<number | null>(null);
 
@@ -42,9 +45,21 @@ class Sync {
   }
 
   async refreshCount(): Promise<void> {
-    const all = await (await db()).getAll('outbox');
-    this.rejected = all.filter((e) => e.rejected).length;
-    this.pending = all.length - this.rejected;
+    const d = await db();
+    const all = await d.getAll('outbox');
+    const live = all.filter((e) => !e.rejected);
+    const owners = new Map<string, string>();
+    for (const e of live) {
+      if (e.kind === 'set') {
+        const x = await d.get('sets', e.id);
+        if (x) owners.set(e.id, x.session_id);
+      }
+    }
+    const w = countWaiting(live, (id) => owners.get(id));
+    this.rejected = all.length - live.length;
+    this.pending = live.length;
+    this.pendingSets = w.sets;
+    this.pendingOthers = w.others;
   }
 
   async flush(): Promise<void> {
