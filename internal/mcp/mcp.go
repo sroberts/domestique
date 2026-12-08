@@ -301,9 +301,9 @@ var tools = []tool{
 			"the set is repeated for every round. In a circuit, an exercise's rest_seconds is the rest after it before the " +
 			"next one, usually 0. For as many rounds as possible (AMRAP), send amrap true instead of rounds: each exercise " +
 			"keeps one set, the target for every round, and in the session each round lines up on its own until the athlete " +
-			"ends the circuit. Reading a template returns amrap on each exercise of such a circuit and in circuits; when " +
-			"saving a template you read, keep amrap on its exercises (or send circuits again), or the circuit becomes one round. " +
-			"Reading a template returns each circuit's rounds (or amrap) and round_rest_seconds.",
+			"ends the circuit. Reading a template returns each circuit's rounds (or amrap) and round_rest_seconds, and amrap " +
+			"on each exercise of an AMRAP circuit; when saving a template you read, keep amrap on its exercises (or send " +
+			"circuits again), or the circuit becomes one round.",
 		InputSchema: obj(map[string]any{
 			"id":   str("Stable ID: letters, digits, dashes"),
 			"name": str("Display name, e.g. 'Lower B'"),
