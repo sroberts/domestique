@@ -1,11 +1,11 @@
 <script lang="ts">
-  import ActionBar from '../components/ActionBar.svelte';
+  import Plus from '@lucide/svelte/icons/plus';
   import SyncStatus from '../components/SyncStatus.svelte';
-  import { AuthError, OfflineError, getJSON, localDate } from '../lib/api';
+  import { getJSON, localDate } from '../lib/api';
   import { activeSession } from '../lib/db';
   import { relDay, time } from '../lib/format';
   import { link, router } from '../lib/router.svelte';
-  import { clearToday, fetchPlan, fetchTemplates, planToday, setCount, shapeText, startTemplate, type TemplateRow } from '../lib/templates';
+  import { fetchPlan, fetchTemplates, setCount, shapeText, startTemplate, type TemplateRow } from '../lib/templates';
   import { estimateMinutes } from '../lib/workout.svelte';
   import type { LocalSession } from '../lib/types';
 
@@ -19,7 +19,6 @@
   let active = $state<LocalSession | null>(null);
   let busy = $state<string | null>(null);
   let status = $state('');
-  let statusError = $state(false);
 
   // A message left by the editor ("Saved Push.").
   try {
@@ -56,52 +55,11 @@
     loading = false;
   }
 
-  function say(msg: string, error = false) {
-    status = msg;
-    statusError = error;
-  }
-
-  function failText(err: unknown): string {
-    if (err instanceof OfflineError) return "Couldn't reach the Mac Mini. Try again when you're connected.";
-    if (err instanceof AuthError) return 'Your Outpost sign-in has expired. Reload to sign in again.';
-    return err instanceof Error ? err.message : 'Something went wrong.';
-  }
-
   async function start(t: TemplateRow) {
     if (busy) return;
-    busy = `start:${t.id}`;
+    busy = t.id;
     const s = await startTemplate(t);
     router.go(`/session/${s.id}`);
-  }
-
-  async function makePlan(t: TemplateRow) {
-    if (busy) return;
-    busy = `plan:${t.id}`;
-    try {
-      await planToday(t.id);
-      planId = t.id;
-      say(`${t.name} is today's plan.`);
-      void fetchPlan(date); // refresh the offline copy
-    } catch (err) {
-      say(failText(err), true);
-    } finally {
-      busy = null;
-    }
-  }
-
-  async function clearPlan(t: TemplateRow) {
-    if (busy) return;
-    busy = `plan:${t.id}`;
-    try {
-      await clearToday();
-      const p = await fetchPlan(date);
-      planId = p.data?.template_id ?? null;
-      say(planId ? `Today's plan is back to ${rows.find((r) => r.id === planId)?.name ?? 'the default'}.` : 'Today is a rest day now.');
-    } catch (err) {
-      say(failText(err), true);
-    } finally {
-      busy = null;
-    }
   }
 
   function lastDone(at: number | null): string {
@@ -117,7 +75,10 @@
 <main class="page">
   <header class="top">
     <h1>Workouts</h1>
-    <SyncStatus />
+    <div class="top-end">
+      <SyncStatus />
+      <a class="btn new" href="/workouts/new" use:link><Plus size={20} aria-hidden="true" />New</a>
+    </div>
   </header>
 
   {#if stale}
@@ -136,7 +97,7 @@
     </div>
   {/if}
 
-  <p class="status" class:error={statusError} role="status">{status}</p>
+  <p class="status" role="status">{status}</p>
 
   {#if !loading && rows.length === 0}
     <section class="empty">
@@ -153,30 +114,16 @@
 
   <ul class="list">
     {#each sorted as t (t.id)}
-      {@const isPlan = t.id === planId}
-      <li class="row" aria-labelledby={`w-${t.id}`}>
-        <div class="info">
-        <div class="row-head">
-          <h2 id={`w-${t.id}`}>{t.name}</h2>
-          {#if isPlan}<span class="tag">Today's plan</span>{/if}
-        </div>
-        <p class="meta">
-          <span class="mono">{shapeText(t.exercises)} · {setCount(t.exercises)} sets · about {estimateMinutes(t.exercises)} min</span>
-        </p>
-        <p class="lifts muted">{lastDone(t.last_done_at)}</p>
-        <p class="lifts muted">{t.exercises.map((e) => e.name).join(', ')}</p>
-        </div>
-        <div class="actions">
-          <button class="btn" onclick={() => start(t)} disabled={!!busy || !!active} aria-label={`Start ${t.name} now`}>
-            {busy === `start:${t.id}` ? 'Starting…' : 'Start now'}
-          </button>
-          {#if isPlan}
-            <button class="btn btn-quiet" onclick={() => clearPlan(t)} disabled={!!busy} aria-label={`Clear ${t.name} as today's plan`}>Clear today's plan</button>
-          {:else}
-            <button class="btn" onclick={() => makePlan(t)} disabled={!!busy} aria-label={`Make ${t.name} today's plan`}>Make today's plan</button>
-          {/if}
-          <a class="btn btn-quiet" href={`/workouts/${t.id}`} use:link aria-label={`Edit ${t.name}`}>Edit</a>
-        </div>
+      <li class="row">
+        <a class="open" href={`/workouts/${t.id}`} use:link>
+          <span class="name">{t.name}</span>
+          {#if t.id === planId}<span class="tag">Today's plan</span>{/if}
+          <span class="meta mono">{shapeText(t.exercises)} · {setCount(t.exercises)} sets · about {estimateMinutes(t.exercises)} min</span>
+          <span class="lifts">{lastDone(t.last_done_at)} · {t.exercises.map((e) => e.name).join(', ')}</span>
+        </a>
+        <button class="btn start" onclick={() => start(t)} disabled={!!busy || !!active} aria-label={`Start ${t.name}`}>
+          {busy === t.id ? 'Starting…' : 'Start'}
+        </button>
       </li>
     {/each}
   </ul>
@@ -188,9 +135,6 @@
   {/if}
 </main>
 
-<ActionBar>
-  <a class="btn btn-primary" href="/workouts/new" use:link>New workout</a>
-</ActionBar>
 
 <style>
   .page {
@@ -207,6 +151,14 @@
   }
   h1 {
     font-size: var(--size-heading);
+  }
+  .top-end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .new {
+    gap: var(--space-1);
   }
   .notice {
     display: flex;
@@ -225,9 +177,6 @@
     font-size: var(--size-small);
     min-height: 1.3em;
   }
-  .status.error {
-    color: var(--danger-ink);
-  }
   .empty {
     display: grid;
     gap: var(--space-3);
@@ -244,39 +193,50 @@
     border-top: var(--edge-w) solid var(--line-strong);
   }
   .row {
-    padding: var(--space-4) 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-4);
     border-bottom: var(--rule-w) solid var(--line);
   }
-  .row-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2) var(--space-3);
+  .open {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: var(--space-3) 0;
+    color: inherit;
+    text-decoration: none;
   }
-  .row h2 {
+  .open:hover .name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .name {
     font-size: var(--size-lead);
+    font-weight: 600;
+    overflow-wrap: anywhere;
   }
+  /* Plain words, not a pill: a fact about the row. */
   .tag {
     font-size: var(--size-small);
     font-weight: 600;
-    color: var(--text-muted);
+    color: var(--text);
   }
   .meta {
-    margin-top: var(--space-1);
-    font-size: var(--size-small);
-  }
-  .meta .mono {
+    font-size: var(--size-label);
     color: var(--text-muted);
   }
   .lifts {
-    margin-top: var(--space-1);
     font-size: var(--size-small);
+    color: var(--text-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-top: var(--space-3);
+  .start {
+    min-width: 5rem;
   }
   .log-done {
     margin-top: var(--space-5);
@@ -286,20 +246,5 @@
   .log-done a {
     color: var(--text);
     font-weight: 600;
-  }
-  @media (min-width: 900px) {
-    .page {
-      max-width: var(--page-wide);
-    }
-    .row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      column-gap: var(--space-6);
-    }
-    .actions {
-      margin-top: 0;
-      justify-content: flex-end;
-    }
   }
 </style>
