@@ -73,6 +73,7 @@ func Prescribe(ctx context.Context, st *store.Store, t store.Template, r Readine
 	// hitWhen marks exercises whose last session hit every planned set, with
 	// that session's day, for the circuit round suggestion below.
 	hitWhen := make([]string, len(t.Exercises))
+	plans := map[string][]store.Exercise{}
 	for i, ex := range t.Exercises {
 		ex.Sets = append([]store.TargetSet(nil), ex.Sets...)
 		raw, err := st.ExerciseHistory(ctx, ex.Name, 6)
@@ -83,9 +84,29 @@ func Prescribe(ctx context.Context, st *store.Store, t store.Template, r Readine
 		// after one set, or one tapped through in seconds, says nothing about
 		// whether the weight should go up. A quick set among real ones still
 		// counts: it was a slow tap on Finish, not a missing set.
+		//
+		// AMRAP rounds and planned sets of the same lift don't judge each
+		// other: each past session counts only the sets its own plan made
+		// the same kind as this exercise (AMRAP or not).
 		var hist [][]store.Set
 		for _, h := range raw {
-			if len(h) > 0 && len(h)*2 >= len(ex.Sets) && !Tapped(h) {
+			amrap, other, err := st.SplitAmrap(ctx, h, plans)
+			if err != nil {
+				return t, err
+			}
+			enough := len(other)*2 >= len(ex.Sets)
+			if h = other; ex.Amrap {
+				// An AMRAP exercise plans one set, the target for every
+				// round: a session stopped after one round says too little.
+				// Its last round is where it ran out, so it's no miss: judge
+				// the rounds before it.
+				h = amrap
+				enough = len(h) >= 2
+				if enough && !Tapped(h) {
+					h = h[:len(h)-1]
+				}
+			}
+			if len(h) > 0 && enough && !Tapped(h) {
 				hist = append(hist, h)
 			}
 		}
@@ -165,7 +186,8 @@ func Prescribe(ctx context.Context, st *store.Store, t store.Template, r Readine
 // athlete's call in the editor.
 func suggestRounds(ex []store.Exercise, hitWhen []string) {
 	for _, c := range store.Circuits(ex) {
-		if c.Rounds(ex) >= store.MaxSetsPerLift {
+		// An AMRAP circuit has no round count to add to.
+		if c.Amrap(ex) || c.Rounds(ex) >= store.MaxSetsPerLift {
 			continue
 		}
 		all := true

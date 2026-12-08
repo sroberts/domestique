@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -72,6 +73,8 @@ func CleanTemplate(t Template) (Template, error) {
 			return t, invalid("%s: notes must be at most %d characters", e.Name, MaxNotes)
 		case e.Circuit != "" && !circuitRe.MatchString(e.Circuit):
 			return t, invalid("%s: circuit must be 1-16 letters, digits, dashes or underscores", e.Name)
+		case e.Amrap && e.Circuit == "":
+			return t, invalid("%s: amrap is for circuits: give it a circuit key", e.Name)
 		}
 		e.Sets = append([]TargetSet(nil), e.Sets...)
 		for j, s := range e.Sets {
@@ -99,7 +102,8 @@ func CleanTemplate(t Template) (Template, error) {
 // exercises: an exercise with one set gets that set repeated for each round,
 // and the last exercise's rest_seconds becomes the rest between rounds. An
 // exercise whose sets already number the rounds is left as is; any other
-// count disagrees and is refused.
+// count disagrees and is refused. Amrap turns as many rounds as possible
+// on or off for every exercise in the circuit; rounds alone turn it off.
 func applyCircuitSpecs(ex []Exercise, specs []CircuitSpec) error {
 	byKey := map[string]Circuit{}
 	for _, c := range Circuits(ex) {
@@ -117,11 +121,19 @@ func applyCircuitSpecs(ex []Exercise, specs []CircuitSpec) error {
 		case !ok:
 			return invalid("circuits: no exercise is in circuit %s", key)
 		case sp.Rounds < 0 || sp.Rounds > MaxSetsPerLift:
-			return invalid("circuit %s: rounds must be 1-%d", key, MaxSetsPerLift)
+			return invalid("circuit %s: rounds must be 1-%d, or amrap for as many as possible", key, MaxSetsPerLift)
+		case sp.Rounds > 0 && sp.Amrap != nil && *sp.Amrap:
+			return invalid("circuit %s: give rounds or amrap, not both", key)
+		case sp.Rounds == 0 && sp.Amrap != nil && !*sp.Amrap && c.Amrap(ex):
+			return invalid("circuit %s: with amrap false, give its rounds too", key)
 		case sp.RoundRestSeconds != nil && (*sp.RoundRestSeconds < 0 || *sp.RoundRestSeconds > MaxRestSeconds):
 			return invalid("circuit %s: round_rest_seconds must be 0-%d", key, MaxRestSeconds)
 		}
 		if n := sp.Rounds; n > 0 {
+			// A number of rounds is not AMRAP, whatever the exercises say.
+			for i := c.Start; i < c.End; i++ {
+				ex[i].Amrap = false
+			}
 			for i := c.Start; i < c.End; i++ {
 				switch sets := ex[i].Sets; len(sets) {
 				case n:
@@ -139,6 +151,23 @@ func applyCircuitSpecs(ex []Exercise, specs []CircuitSpec) error {
 		if sp.RoundRestSeconds != nil {
 			ex[c.End-1].RestSeconds = *sp.RoundRestSeconds
 		}
+		if sp.Amrap != nil {
+			// Turning AMRAP on keeps each exercise's one set, the target
+			// for every round. Repeats of it go; different sets would be
+			// lost, so they're refused.
+			for i := c.Start; i < c.End; i++ {
+				if *sp.Amrap {
+					for _, x := range ex[i].Sets[1:] {
+						if x != ex[i].Sets[0] {
+							return invalid("circuit %s is as many rounds as possible, but %s has different sets: give it one set, the target for every round",
+								key, ex[i].Name)
+						}
+					}
+					ex[i].Sets = ex[i].Sets[:1]
+				}
+				ex[i].Amrap = *sp.Amrap
+			}
+		}
 	}
 	return nil
 }
@@ -149,7 +178,12 @@ func CircuitSpecs(ex []Exercise) []CircuitSpec {
 	var out []CircuitSpec
 	for _, c := range Circuits(ex) {
 		rest := ex[c.End-1].RestSeconds
-		out = append(out, CircuitSpec{Key: c.Key, Rounds: c.Rounds(ex), RoundRestSeconds: &rest})
+		sp := CircuitSpec{Key: c.Key, Rounds: c.Rounds(ex), RoundRestSeconds: &rest}
+		if c.Amrap(ex) {
+			amrap := true
+			sp.Rounds, sp.Amrap = 0, &amrap
+		}
+		out = append(out, sp)
 	}
 	return out
 }
@@ -163,6 +197,9 @@ type Circuit struct {
 // Rounds is how many times the circuit goes round: every member has one
 // set per round.
 func (c Circuit) Rounds(ex []Exercise) int { return len(ex[c.Start].Sets) }
+
+// Amrap reports a circuit done for as many rounds as possible.
+func (c Circuit) Amrap(ex []Exercise) bool { return ex[c.Start].Amrap }
 
 // Circuits finds the circuits in a list of exercises, in order.
 func Circuits(ex []Exercise) []Circuit {
@@ -183,7 +220,8 @@ func Circuits(ex []Exercise) []Circuit {
 }
 
 // checkCircuits requires each circuit to be one unbroken run of at least two
-// exercises with the same number of sets.
+// exercises with the same number of sets, all AMRAP or none, and an AMRAP
+// circuit's exercises to have one set each.
 func checkCircuits(ex []Exercise) error {
 	seen := map[string]bool{}
 	for _, c := range Circuits(ex) {
@@ -196,10 +234,17 @@ func checkCircuits(ex []Exercise) error {
 		}
 		n := c.Rounds(ex)
 		for _, e := range ex[c.Start+1 : c.End] {
+			if e.Amrap != c.Amrap(ex) {
+				return invalid("circuit %s: amrap must be set on every exercise in it or none (%s and %s differ)",
+					c.Key, ex[c.Start].Name, e.Name)
+			}
 			if len(e.Sets) != n {
 				return invalid("circuit %s: every exercise needs the same number of sets (%s has %d, %s has %d)",
 					c.Key, ex[c.Start].Name, n, e.Name, len(e.Sets))
 			}
+		}
+		if c.Amrap(ex) && n != 1 {
+			return invalid("circuit %s is as many rounds as possible: give each exercise one set, the target for every round", c.Key)
 		}
 	}
 	return nil
@@ -285,4 +330,29 @@ func (s *Store) LastDone(ctx context.Context) (map[string]int64, error) {
 		out[id] = at
 	}
 	return out, rows.Err()
+}
+
+// SplitAmrap divides sets by whether their session planned them in an AMRAP
+// circuit, looking each session's plan up once (plans caches them across
+// calls; a session gone since counts as not AMRAP). An AMRAP set is a round
+// run until the athlete stopped, not a planned set, so progression and
+// suggestions keep the two apart.
+func (s *Store) SplitAmrap(ctx context.Context, sets []Set, plans map[string][]Exercise) (amrap, other []Set, err error) {
+	for _, x := range sets {
+		p, ok := plans[x.SessionID]
+		if !ok {
+			sess, err := s.GetSession(ctx, x.SessionID)
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return nil, nil, err
+			}
+			p = sess.Plan
+			plans[x.SessionID] = p
+		}
+		if i := x.ExerciseIndex; i >= 0 && i < len(p) && p[i].Amrap {
+			amrap = append(amrap, x)
+		} else {
+			other = append(other, x)
+		}
+	}
+	return amrap, other, nil
 }

@@ -5,8 +5,8 @@
   import { activeSession } from '../lib/db';
   import { relDay, time } from '../lib/format';
   import { link, router } from '../lib/router.svelte';
-  import { clearToday, fetchPlan, fetchTemplates, planToday, setCount, shapeText, startTemplate, type TemplateRow } from '../lib/templates';
-  import { estimateMinutes } from '../lib/workout.svelte';
+  import { clearToday, fetchPlan, fetchTemplates, planToday, shapeText, startTemplate, type TemplateRow } from '../lib/templates';
+  import { sizeText } from '../lib/workout.svelte';
   import type { LocalSession } from '../lib/types';
 
   const date = localDate();
@@ -161,7 +161,7 @@
           {#if isPlan}<span class="tag">Today's plan</span>{/if}
         </div>
         <p class="meta">
-          <span class="mono">{shapeText(t.exercises)} · {setCount(t.exercises)} sets · about {estimateMinutes(t.exercises)} min</span>
+          <span class="mono">{shapeText(t.exercises)} · {sizeText(t.exercises)}</span>
         </p>
         <p class="lifts muted">{lastDone(t.last_done_at)}</p>
         <p class="lifts muted">{t.exercises.map((e) => e.name).join(', ')}</p>

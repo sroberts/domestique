@@ -299,7 +299,11 @@ var tools = []tool{
 			"one set of each in turn, one round per set. Set each circuit's rounds and rest between rounds in circuits " +
 			"(e.g. [{\"key\":\"a\",\"rounds\":4,\"round_rest_seconds\":90}]) and give its exercises one set each: " +
 			"the set is repeated for every round. In a circuit, an exercise's rest_seconds is the rest after it before the " +
-			"next one, usually 0. Reading a template returns each circuit's rounds and round_rest_seconds.",
+			"next one, usually 0. For as many rounds as possible (AMRAP), send amrap true instead of rounds: each exercise " +
+			"keeps one set, the target for every round, and in the session each round lines up on its own until the athlete " +
+			"ends the circuit. Reading a template returns amrap on each exercise of such a circuit and in circuits; when " +
+			"saving a template you read, keep amrap on its exercises (or send circuits again), or the circuit becomes one round. " +
+			"Reading a template returns each circuit's rounds (or amrap) and round_rest_seconds.",
 		InputSchema: obj(map[string]any{
 			"id":   str("Stable ID: letters, digits, dashes"),
 			"name": str("Display name, e.g. 'Lower B'"),
@@ -308,13 +312,15 @@ var tools = []tool{
 				"rest_seconds": num("Rest after each set; in a circuit, rest after this exercise (round_rest_seconds sets the rest after the last)"),
 				"notes":        str("Optional cue"),
 				"circuit":      str("Optional circuit key, e.g. 'a': adjacent exercises sharing it form a circuit"),
+				"amrap":        map[string]any{"type": "boolean", "description": "True on every exercise of an as-many-rounds-as-possible circuit (each then has one set); keep it when re-saving"},
 				"sets": map[string]any{"type": "array", "items": obj(map[string]any{
 					"reps": num("Target reps"), "weight_kg": num("Target weight; 0 for bodyweight"),
 				}, "reps", "weight_kg")},
 			}, "name", "sets", "rest_seconds")},
 			"circuits": map[string]any{"type": "array", "items": obj(map[string]any{
 				"key":                str("The circuit key its exercises share"),
-				"rounds":             num("How many rounds: 1-20. Each exercise's single set is repeated this many times"),
+				"rounds":             num("How many rounds: 1-20. Each exercise's single set is repeated this many times. Leave out when amrap is true"),
+				"amrap":              map[string]any{"type": "boolean", "description": "As many rounds as possible instead of a set number. To go back, send rounds (amrap false is optional then)"},
 				"round_rest_seconds": num("Rest after each round, 0-900"),
 			}, "key")},
 		}, "id", "name", "exercises"),

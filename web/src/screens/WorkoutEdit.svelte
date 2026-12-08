@@ -47,6 +47,9 @@
     /** Circuit token shared with adjacent exercises; '' is straight sets.
      * Tokens are internal; saving renames them a, b, c in order. */
     circuit: string;
+    /** As many rounds as possible: shared by every exercise of its circuit,
+     * each then with one set, the target for every round. */
+    amrap: boolean;
   }
   /** A run of adjacent drafts sharing a circuit token: exercises[start, end). */
   interface Group {
@@ -73,7 +76,7 @@
   let saving = $state(false);
   let saveError = $state('');
   let announce = $state('');
-  let removed = $state<{ ex: DraftEx; index: number; before: Map<number, [string, number]> } | null>(null);
+  let removed = $state<{ ex: DraftEx; index: number; before: Map<number, [string, number, boolean]> } | null>(null);
   let leaving = false;
   let pendingTo = '/workouts';
   let keySeq = 0;
@@ -136,6 +139,7 @@
       sets: e.sets.map((s) => ({ key: ++keySeq, reps: String(s.reps), weight: kgText(s.weight_kg) })),
       fresh: false,
       circuit: e.circuit ? `c${e.circuit}` : '',
+      amrap: !!e.circuit && !!e.amrap,
     };
   }
 
@@ -148,11 +152,12 @@
       sets: [0, 1, 2].map(() => ({ key: ++keySeq, reps: '8', weight: '' })),
       fresh: true,
       circuit: '',
+      amrap: false,
     };
   }
 
   function snapshot(): string {
-    return JSON.stringify([name, exercises.map((e) => [e.name, e.rest, e.notes, e.circuit, e.sets.map((s) => [s.reps, s.weight])])]);
+    return JSON.stringify([name, exercises.map((e) => [e.name, e.rest, e.notes, e.circuit, e.amrap, e.sets.map((s) => [s.reps, s.weight])])]);
   }
 
   let dirty = $derived(load === 'ready' && snapshot() !== initial);
@@ -307,11 +312,14 @@
       }
       i = j;
     }
+    // AMRAP belongs to circuits: straight sets lose it.
+    for (const e of exercises) if (!e.circuit) e.amrap = false;
   }
 
   /** Join exercise i and the one after it into a circuit, or into the
-   * circuit either is already in. The newcomer takes the circuit's rounds;
-   * the rest between rounds stays with whichever exercise ends the circuit. */
+   * circuit either is already in. The newcomer takes the circuit's rounds
+   * (or AMRAP); the rest between rounds stays with whichever exercise ends
+   * the circuit. */
   function linkNext(i: number) {
     const a = exercises[i];
     const b = exercises[i + 1];
@@ -319,6 +327,7 @@
     const ga = groupAt(i);
     const gb = groupAt(i + 1);
     const rounds = ga ? a.sets.length : gb ? b.sets.length : a.sets.length;
+    const amrap = ga ? a.amrap : gb ? b.amrap : false;
     const token = a.circuit || b.circuit || newToken();
     const roundRest = a.rest;
     // Merge b's circuit (or b alone) into a's.
@@ -330,6 +339,7 @@
     const changed: string[] = [];
     for (let k = start; k < end; k++) {
       const e = exercises[k]!;
+      e.amrap = amrap;
       if (e.sets.length !== rounds) {
         resize(e, rounds);
         changed.push(exLabel(e, k));
@@ -337,9 +347,10 @@
       e.fresh = false;
     }
     const letter = circuitLetter(groups.filter((g) => g.start < start).length);
+    const count = amrap ? 'as many rounds as possible' : roundsText(rounds);
     say(
-      `${exLabel(a, i)} and ${exLabel(b, i + 1)} linked in circuit ${letter}, ${roundsText(rounds)}.` +
-        (changed.length ? ` ${changed.join(' and ')} now ${roundsText(rounds)}, to match.` : ''),
+      `${exLabel(a, i)} and ${exLabel(b, i + 1)} linked in circuit ${letter}, ${count}.` +
+        (changed.length ? ` ${changed.join(' and ')} now ${amrap ? 'one set a round' : roundsText(rounds)}, to match.` : ''),
     );
     void focus(`ex${a.key}-join`);
   }
@@ -367,6 +378,32 @@
       exercises[k]!.fresh = false;
     }
     say(`Circuit ${g.letter}: ${roundsText(n)}.`);
+  }
+
+  /** Each circuit's rounds before it went AMRAP, by token, then exercise
+   * key, to go back to. Forgotten once the circuit's members change. */
+  const roundsBefore = new Map<string, { members: string; sets: Map<number, DraftSet[]> }>();
+  const membersOf = (g: Group) => exercises.slice(g.start, g.end).map((e) => e.key).join(',');
+
+  /** Make a circuit as many rounds as possible, or a set number again. AMRAP
+   * keeps one set per exercise: the target for every round. Going back
+   * restores the rounds as they were, unless that target was changed. */
+  function setAmrap(g: Group, on: boolean) {
+    const members = exercises.slice(g.start, g.end);
+    if (on) roundsBefore.set(g.token, { members: membersOf(g), sets: new Map(members.map((e) => [e.key, e.sets.map((s) => ({ ...s }))])) });
+    const saved = roundsBefore.get(g.token);
+    const before = !on && saved?.members === membersOf(g) ? saved.sets : null;
+    const n = on ? 1 : (before?.get(members[0]!.key)?.length ?? 3);
+    if (!on) roundsBefore.delete(g.token);
+    for (const e of members) {
+      const was = before?.get(e.key);
+      const same = was && was.length === n && was[0]!.reps === e.sets[0]?.reps && was[0]!.weight === e.sets[0]?.weight;
+      e.amrap = on;
+      if (!on && same) e.sets = was.map((s) => ({ ...s, key: ++keySeq }));
+      else resize(e, n);
+      e.fresh = false;
+    }
+    say(`Circuit ${g.letter}: ${on ? 'as many rounds as possible' : roundsText(n)}.`);
   }
 
   function validate(): Record<string, string> {
@@ -414,7 +451,7 @@
         name: e.name.trim(),
         rest_seconds: e.rest,
         ...(e.notes.trim() ? { notes: e.notes.trim() } : {}),
-        ...(groupAt(i) ? { circuit: groupAt(i)!.letter.toLowerCase() } : {}),
+        ...(groupAt(i) ? { circuit: groupAt(i)!.letter.toLowerCase(), ...(e.amrap ? { amrap: true } : {}) } : {}),
         sets: e.sets.map((s) => ({ reps: parseReps(s.reps) ?? 0, weight_kg: parseWeight(s.weight) ?? 0 })),
       })),
     };
@@ -567,7 +604,7 @@
     const e = exercises[i];
     if (!e) return;
     // Removing can dissolve a circuit; undo puts every link back as it was.
-    const before = new Map(exercises.map((x) => [x.key, [x.circuit, x.rest] as [string, number]]));
+    const before = new Map(exercises.map((x) => [x.key, [x.circuit, x.rest, x.amrap] as [string, number, boolean]]));
     const g = groupAt(i);
     if (g && i === g.end - 1 && g.end - g.start > 2) exercises[i - 1]!.rest = e.rest;
     exercises.splice(i, 1);
@@ -584,7 +621,7 @@
     exercises.splice(Math.min(index, exercises.length), 0, ex);
     for (const x of exercises) {
       const b = before.get(x.key);
-      if (b) [x.circuit, x.rest] = b;
+      if (b) [x.circuit, x.rest, x.amrap] = b;
     }
     removed = null;
     say(`${exLabel(ex, index)} is back.`);
@@ -753,15 +790,33 @@
           {#if g && g.start === i}
             {@const rounds = e.sets.length}
             {@const endEx = exercises[g.end - 1]!}
-            <div class="c-head" role="group" aria-label={`Circuit ${g.letter}, ${g.end - g.start} exercises, ${roundsText(rounds)}`}>
+            <div
+              class="c-head"
+              role="group"
+              aria-label={`Circuit ${g.letter}, ${g.end - g.start} exercises, ${e.amrap ? 'as many rounds as possible' : roundsText(rounds)}`}
+            >
               <div class="c-title">
                 <span class="c-name">Circuit {g.letter}</span>
-                <span class="muted c-sub">{g.end - g.start} exercises, one set of each per round</span>
+                <span class="muted c-sub">
+                  {g.end - g.start} exercises, one set of each per round{e.amrap ? ', as many rounds as you can' : ''}
+                </span>
               </div>
               <div class="c-rounds">
-                <Stepper label="Rounds" value={String(rounds)} canDecrease={rounds > 1} onstep={(d) => setRounds(g, rounds + d)} />
+                {#if e.amrap}
+                  <!-- Holds the stepper's place so Rest doesn't jump when AMRAP is toggled. -->
+                  <div class="amrap-value">
+                    <span class="label">Rounds</span>
+                    <span class="num">AMRAP</span>
+                  </div>
+                {:else}
+                  <Stepper label="Rounds" value={String(rounds)} canDecrease={rounds > 1} onstep={(d) => setRounds(g, rounds + d)} />
+                {/if}
                 <Stepper label="Rest between rounds, seconds" value={String(endEx.rest)} canDecrease={endEx.rest > 0} onstep={(d) => stepRest(endEx, d)} />
               </div>
+              <label class="amrap">
+                <input type="checkbox" id={`ex${e.key}-amrap`} checked={e.amrap} onchange={(ev) => setAmrap(g, ev.currentTarget.checked)} />
+                As many rounds as possible (AMRAP)
+              </label>
             </div>
           {/if}
           <div class="ex-head">
@@ -803,7 +858,7 @@
                     autocomplete="off"
                     value={s.reps}
                     oninput={(ev) => setField(e, j, 'reps', ev.currentTarget.value)}
-                    aria-label={`${label}, ${inG ? 'round' : 'set'} ${j + 1} reps`}
+                    aria-label={`${label}, ${e.amrap ? 'every round' : `${inG ? 'round' : 'set'} ${j + 1}`} reps`}
                     aria-invalid={!!errors[`ex${e.key}-s${s.key}-reps`]}
                     aria-describedby={errors[`ex${e.key}-s${s.key}-reps`] ? eid : undefined}
                   />
@@ -817,7 +872,7 @@
                     value={s.weight}
                     oninput={(ev) => setField(e, j, 'weight', ev.currentTarget.value)}
                     onblur={() => tidyWeight(s)}
-                    aria-label={`${label}, ${inG ? 'round' : 'set'} ${j + 1} weight in kg, empty for bodyweight`}
+                    aria-label={`${label}, ${e.amrap ? 'every round' : `${inG ? 'round' : 'set'} ${j + 1}`} weight in kg, empty for bodyweight`}
                     aria-invalid={!!errors[`ex${e.key}-s${s.key}-kg`]}
                     aria-describedby={errors[`ex${e.key}-s${s.key}-kg`] ? eid : undefined}
                   />
@@ -1120,6 +1175,34 @@
   .round-end {
     font-size: var(--size-small);
     align-self: center;
+  }
+  .amrap-value {
+    display: grid;
+    gap: var(--space-1);
+    align-content: start;
+  }
+  .amrap-value .label {
+    padding-left: var(--space-1);
+  }
+  .amrap-value .num {
+    display: grid;
+    place-items: center;
+    min-height: var(--tap-min);
+    border: var(--edge-w) dashed var(--line);
+    border-radius: var(--radius-m);
+    font-size: var(--size-stat);
+  }
+  .amrap {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--tap-min);
+    cursor: pointer;
+  }
+  .amrap input {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--signal-ink);
   }
   .join {
     display: grid;

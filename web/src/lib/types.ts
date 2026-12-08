@@ -14,12 +14,16 @@ export interface Exercise {
   change?: string;
   /** Adjacent exercises sharing a key form a circuit: one set of each in turn, a round per set. */
   circuit?: string;
+  /** As many rounds as possible: every exercise of the circuit carries it, with one set, the target for every round. */
+  amrap?: boolean;
 }
 
 /** A circuit's rounds and rest between rounds (the last exercise's rest). */
 export interface CircuitSpec {
   key: string;
+  /** Left out for an AMRAP circuit. */
   rounds?: number;
+  amrap?: boolean;
   round_rest_seconds?: number;
 }
 

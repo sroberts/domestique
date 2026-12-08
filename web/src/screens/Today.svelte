@@ -20,7 +20,7 @@
   import { addDays, dateMs, minutesText, rideMeta } from '../lib/rides';
   import { link, router } from '../lib/router.svelte';
   import { fetchTemplates, shapeText } from '../lib/templates';
-  import { beginSession, emptySession, endedEarly, estimateMinutes } from '../lib/workout.svelte';
+  import { beginSession, emptySession, endedEarly, sizeText } from '../lib/workout.svelte';
   import type { LocalSession, RidePlan, Today } from '../lib/types';
 
   type Load = 'loading' | 'fresh' | 'stale' | 'none' | 'auth';
@@ -86,7 +86,6 @@
   let band = $derived(today?.recovery ? recoveryBand(today.recovery.score) : null);
   let plan = $derived(today?.plan ?? null);
   let ride = $derived(today?.ride ?? null);
-  let totalSets = $derived(plan ? plan.exercises.reduce((n, e) => n + e.sets.length, 0) : 0);
   let ld = $derived(today?.load ?? null);
   // Today's planned session, already finished: done, or ended early with
   // something lifted. One where nothing counted is left to discard.
@@ -254,7 +253,7 @@
           <h2 id="plan-h" class="plan-name">{plan.name}</h2>
           <a class="more" href="/workouts" use:link aria-label="Change today's workout">Change</a>
         </div>
-        <p class="mono plan-meta">{shapeText(plan.exercises)} · {totalSets} sets · about {estimateMinutes(plan.exercises)} min</p>
+        <p class="mono plan-meta">{shapeText(plan.exercises)} · {sizeText(plan.exercises)}</p>
         {#if (today.ease || today.eased) && !doneToday}
           <EaseOffer {date} ease={today.ease} eased={today.eased} plan={plan.exercises} onchange={refresh} />
         {/if}
@@ -403,7 +402,8 @@
 {#if active}
   <ActionBar column>
     <a class="btn btn-primary" href={`/session/${active.id}`} use:link>
-      Resume {active.name} · set {Math.min(activeDone + 1, totalOf(active))} of {totalOf(active)}
+      <!-- An AMRAP circuit always has a round lined up: its total is no total. -->
+      Resume {active.name} · set {active.plan.some((e) => e.circuit && e.amrap) ? activeDone + 1 : `${Math.min(activeDone + 1, totalOf(active))} of ${totalOf(active)}`}
     </a>
   </ActionBar>
 {:else if plan && doneToday}

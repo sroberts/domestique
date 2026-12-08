@@ -91,6 +91,8 @@ A circuit is a group of exercises done back to back, one set of each, then repea
 
 A template also has a `circuits` list, one entry per circuit with its `key`, `rounds` and `round_rest_seconds`. Reading a template always fills it. Writers (REST, MCP, seed files) can send it instead of writing every set: an exercise with one set gets it repeated for each round, and `round_rest_seconds` is written to the last exercise's `rest_seconds`. Sets that number neither one nor the rounds are refused. In the editor, Rounds and Rest between rounds sit together in the circuit header.
 
+A circuit can be AMRAP (as many rounds as possible) instead of a set number of rounds. Each of its exercises keeps one set, the target for every round, and carries `amrap: true`; the `circuits` entry has `amrap: true` and no `rounds`. In the editor it's a checkbox under Rounds. During the session the next round lines up on its own after each one, the round number shows AMRAP beside it rather than "of N", and the athlete ends the circuit when they're done (from the rest screen, or End). A round lined up but never started doesn't count as missed. Progression never suggests adding a round to an AMRAP circuit.
+
 During a session, after a circuit's last planned round the athlete can add a round (each exercise repeats its last set), and partway through they can end the circuit, keeping the rounds done so far. Either way the session's own plan changes to match, so the summary counts the rounds actually done, while progression still compares against the template.
 
 **Decisions:**

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -308,6 +309,164 @@ func TestPutTemplateCircuitRounds(t *testing.T) {
 		b = []byte(strings.Replace(string(b), `"updated_at"`, `"circuits":`+c.circuits+`,"updated_at"`, 1))
 		if w := call(t, h, "PUT", "/v1/templates/fin", string(b)); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), c.want) {
 			t.Errorf("%s: %d %s, want 400 with %q", c.circuits, w.Code, w.Body, c.want)
+		}
+	}
+}
+
+// A circuit can be as many rounds as possible: one set per exercise, the
+// target for every round, read back as amrap rather than a round count.
+func TestPutTemplateCircuitAmrap(t *testing.T) {
+	_, _, h := testAPI(t)
+	body := `{"name":"Finisher","exercises":[
+		{"name":"Swing","circuit":"a","rest_seconds":0,"sets":[{"reps":15,"weight_kg":24},{"reps":15,"weight_kg":24}]},
+		{"name":"Push-up","circuit":"a","rest_seconds":15,"sets":[{"reps":12,"weight_kg":0},{"reps":12,"weight_kg":0}]}],
+		"circuits":[{"key":"a","amrap":true,"round_rest_seconds":60}]}`
+	// Different sets would be lost to AMRAP's one: refused, not dropped.
+	if w := call(t, h, "PUT", "/v1/templates/fin", strings.Replace(body, `{"reps":12,"weight_kg":0}]`, `{"reps":10,"weight_kg":0}]`, 1)); w.Code != http.StatusBadRequest ||
+		!strings.Contains(w.Body.String(), "Push-up has different sets") {
+		t.Fatalf("different sets: %d %s, want 400", w.Code, w.Body)
+	}
+	w := call(t, h, "PUT", "/v1/templates/fin", body)
+	if w.Code != http.StatusOK {
+		t.Fatalf("put: %d %s", w.Code, w.Body)
+	}
+	var got store.Template
+	_ = json.Unmarshal(call(t, h, "GET", "/v1/templates/fin", "").Body.Bytes(), &got)
+	if len(got.Exercises[0].Sets) != 1 || len(got.Exercises[1].Sets) != 1 || got.Exercises[1].Sets[0].Reps != 12 {
+		t.Fatalf("sets %+v, want each exercise's one set", got.Exercises)
+	}
+	if !got.Exercises[0].Amrap || !got.Exercises[1].Amrap || got.Exercises[1].RestSeconds != 60 {
+		t.Fatalf("exercises %+v, want both amrap, 60 s between rounds", got.Exercises)
+	}
+	if c := got.Circuits; len(c) != 1 || c[0].Rounds != 0 || c[0].Amrap == nil || !*c[0].Amrap {
+		t.Fatalf("circuits %+v, want amrap and no rounds", c)
+	}
+
+	// What was read saves unchanged; amrap false and rounds make it a set
+	// number of rounds again.
+	again, _ := json.Marshal(got)
+	if w := call(t, h, "PUT", "/v1/templates/fin", string(again)); w.Code != http.StatusOK {
+		t.Fatalf("round trip: %d %s", w.Code, w.Body)
+	}
+	off := false
+	got.Circuits = []store.CircuitSpec{{Key: "a", Rounds: 3, Amrap: &off}}
+	again, _ = json.Marshal(got)
+	got = store.Template{} // a fresh read: amrap false is left out
+	_ = json.Unmarshal(call(t, h, "PUT", "/v1/templates/fin", string(again)).Body.Bytes(), &got)
+	if got.Exercises[0].Amrap || len(got.Exercises[0].Sets) != 3 || got.Circuits[0].Amrap != nil || got.Circuits[0].Rounds != 3 {
+		t.Fatalf("template %+v, want 3 rounds, not amrap", got)
+	}
+
+	// Rounds alone, sent back over a read of an AMRAP circuit, turn it off;
+	// amrap false without rounds is refused.
+	_ = call(t, h, "PUT", "/v1/templates/fin", body)
+	_ = json.Unmarshal(call(t, h, "GET", "/v1/templates/fin", "").Body.Bytes(), &got)
+	got.Circuits = []store.CircuitSpec{{Key: "a", Rounds: 4}}
+	again, _ = json.Marshal(got)
+	w = call(t, h, "PUT", "/v1/templates/fin", string(again))
+	var four store.Template
+	_ = json.Unmarshal(w.Body.Bytes(), &four)
+	if w.Code != http.StatusOK || four.Exercises[0].Amrap || len(four.Exercises[1].Sets) != 4 {
+		t.Fatalf("rounds over amrap: %d %s, want 4 rounds", w.Code, w.Body)
+	}
+	_ = call(t, h, "PUT", "/v1/templates/fin", body)
+	_ = json.Unmarshal(call(t, h, "GET", "/v1/templates/fin", "").Body.Bytes(), &got)
+	got.Circuits = []store.CircuitSpec{{Key: "a", Amrap: &off}}
+	again, _ = json.Marshal(got)
+	if w := call(t, h, "PUT", "/v1/templates/fin", string(again)); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "give its rounds too") {
+		t.Fatalf("amrap false alone: %d %s, want 400", w.Code, w.Body)
+	}
+
+	for _, c := range []struct{ name, body, want string }{
+		{"both", `{"name":"F","exercises":[{"name":"A","circuit":"a","rest_seconds":0,"sets":[{"reps":5,"weight_kg":0}]},
+			{"name":"B","circuit":"a","rest_seconds":0,"sets":[{"reps":5,"weight_kg":0}]}],
+			"circuits":[{"key":"a","rounds":3,"amrap":true}]}`, "rounds or amrap, not both"},
+		{"straight", `{"name":"F","exercises":[{"name":"A","amrap":true,"rest_seconds":0,"sets":[{"reps":5,"weight_kg":0}]}]}`,
+			"amrap is for circuits"},
+		{"mixed", `{"name":"F","exercises":[{"name":"A","circuit":"a","amrap":true,"rest_seconds":0,"sets":[{"reps":5,"weight_kg":0}]},
+			{"name":"B","circuit":"a","rest_seconds":0,"sets":[{"reps":5,"weight_kg":0}]}]}`, "every exercise in it or none"},
+		{"sets", `{"name":"F","exercises":[{"name":"A","circuit":"a","amrap":true,"rest_seconds":0,"sets":[{"reps":5,"weight_kg":0},{"reps":5,"weight_kg":0}]},
+			{"name":"B","circuit":"a","amrap":true,"rest_seconds":0,"sets":[{"reps":5,"weight_kg":0},{"reps":5,"weight_kg":0}]}]}`, "give each exercise one set"},
+	} {
+		if w := call(t, h, "PUT", "/v1/templates/bad", c.body); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), c.want) {
+			t.Errorf("%s: %d %s, want 400 with %q", c.name, w.Code, w.Body, c.want)
+		}
+	}
+}
+
+// An AMRAP session logs a set a round: suggestions offer the one set its
+// plan had, not the round count.
+func TestExercisesAmrapSuggestion(t *testing.T) {
+	_, st, h := testAPI(t)
+	ctx := context.Background()
+	plan := []store.Exercise{
+		{Name: "Swing", Circuit: "a", Amrap: true, Sets: []store.TargetSet{{Reps: 15, WeightKg: 24}}},
+		{Name: "Push-up", Circuit: "a", Amrap: true, Sets: []store.TargetSet{{Reps: 12}}}}
+	fin := int64(5_000_000)
+	if err := st.PutSession(ctx, store.Session{ID: "s1", TemplateID: "fin", Name: "Finisher", Plan: plan,
+		StartedAt: 1000, FinishedAt: &fin, UpdatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	at := int64(10_000)
+	for r := range 25 {
+		for i, e := range plan {
+			if err := st.PutSet(ctx, store.Set{ID: fmt.Sprint(e.Name, r), SessionID: "s1", ExerciseIndex: i, ExerciseName: e.Name,
+				SetIndex: r, TargetReps: e.Sets[0].Reps, Reps: e.Sets[0].Reps, WeightKg: e.Sets[0].WeightKg,
+				StartedAt: at, EndedAt: at + 20_000, UpdatedAt: 1}); err != nil {
+				t.Fatal(err)
+			}
+			at += 30_000
+		}
+	}
+	var ex []struct {
+		Name string            `json:"name"`
+		Sets []store.TargetSet `json:"sets"`
+	}
+	_ = json.Unmarshal(call(t, h, "GET", "/v1/exercises", "").Body.Bytes(), &ex)
+	if len(ex) != 2 || len(ex[0].Sets) != 1 || len(ex[1].Sets) != 1 {
+		t.Fatalf("exercises %+v, want one set each", ex)
+	}
+}
+
+// A lift done straight and in an AMRAP circuit in one session: the
+// straight sets decide the suggestion, not the rounds.
+func TestExercisesMixedAmrapSuggestion(t *testing.T) {
+	_, st, h := testAPI(t)
+	ctx := context.Background()
+	plan := []store.Exercise{
+		{Name: "Push-up", Sets: []store.TargetSet{{Reps: 10}, {Reps: 10}, {Reps: 10}}},
+		{Name: "Swing", Circuit: "a", Amrap: true, Sets: []store.TargetSet{{Reps: 15, WeightKg: 24}}},
+		{Name: "Push-up", Circuit: "a", Amrap: true, Sets: []store.TargetSet{{Reps: 12}}}}
+	fin := int64(5_000_000)
+	if err := st.PutSession(ctx, store.Session{ID: "s1", TemplateID: "x", Name: "X", Plan: plan,
+		StartedAt: 1000, FinishedAt: &fin, UpdatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	at := int64(10_000)
+	put := func(i, set int) {
+		e := plan[i]
+		if err := st.PutSet(ctx, store.Set{ID: fmt.Sprint(i, "-", set), SessionID: "s1", ExerciseIndex: i, ExerciseName: e.Name,
+			SetIndex: set, TargetReps: e.Sets[0].Reps, Reps: e.Sets[0].Reps, WeightKg: e.Sets[0].WeightKg,
+			StartedAt: at, EndedAt: at + 20_000, UpdatedAt: 1}); err != nil {
+			t.Fatal(err)
+		}
+		at += 30_000
+	}
+	for s := range 3 {
+		put(0, s)
+	}
+	for r := range 8 {
+		put(1, r)
+		put(2, r)
+	}
+	var ex []struct {
+		Name string            `json:"name"`
+		Sets []store.TargetSet `json:"sets"`
+	}
+	_ = json.Unmarshal(call(t, h, "GET", "/v1/exercises", "").Body.Bytes(), &ex)
+	for _, e := range ex {
+		if want := map[string]int{"Push-up": 3, "Swing": 1}[e.Name]; len(e.Sets) != want || (e.Name == "Push-up" && e.Sets[0].Reps != 10) {
+			t.Errorf("%s: %+v, want %d sets", e.Name, e.Sets, want)
 		}
 	}
 }

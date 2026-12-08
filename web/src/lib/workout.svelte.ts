@@ -5,7 +5,7 @@ import { discardSession, getSession, saveCursor, saveSession, saveSet, sessionSe
 import { sync } from './sync.svelte';
 import type { Exercise, LocalSession, Progress, SetRecord, TargetSet, Template } from './types';
 import { correctionCarries, loggedAt, stepNext, targetWith } from './weights';
-import { anotherRound, circuitLetter, circuitsOf, endableCircuit, slotsOf, withAnotherRound, withCircuitEnded, type Replanned, type Slot } from './rounds';
+import { amrapTrimmed, anotherRound, circuitLetter, circuitsOf, endableCircuit, slotsOf, withAmrapRound, withAnotherRound, withCircuitEnded, type Replanned, type Slot } from './rounds';
 
 export { circuitsOf, slotsOf, type Circuit, type Slot } from './rounds';
 
@@ -15,6 +15,8 @@ export interface CircuitPlace {
   pos: string;
   round: number;
   rounds: number;
+  /** As many rounds as possible: there's no "of 4". */
+  amrap: boolean;
 }
 
 /** One round of a circuit as it was done: from its first set's start to its
@@ -23,6 +25,7 @@ export interface Round {
   letter: string;
   round: number;
   rounds: number;
+  amrap: boolean;
   from: number;
   to: number;
   ids: string[];
@@ -40,11 +43,11 @@ export function roundsOf(plan: Exercise[], sets: SetRecord[]): { places: Map<str
     const c = circuits[ci];
     if (!c) continue;
     const letter = circuitLetter(ci);
-    places.set(s.id, { letter, pos: `${letter}${s.exercise_index - c.start + 1}`, round: s.set_index + 1, rounds: c.rounds });
+    places.set(s.id, { letter, pos: `${letter}${s.exercise_index - c.start + 1}`, round: s.set_index + 1, rounds: c.rounds, amrap: c.amrap });
     const key = `${ci}:${s.set_index}`;
     let r = byKey.get(key);
     if (!r) {
-      r = { letter, round: s.set_index + 1, rounds: c.rounds, from: s.started_at, to: s.ended_at, ids: [] };
+      r = { letter, round: s.set_index + 1, rounds: c.rounds, amrap: c.amrap, from: s.started_at, to: s.ended_at, ids: [] };
       byKey.set(key, r);
       rounds.push(r);
     }
@@ -76,6 +79,16 @@ export function estimateMinutes(plan: Exercise[]): number {
     s += together ? a.exercise.rest_seconds : 90;
   }
   return Math.round(s / 60 / 5) * 5;
+}
+
+/** "12 sets · about 45 min" for a card. An AMRAP circuit has no set count,
+ * so it reads "8 sets + AMRAP · 30+ min", its one round in the minutes. */
+export function sizeText(plan: Exercise[]): string {
+  const amrap = plan.some((e) => e.circuit && e.amrap);
+  const n = plan.reduce((t, e) => t + (e.circuit && e.amrap ? 0 : e.sets.length), 0);
+  const m = estimateMinutes(plan);
+  if (!amrap) return `${n} ${n === 1 ? 'set' : 'sets'} · about ${m} min`;
+  return `${n ? `${n} ${n === 1 ? 'set' : 'sets'} + AMRAP` : 'AMRAP'} · ${m}+ min`;
 }
 
 export async function beginSession(t: Template): Promise<LocalSession> {
@@ -183,7 +196,7 @@ export class Workout {
     } else {
       c.phase = 'last';
     }
-    await saveCursor(this.snap());
+    await this.saveOrContinue();
     sync.kick();
   }
 
@@ -254,7 +267,18 @@ export class Workout {
       c.phase = 'ready';
     }
     c.phase_started_at = Date.now();
-    await saveCursor(this.snap());
+    // An AMRAP circuit goes on with the exercises left, wherever the one
+    // skipped sat in the round; ending the circuit is how it stops.
+    await this.saveOrContinue();
+  }
+
+  /** Save the cursor; at the end of an AMRAP circuit's round, line up the
+   * next round in the same save, so the screen never shows the circuit
+   * as over. */
+  private async saveOrContinue(): Promise<void> {
+    const r = withAmrapRound(this.snap(), $state.snapshot(this.sets) as SetRecord[], Date.now());
+    if (r) await this.replan(r);
+    else await saveCursor(this.snap());
   }
 
   /** The circuit whose last planned round was just done: it can take
@@ -297,6 +321,7 @@ export class Workout {
   /** End the session. An unfinished active set is discarded, not logged. */
   async finish(): Promise<void> {
     const now = Date.now();
+    this.session.plan = amrapTrimmed(this.snap().plan, $state.snapshot(this.sets) as SetRecord[]);
     this.session.finished_at = now;
     this.session.updated_at = now;
     await saveSession(this.snap());

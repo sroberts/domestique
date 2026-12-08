@@ -3,7 +3,8 @@
   // look for from across the gym.
   interface Props {
     n: number;
-    of: number;
+    /** Out of how many; null in an AMRAP circuit, which has no end set. */
+    of: number | null;
     active?: boolean;
     /** What's being counted: sets, or rounds of a circuit. */
     unit?: 'Set' | 'Round';
@@ -12,10 +13,14 @@
 </script>
 
 <p class="plate-row">
-  <span class="visually-hidden">{unit} {n} of {of}</span>
+  <span class="visually-hidden">{unit} {n}{of === null ? ', as many rounds as possible' : ` of ${of}`}</span>
   <span class="plate num" class:active aria-hidden="true">{n}</span>
   <!-- Circuits say "rounds" so the plate never reads as the exercise count. -->
-  <span class="num total" aria-hidden="true">of {of}{unit === 'Round' ? (of === 1 ? ' round' : ' rounds') : ''}</span>
+  {#if of === null}
+    <span class="num total" aria-hidden="true">AMRAP</span>
+  {:else}
+    <span class="num total" aria-hidden="true">of {of}{unit === 'Round' ? (of === 1 ? ' round' : ' rounds') : ''}</span>
+  {/if}
 </p>
 
 <style>
