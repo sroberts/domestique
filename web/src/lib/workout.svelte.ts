@@ -5,7 +5,7 @@ import { discardSession, getSession, saveCursor, saveSession, saveSet, sessionSe
 import { sync } from './sync.svelte';
 import type { Exercise, LocalSession, Progress, SetRecord, TargetSet, Template } from './types';
 import { correctionCarries, loggedAt, stepNext, targetWith } from './weights';
-import { anotherRound, circuitLetter, circuitsOf, endableCircuit, slotsOf, withAnotherRound, withCircuitEnded, type Replanned, type Slot } from './rounds';
+import { amrapTrimmed, anotherRound, circuitLetter, circuitsOf, endableCircuit, slotsOf, withAmrapRound, withAnotherRound, withCircuitEnded, type Replanned, type Slot } from './rounds';
 
 export { circuitsOf, slotsOf, type Circuit, type Slot } from './rounds';
 
@@ -15,6 +15,8 @@ export interface CircuitPlace {
   pos: string;
   round: number;
   rounds: number;
+  /** As many rounds as possible: there's no "of 4". */
+  amrap: boolean;
 }
 
 /** One round of a circuit as it was done: from its first set's start to its
@@ -23,6 +25,7 @@ export interface Round {
   letter: string;
   round: number;
   rounds: number;
+  amrap: boolean;
   from: number;
   to: number;
   ids: string[];
@@ -40,11 +43,11 @@ export function roundsOf(plan: Exercise[], sets: SetRecord[]): { places: Map<str
     const c = circuits[ci];
     if (!c) continue;
     const letter = circuitLetter(ci);
-    places.set(s.id, { letter, pos: `${letter}${s.exercise_index - c.start + 1}`, round: s.set_index + 1, rounds: c.rounds });
+    places.set(s.id, { letter, pos: `${letter}${s.exercise_index - c.start + 1}`, round: s.set_index + 1, rounds: c.rounds, amrap: c.amrap });
     const key = `${ci}:${s.set_index}`;
     let r = byKey.get(key);
     if (!r) {
-      r = { letter, round: s.set_index + 1, rounds: c.rounds, from: s.started_at, to: s.ended_at, ids: [] };
+      r = { letter, round: s.set_index + 1, rounds: c.rounds, amrap: c.amrap, from: s.started_at, to: s.ended_at, ids: [] };
       byKey.set(key, r);
       rounds.push(r);
     }
@@ -76,6 +79,23 @@ export function estimateMinutes(plan: Exercise[]): number {
     s += together ? a.exercise.rest_seconds : 90;
   }
   return Math.round(s / 60 / 5) * 5;
+}
+
+/** A plan's size for a card: planned sets, whether an AMRAP circuit adds
+ * rounds beyond them, and minutes (an AMRAP's one round only: a floor). */
+export function sizeOf(plan: Exercise[]): { sets: number; amrap: boolean; minutes: number } {
+  return {
+    sets: plan.reduce((t, e) => t + (e.circuit && e.amrap ? 0 : e.sets.length), 0),
+    amrap: plan.some((e) => e.circuit && e.amrap),
+    minutes: estimateMinutes(plan),
+  };
+}
+
+/** "12 sets · about 45 min"; with an AMRAP circuit "8 sets + AMRAP · 30+ min". */
+export function sizeText(plan: Exercise[]): string {
+  const { sets: n, amrap, minutes: m } = sizeOf(plan);
+  if (!amrap) return `${n} ${n === 1 ? 'set' : 'sets'} · about ${m} min`;
+  return `${n ? `${n} ${n === 1 ? 'set' : 'sets'} + AMRAP` : 'AMRAP'} · ${m}+ min`;
 }
 
 export async function beginSession(t: Template): Promise<LocalSession> {
@@ -142,6 +162,7 @@ export class Workout {
   async startSet(): Promise<void> {
     const c = this.session.cursor;
     if (!this.current || c.phase === 'active' || c.phase === 'last') return;
+    this.unended = null;
     c.phase = 'active';
     c.phase_started_at = Date.now();
     await saveCursor(this.snap());
@@ -183,7 +204,7 @@ export class Workout {
     } else {
       c.phase = 'last';
     }
-    await saveCursor(this.snap());
+    await this.saveOrContinue();
     sync.kick();
   }
 
@@ -243,6 +264,7 @@ export class Workout {
     const c = this.session.cursor;
     const slot = this.current;
     if (!slot || c.phase === 'active') return;
+    this.unended = null; // a later change to the plan: no going back past it
     for (const s of this.slots.slice(c.index)) {
       if (s.exerciseIndex === slot.exerciseIndex && !c.skipped.includes(s.index)) c.skipped.push(s.index);
     }
@@ -254,7 +276,18 @@ export class Workout {
       c.phase = 'ready';
     }
     c.phase_started_at = Date.now();
-    await saveCursor(this.snap());
+    // An AMRAP circuit goes on with the exercises left, wherever the one
+    // skipped sat in the round; ending the circuit is how it stops.
+    await this.saveOrContinue();
+  }
+
+  /** Save the cursor; at the end of an AMRAP circuit's round, line up the
+   * next round in the same save, so the screen never shows the circuit
+   * as over. */
+  private async saveOrContinue(): Promise<void> {
+    const r = withAmrapRound(this.snap(), $state.snapshot(this.sets) as SetRecord[], Date.now());
+    if (r) await this.replan(r);
+    else await saveCursor(this.snap());
   }
 
   /** The circuit whose last planned round was just done: it can take
@@ -268,9 +301,28 @@ export class Workout {
     await this.replan(withAnotherRound(this.snap(), $state.snapshot(this.sets) as SetRecord[], Date.now()));
   }
 
+  /** The plan and place before a circuit was ended, until the next set
+   * starts: ending is one tap, so it can be taken back. */
+  unended = $state<Replanned | null>(null);
+
   /** End the circuit under way, keeping the rounds started. */
   async endCircuit(): Promise<void> {
-    await this.replan(withCircuitEnded(this.snap(), $state.snapshot(this.sets) as SetRecord[], Date.now()));
+    const before = this.snap();
+    const r = withCircuitEnded(before, $state.snapshot(this.sets) as SetRecord[], Date.now());
+    if (!r) return;
+    await this.replan(r);
+    this.unended = { plan: before.plan, cursor: before.cursor };
+  }
+
+  /** Take back the circuit just ended: the plan and place come back as
+   * they were, a rest running carries on. */
+  async undoEndCircuit(): Promise<void> {
+    const r = this.unended;
+    this.unended = null;
+    if (!r) return;
+    // Weights chosen and rest added since the end still stand.
+    const now = this.session.cursor;
+    await this.replan({ plan: r.plan, cursor: { ...r.cursor, weight_override: { ...now.weight_override }, rest_s: r.cursor.phase === now.phase ? now.rest_s : r.cursor.rest_s } });
   }
 
   /** Save a changed plan: it syncs, so the Mac Mini's copy has the rounds
@@ -297,6 +349,7 @@ export class Workout {
   /** End the session. An unfinished active set is discarded, not logged. */
   async finish(): Promise<void> {
     const now = Date.now();
+    this.session.plan = amrapTrimmed(this.snap().plan, $state.snapshot(this.sets) as SetRecord[]);
     this.session.finished_at = now;
     this.session.updated_at = now;
     await saveSession(this.snap());

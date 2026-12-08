@@ -315,7 +315,21 @@ func (a *API) exercises(w http.ResponseWriter, r *http.Request) {
 		}
 		l.sets = append(l.sets, s)
 	}
+	// An AMRAP circuit logs a set a round: its round count isn't a set count
+	// to suggest. The lift's planned sets in that session decide; with
+	// only AMRAP rounds, it suggests the one set their plan had.
+	plans := map[string][]store.Exercise{}
 	for k, l := range latest {
+		amrap, other, err := a.Store.SplitAmrap(ctx, l.sets, plans)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		n := min(len(other), store.MaxSetsPerLift)
+		if len(other) == 0 {
+			other, n = amrap, 1
+		}
+		l.sets = other
 		row := byKey[k]
 		if row == nil {
 			row = &exerciseRow{Name: l.sets[0].ExerciseName, RestSeconds: 120}
@@ -330,7 +344,7 @@ func (a *API) exercises(w http.ResponseWriter, r *http.Request) {
 		if reps < 1 {
 			reps = max(1, l.sets[0].Reps)
 		}
-		row.Sets = make([]store.TargetSet, min(len(l.sets), store.MaxSetsPerLift))
+		row.Sets = make([]store.TargetSet, n)
 		for i := range row.Sets {
 			row.Sets[i] = store.TargetSet{Reps: reps, WeightKg: top}
 		}

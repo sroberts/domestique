@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's own test runner; Node strips the types).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anotherRound, endableCircuit, slotsOf, withAnotherRound, withCircuitEnded } from '../src/lib/rounds.ts';
+import { amrapTrimmed, anotherRound, endableCircuit, slotsOf, withAmrapRound, withAnotherRound, withCircuitEnded } from '../src/lib/rounds.ts';
 import type { Cursor, Exercise, LocalSession, SetRecord } from '../src/lib/types.ts';
 
 // Squat 2 × 5, then circuit a: swing and push-up for 3 rounds with 90 s
@@ -112,4 +112,72 @@ test('ending a circuit that closes the session leaves only Finish', () => {
   const r = withCircuitEnded(session, sets, 5)!;
   assert.equal(r.cursor.index, slotsOf(r.plan).length);
   assert.equal(r.cursor.phase, 'last');
+});
+
+// The same workout with circuit a as many rounds as possible: one set each.
+const amrapPlan = (): Exercise[] =>
+  plan().map((e) => (e.circuit ? { ...e, amrap: true, sets: e.sets.slice(0, 1) } : e));
+
+test('an AMRAP circuit lines up the next round on its own', () => {
+  // Slots: squat 0-1, circuit 2-3 (A1 B1), curl 4-5.
+  const p = amrapPlan();
+  assert.equal(withAmrapRound(at(3, 'ready', [], p).session, at(3, 'ready', [], p).sets, 5), null, 'mid-round');
+  const { session, sets } = at(4, 'rest', [], p);
+  const r = withAmrapRound(session, sets, 5)!;
+  assert.equal(r.plan[1]!.sets.length, 2);
+  const slots = slotsOf(r.plan);
+  assert.equal(slots[r.cursor.index]!.exercise.name, 'Swing');
+  assert.equal(slots[r.cursor.index]!.setIndex, 1);
+  // A circuit with a set number of rounds waits for Add round instead.
+  const fixed = at(8);
+  assert.equal(withAmrapRound(fixed.session, fixed.sets, 5), null);
+});
+
+test('an AMRAP circuit that ends the plan still goes round again', () => {
+  const p = amrapPlan().slice(0, 3);
+  const { session, sets } = at(4, 'last', [], p);
+  const r = withAmrapRound(session, sets, 5)!;
+  assert.equal(r.cursor.phase, 'rest', 'the round rest runs');
+  assert.equal(r.cursor.rest_s, 90);
+});
+
+test('ending an AMRAP circuit keeps the rounds started', () => {
+  let s = at(4, 'rest', [], amrapPlan());
+  let r = withAmrapRound(s.session, s.sets, 5)!;
+  // Round 2 waiting: End offers to stop after 1 round.
+  const e = endableCircuit({ ...s.session, plan: r.plan, cursor: r.cursor }, s.sets);
+  assert.equal(e?.rounds, 1);
+  assert.equal(e?.circuit.amrap, true);
+  const ended = withCircuitEnded({ ...s.session, plan: r.plan, cursor: r.cursor }, s.sets, 6)!;
+  assert.equal(ended.plan[1]!.sets.length, 1);
+  assert.equal(slotsOf(ended.plan)[ended.cursor.index]!.exercise.name, 'Curl');
+  assert.equal(withAmrapRound({ ...s.session, plan: ended.plan, cursor: ended.cursor }, s.sets, 7), null, 'ended stays ended');
+});
+
+test('finishing with an AMRAP round waiting drops it from the plan', () => {
+  const s = at(4, 'rest', [], amrapPlan());
+  const r = withAmrapRound(s.session, s.sets, 5)!;
+  const trimmed = amrapTrimmed(r.plan, s.sets);
+  assert.equal(trimmed[1]!.sets.length, 1);
+  assert.equal(trimmed[2]!.sets.length, 1);
+  assert.equal(r.plan[1]!.sets.length, 2, 'the plan passed in is untouched');
+  // Never reached: left as planned.
+  assert.equal(amrapTrimmed(amrapPlan(), [])[1]!.sets.length, 1);
+});
+
+test('an AMRAP stopped mid-round, or with an exercise dropped, misses nothing', () => {
+  // Rounds 1 and 2 in full, then round 3's swing only.
+  const s = at(4, 'rest', [], amrapPlan());
+  let r = withAmrapRound(s.session, s.sets, 5)!;
+  const p = r.plan;
+  // s.sets: squat 1-2, then round 1's swing and push-up.
+  const [swing, push] = [s.sets[2]!, s.sets[3]!];
+  const sets = [...s.sets, { ...swing, id: 'r2a', set_index: 1 }, { ...push, id: 'r2b', set_index: 1 }, { ...swing, id: 'r3a', set_index: 2 }];
+  p[1]!.sets.push({ ...p[1]!.sets[0]! }, { ...p[1]!.sets[0]! });
+  p[2]!.sets.push({ ...p[2]!.sets[0]! }, { ...p[2]!.sets[0]! });
+  const trimmed = amrapTrimmed(p, sets);
+  assert.equal(trimmed[1]!.sets.length, 3, 'swing: 3 rounds');
+  assert.equal(trimmed[2]!.sets.length, 2, 'push-up: 2 rounds');
+  // Push-up never done at all: it keeps a round, a miss.
+  assert.equal(amrapTrimmed(p, sets.filter((x) => x.exercise_index === 1))[2]!.sets.length, 1);
 });

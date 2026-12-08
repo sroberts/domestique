@@ -60,3 +60,11 @@ sessions. Each step lists its expected outcome.
 ## 10. Bedtime and wake times
 1. On Today between 16:00 and 04:00. → "Bed by HH:MM to wake at HH:MM", why, and sleep/time in bed; after the bedtime has passed, "Gone by …" and the time left before waking.
 2. Open `/settings`, Wake times: each blank day shows "Usual" and a time under it. Set Monday to 06:15 and Save. → "Saved."; Monday's note is gone; `GET /v1/wake-times` has mon 06:15; clearing it and saving removes it and the note returns.
+
+## 11. AMRAP circuit
+1. Open `/workouts`, open a workout, edit it so two adjacent exercises are linked as a circuit (link button between them). → Circuit header with Rounds and Rest between rounds steppers and an "As many rounds as possible (AMRAP)" checkbox.
+2. Tick AMRAP. → Rounds shows "AMRAP"; each exercise in the circuit drops to one set; Rest between rounds stays. Untick → the earlier rounds come back as they were. Tick again and save.
+3. → `/workouts` card for it reads "N sets + AMRAP · M+ min" (just "AMRAP" when the whole workout is the circuit).
+4. Start it and reach the circuit. → Plate shows the round number with "AMRAP" beside it (no "of N"); position line on the round's last exercise reads "then rest" (or "then round N" with no round rest).
+5. Finish every exercise of a round. → The next round lines up on its own (no "Add round" button); rest screen offers "End Circuit X after N rounds".
+6. Tap it. → The session moves on to what follows the circuit; finishing the session shows no "Ended early" for the AMRAP; the summary lists "Circuit X · Round N" with no total.

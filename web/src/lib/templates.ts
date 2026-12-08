@@ -69,8 +69,6 @@ export async function startTemplate(t: Template): Promise<LocalSession> {
   return beginSession(plan);
 }
 
-export const setCount = (ex: Exercise[]) => ex.reduce((n, e) => n + e.sets.length, 0);
-
 /** "4 lifts · 1 circuit": the shape of a workout before you open it. */
 export function shapeText(ex: Exercise[]): string {
   const circuits = new Set<string>();

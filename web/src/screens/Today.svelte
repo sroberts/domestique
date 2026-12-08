@@ -20,7 +20,7 @@
   import { addDays, dateMs, minutesText, rideMeta } from '../lib/rides';
   import { link, router } from '../lib/router.svelte';
   import { fetchTemplates, shapeText } from '../lib/templates';
-  import { beginSession, emptySession, endedEarly, estimateMinutes } from '../lib/workout.svelte';
+  import { beginSession, emptySession, endedEarly, sizeText } from '../lib/workout.svelte';
   import type { DaySteps, LocalSession, RidePlan, Today } from '../lib/types';
 
   type Load = 'loading' | 'fresh' | 'stale' | 'none' | 'auth';
@@ -86,7 +86,6 @@
   let band = $derived(today?.recovery ? recoveryBand(today.recovery.score) : null);
   let plan = $derived(today?.plan ?? null);
   let ride = $derived(today?.ride ?? null);
-  let totalSets = $derived(plan ? plan.exercises.reduce((n, e) => n + e.sets.length, 0) : 0);
   let ld = $derived(today?.load ?? null);
   // Today's planned session, already finished: done, or ended early with
   // something lifted. One where nothing counted is left to discard.
@@ -162,7 +161,7 @@
   const totalOf = (s: LocalSession) => s.plan.reduce((n, e) => n + e.sets.length, 0);
 
   /** "3 sets" and "10 × 12": reps × kg, the way the session writes a set. */
-  function summarizeSets(sets: { reps: number; weight_kg: number }[]): { count: string; load: string; bw: boolean } {
+  function summarizeSets(sets: { reps: number; weight_kg: number }[], amrap = false): { count: string; load: string; bw: boolean } {
     const range = (xs: number[], f: (n: number) => string) => {
       const lo = Math.min(...xs), hi = Math.max(...xs);
       return lo === hi ? f(lo) : `${f(lo)}–${f(hi)}`;
@@ -171,7 +170,8 @@
     const bw = kgs.every((k) => k === 0);
     const reps = range(sets.map((s) => s.reps), String);
     return {
-      count: `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`,
+      // An AMRAP exercise's one set is the target for every round.
+      count: amrap ? 'each round' : `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`,
       load: `${reps} × ${bw ? 'BW' : range(kgs, weight)}`,
       bw,
     };
@@ -283,13 +283,13 @@
             <a class="more" href="/workouts" use:link aria-label="Change today's workout">Change</a>
           </span>
         </div>
-        <p class="mono plan-meta">{shapeText(plan.exercises)} · {totalSets} sets · about {estimateMinutes(plan.exercises)} min</p>
+        <p class="mono plan-meta">{shapeText(plan.exercises)} · {sizeText(plan.exercises)}</p>
         {#if (today.ease || today.eased) && !doneToday}
           <EaseOffer {date} ease={today.ease} eased={today.eased} plan={plan.exercises} onchange={refresh} />
         {/if}
         <ol class="sheet">
           {#each plan.exercises as ex, i (i)}
-            {@const s = summarizeSets(ex.sets)}
+            {@const s = summarizeSets(ex.sets, !!ex.circuit && !!ex.amrap)}
             <li>
               <span class="ex-name">{ex.name}</span>
               <span class="ex-count">{s.count}</span>
@@ -435,7 +435,8 @@
 {#if active}
   <ActionBar column single={sideEmpty}>
     <a class="btn btn-primary" href={`/session/${active.id}`} use:link>
-      Resume {active.name} · set {Math.min(activeDone + 1, totalOf(active))} of {totalOf(active)}
+      <!-- An AMRAP circuit always has a round lined up: its total is no total. -->
+      Resume {active.name} · set {active.plan.some((e) => e.circuit && e.amrap) ? activeDone + 1 : `${Math.min(activeDone + 1, totalOf(active))} of ${totalOf(active)}`}
     </a>
   </ActionBar>
 {:else if plan && doneToday}

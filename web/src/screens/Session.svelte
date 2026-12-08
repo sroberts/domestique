@@ -73,13 +73,25 @@
   const circuitName = (circ: Circuit) => `Circuit ${circuitLetter(circuits.findIndex((x) => x.start === circ.start))}`;
   // Circuits count rounds, not sets, and say what comes after this exercise.
   let unit = $derived<'Set' | 'Round'>(slot?.circuit ? 'Round' : 'Set');
+  /** How many sets or rounds the current one is out of: none in an AMRAP
+   * circuit, which goes on until it's ended. */
+  let total = $derived(slot?.circuit?.amrap ? null : exerciseSlots.length);
+  let ofTotal = $derived(total === null ? ' · AMRAP' : ` of ${total}`);
   let then = $derived(w && shown?.circuit ? w.nextAfter(shown.index) : null);
   /** Where a circuit goes after this exercise: the next one in the round,
    * rest before the next round, or whatever follows the circuit. */
   let thenText = $derived.by(() => {
-    if (!shown?.circuit || !then) return '';
-    if (then.circuit?.start !== shown.circuit.start) return then.exercise.name;
-    return then.setIndex === shown.setIndex ? then.exercise.name : 'rest';
+    const circ = shown?.circuit;
+    if (!circ) return '';
+    const sameRound = then?.circuit?.start === circ.start && then.setIndex === shown!.setIndex;
+    // An AMRAP's next round lines up only once this set is logged, so after
+    // the round's last exercise it comes next, not what follows the circuit.
+    if (circ.amrap && !sameRound && !c?.ended?.includes(circ.start)) {
+      return w!.session.plan[circ.end - 1]!.rest_seconds > 0 ? 'rest' : `round ${shown!.setIndex + 2}`;
+    }
+    if (!then) return '';
+    if (then.circuit?.start !== circ.start) return then.exercise.name;
+    return sameRound ? then.exercise.name : 'rest';
   });
   /** "A2": a circuit exercise's place, lettered as the editor and summary letter it. */
   const place = (circ: Circuit, exerciseIndex: number) =>
@@ -122,7 +134,7 @@
       alerted = c.phase_started_at;
       buzz();
       chime();
-      announce = slot ? `Rest over. ${slot.exercise.name}, ${unit.toLowerCase()} ${slot.setIndex + 1} of ${exerciseSlots.length}.` : 'Rest over.';
+      announce = slot ? `Rest over. ${slot.exercise.name}, ${unit.toLowerCase()} ${slot.setIndex + 1}${ofTotal}.` : 'Rest over.';
     }
   });
 
@@ -168,11 +180,12 @@
   let discardable = $derived(!!w && (w.sets.length <= 1 || sessionElapsed < 120));
   let discardArmed = $state(false);
   // What End can change instead of stopping: end the circuit (not in its
-  // last planned round, where it would end anyway) or skip an exercise.
+  // last planned round, where it would end anyway, unless it's AMRAP and
+  // goes on) or skip an exercise.
   let planChanges = $derived.by(() => {
     if (!w || !c || c.phase === 'last') return [];
     const out: ('end' | 'skip')[] = [];
-    if (w.endable && w.endable.rounds < w.endable.circuit.rounds) out.push('end');
+    if (w.endable && (w.endable.circuit.amrap || w.endable.rounds < w.endable.circuit.rounds)) out.push('end');
     if (slot && c.phase !== 'active') out.push('skip');
     return out;
   });
@@ -226,11 +239,42 @@
       dialog?.close();
       const e = w!.endable!;
       await w!.endCircuit();
-      announce = `${circuitName(e.circuit)} ended after ${roundsText(e.rounds)}.`;
+      ended = `${circuitName(e.circuit)} ended.`;
+      announce = `${circuitName(e.circuit)} ended after ${roundsText(e.rounds)}. Undo is offered until the next set starts.`;
     });
+  /** What the last End circuit did, shown with its undo. */
+  let ended = $state('');
+  const undoEnd = async () => {
+    await act(async () => {
+      await w!.undoEndCircuit();
+      announce = `${ended.replace(/ ended\.$/, '')} is back on.`;
+      ended = '';
+    });
+    // The Undo row is gone: focus goes to the way back out again, or to the
+    // next step where there's none (mid-round). Not before act is done:
+    // buttons are disabled while it runs, and can't take focus.
+    await tick();
+    (document.querySelector<HTMLElement>('.end-circuit') ?? document.querySelector<HTMLElement>('.btn-primary'))?.focus();
+  };
   // Between rounds (resting before the next one starts), ending is offered
   // in place, not only from End.
   let betweenRounds = $derived(!!slot && !!w?.lastSet && slot.setIndex > w.lastSet.set_index);
+  /** Each AMRAP circuit's rounds, for the end of the session: its score. */
+  let amrapRounds = $derived(
+    circuits
+      .filter((x) => x.amrap)
+      .map((x) => ({ name: circuitName(x), rounds: new Set(w?.sets.filter((s) => s.exercise_index >= x.start && s.exercise_index < x.end).map((s) => s.set_index)).size }))
+      .filter((x) => x.rounds > 0),
+  );
+  /** Done as planned: the last set is logged, or all that's left is the
+   * next round of an AMRAP circuit that ends the workout. */
+  let complete = $derived.by(() => {
+    if (!w || !c) return false;
+    if (c.phase === 'last') return true;
+    const circ = slot?.circuit;
+    if (!circ?.amrap || !betweenRounds || c.phase === 'active') return false;
+    return w.slots.slice(c.index).every((s) => c.skipped.includes(s.index) || s.circuit?.start === circ.start);
+  });
 
   function ladderState(s: Slot): 'done' | 'current' | 'skipped' | 'todo' {
     if (!w || !c) return 'todo';
@@ -309,7 +353,9 @@
   {#if p === 'end' && w?.endable}
     <button class="btn sheet-btn" onclick={endCircuit}>{@render endText(w.endable)}</button>
   {:else if p === 'skip' && slot}
-    <button class="btn sheet-btn" onclick={skipExercise}>Skip the rest of {slot.exercise.name}</button>
+    <button class="btn sheet-btn" onclick={skipExercise}>
+      {#if slot.circuit?.amrap}Drop {slot.exercise.name} from the rounds{:else}Skip the rest of {slot.exercise.name}{/if}
+    </button>
   {/if}
 {/snippet}
 
@@ -371,7 +417,7 @@
     {#key `${c.phase}:${c.index}`}
       <section class="hero" in:fly={{ y: 8, duration: duration('--dur-state', 150), easing: quintOut }}>
         {#if c.phase === 'ready' && slot && target}
-          <Plate n={slot.setIndex + 1} of={exerciseSlots.length} {unit} />
+          <Plate n={slot.setIndex + 1} of={total} {unit} />
           <!-- Same frame as the set in progress, its clock row held empty, so
                the plate and target stay put when Start set is tapped. -->
           <div class="in-set">
@@ -383,8 +429,12 @@
             </div>
           </div>
           {@render nextWeight()}
+          {#if slot.circuit?.amrap && betweenRounds && w.endable}
+            <!-- With no rest between rounds there's no rest screen to end an AMRAP from. -->
+            <button class="btn end-circuit amrap" onclick={endCircuit} disabled={busy}>{@render endText(w.endable)}</button>
+          {/if}
         {:else if c.phase === 'active' && slot && target}
-          <Plate n={slot.setIndex + 1} of={exerciseSlots.length} {unit} active />
+          <Plate n={slot.setIndex + 1} of={total} {unit} active />
           <div class="in-set">
             <p class="in-set-clock"><span class="label signal-label"><span class="live-dot" aria-hidden="true"></span>In set</span>
               <span class="num set-clock" aria-label={`${Math.floor(phaseElapsed)} seconds`}>{fmtClock(phaseElapsed)}</span></p>
@@ -417,6 +467,9 @@
         {:else if c.phase === 'last'}
           <div class="all-in">
             <h1 class="done-title">All sets in.</h1>
+            {#each amrapRounds as a (a.name)}
+              <p class="amrap-score"><span class="num">{a.rounds}</span> {a.rounds === 1 ? 'round' : 'rounds'} of {a.name}</p>
+            {/each}
             <p class="muted">Check the last set, then finish. Heart rate attaches when your watch syncs.</p>
           </div>
         {/if}
@@ -457,6 +510,14 @@
       </section>
     {/if}
 
+    {#if w.unended && ended}
+      <!-- Ending is one tap: it can be taken back until the next set starts. -->
+      <section class="undo-end" aria-label="Circuit ended">
+        <p>{ended} <span class="muted">You can undo it until the next set starts.</span></p>
+        <button class="btn btn-quiet undo-btn" onclick={undoEnd} disabled={busy}>Undo</button>
+      </section>
+    {/if}
+
     {#if w.roundsDone}
       {@const another = w.roundsDone}
       <section class="again" aria-label="Another round">
@@ -467,16 +528,21 @@
 
     {#if c.phase === 'rest' && slot && target}
       <section class="next" aria-label="Next set">
+        {#if slot.circuit?.amrap && betweenRounds}
+          <!-- The AMRAP's score so far, where the call to go again is made. -->
+          <p class="amrap-done"><span class="label">Rounds done</span> <span class="num">{slot.setIndex}</span></p>
+        {/if}
         <p class="label">Next</p>
         {#if newExercise}
           <p class="next-main">{slot.exercise.name}</p>
-          <p class="mono muted">{unit} {slot.setIndex + 1} of {exerciseSlots.length} · {setText(target.reps, target.weight_kg)}</p>
+          <p class="mono muted">{unit} {slot.setIndex + 1}{ofTotal} · {setText(target.reps, target.weight_kg)}</p>
         {:else}
-          <p class="next-main">Set {slot.setIndex + 1} of {exerciseSlots.length} · <span class="num next-num">{setText(target.reps, target.weight_kg)}</span></p>
+          <p class="next-main">{unit} {slot.setIndex + 1}{ofTotal} · <span class="num next-num">{setText(target.reps, target.weight_kg)}</span></p>
         {/if}
         {@render nextWeight()}
         {#if betweenRounds && w.endable}
-          <button class="btn btn-quiet end-circuit" onclick={endCircuit} disabled={busy}>{@render endText(w.endable)}</button>
+          <!-- Ending is how an AMRAP stops, so there it's a full button; elsewhere it's the exception. -->
+          <button class="btn end-circuit" class:btn-quiet={!w.endable.circuit.amrap} class:amrap={w.endable.circuit.amrap} onclick={endCircuit} disabled={busy}>{@render endText(w.endable)}</button>
         {/if}
       </section>
     {/if}
@@ -511,7 +577,7 @@
           <ChevronLeft size={18} aria-hidden="true" /> Back
         </button>
       {:else}
-        <h2 id="end-h">{c.phase === 'last' ? 'Finish?' : 'End early?'}</h2>
+        <h2 id="end-h">{complete ? 'Finish?' : 'End early?'}</h2>
         {#if c.phase === 'active'}
           <p class="muted">The set in progress won't be logged.</p>
         {/if}
@@ -522,7 +588,7 @@
           <button class="btn btn-primary sheet-btn" onclick={discard}>Leave without saving</button>
         {:else}
           <button class="btn btn-primary sheet-btn" onclick={() => { dialog?.close(); finishSession(); }}>
-            {c.phase === 'last' ? 'Finish session' : 'Finish session now'}
+            {complete ? 'Finish session' : 'Finish session now'}
           </button>
         {/if}
         {#if planChanges.length === 1}
@@ -540,7 +606,7 @@
           <p id="discard-note" class="muted discard-note">Discarding removes it from history and training load.</p>
         {/if}
         <!-- svelte-ignore a11y_autofocus -->
-        <button class="btn btn-quiet sheet-btn keep" autofocus onclick={() => dialog?.close()}>{c.phase === 'last' ? 'Not yet' : 'Keep going'}</button>
+        <button class="btn btn-quiet sheet-btn keep" autofocus onclick={() => dialog?.close()}>{complete ? 'Not yet' : 'Keep going'}</button>
       {/if}
       <p class="visually-hidden" aria-live="polite">{discardArmed ? 'Tap Discard again to discard the session.' : disarmed ? 'Discard cancelled.' : ''}</p>
     </div>
@@ -918,6 +984,40 @@
     margin-top: var(--space-3);
     min-height: var(--tap-min);
     margin-left: calc(var(--space-3) * -1);
+  }
+  .end-circuit.amrap {
+    margin-left: 0;
+    width: 100%;
+    min-height: var(--tap-min);
+  }
+  .amrap-done {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .amrap-done .num {
+    font-size: var(--size-stat);
+  }
+  .undo-end {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding-top: var(--space-2);
+    border-top: var(--rule-w) solid var(--line);
+  }
+  .undo-btn {
+    min-height: var(--tap-min);
+    min-width: 6rem;
+  }
+  .amrap-score {
+    margin-top: var(--space-2);
+    font-size: var(--size-lead);
+  }
+  .amrap-score .num {
+    font-size: var(--size-stat);
   }
   .next-main {
     margin-top: var(--space-1);

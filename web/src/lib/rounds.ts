@@ -5,6 +5,8 @@ import type { Cursor, Exercise, LocalSession, SetRecord, TargetSet } from './typ
 
 /** Most rounds a circuit can have: store.MaxSetsPerLift. */
 export const MAX_ROUNDS = 20;
+/** Most rounds an AMRAP circuit can run to in a session. */
+export const MAX_AMRAP_ROUNDS = 100;
 
 /** A circuit's letter by its place in the plan: A, B, C. */
 export const circuitLetter = (n: number) => String.fromCharCode(65 + (n % 26));
@@ -14,7 +16,10 @@ export interface Circuit {
   key: string;
   start: number;
   end: number;
+  /** Rounds planned; in an AMRAP circuit, rounds so far (one is always next). */
   rounds: number;
+  /** As many rounds as possible: rounds keep coming until it is ended. */
+  amrap: boolean;
 }
 
 export interface Slot {
@@ -38,7 +43,7 @@ export function circuitsOf(plan: Exercise[]): Circuit[] {
     }
     let j = i + 1;
     while (j < plan.length && plan[j]!.circuit === key) j++;
-    out.push({ key, start: i, end: j, rounds: plan[i]!.sets.length });
+    out.push({ key, start: i, end: j, rounds: plan[i]!.sets.length, amrap: !!plan[i]!.amrap });
     i = j;
   }
   return out;
@@ -108,7 +113,7 @@ export function anotherRound(s: LocalSession, sets: SetRecord[], slots = slotsOf
   const last = sets.find((x) => x.id === c.last_set_id);
   if (!last || c.phase === 'active') return null;
   const circ = slots.find((x) => x.exerciseIndex === last.exercise_index)?.circuit;
-  if (!circ || last.set_index !== circ.rounds - 1 || circ.rounds >= MAX_ROUNDS || c.ended?.includes(circ.start)) return null;
+  if (!circ || last.set_index !== circ.rounds - 1 || circ.rounds >= (circ.amrap ? MAX_AMRAP_ROUNDS : MAX_ROUNDS) || c.ended?.includes(circ.start)) return null;
   if (slots[c.index]?.circuit?.start === circ.start) return null;
   return liveIn(slots, c.skipped, circ, circ.rounds - 1).length > 0 ? circ : null;
 }
@@ -167,5 +172,28 @@ export function withCircuitEnded(s: LocalSession, sets: SetRecord[], now: number
   c.ended = [...(c.ended ?? []), circ.start];
   if (out.past) c.phase = 'last';
   else if (c.phase === 'ready') c.phase_started_at = now;
+  return out;
+}
+
+/** After a round of an AMRAP circuit, the next round: it comes on its own,
+ * until the circuit is ended. */
+export function withAmrapRound(s: LocalSession, sets: SetRecord[], now: number): Replanned | null {
+  return anotherRound(s, sets)?.amrap ? withAnotherRound(s, sets, now) : null;
+}
+
+/** An AMRAP circuit's plan cut, exercise by exercise, to the rounds each
+ * was done in, for a finished session. An AMRAP stops wherever the athlete
+ * ran out (mid-round, or an exercise skipped from some round on), so what
+ * wasn't reached was never planned. An exercise not done at all in a
+ * circuit that was keeps one round: skipping it outright is a miss. */
+export function amrapTrimmed(plan: Exercise[], sets: SetRecord[]): Exercise[] {
+  const out = structuredClone(plan);
+  for (const c of circuitsOf(plan)) {
+    if (!c.amrap || !sets.some((x) => inCircuit(c, x.exercise_index))) continue;
+    for (let e = c.start; e < c.end; e++) {
+      const done = sets.filter((x) => x.exercise_index === e).map((x) => x.set_index);
+      out[e]!.sets.splice(done.length ? Math.max(...done) + 1 : 1);
+    }
+  }
   return out;
 }

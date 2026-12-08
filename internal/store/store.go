@@ -90,6 +90,11 @@ type Exercise struct {
 	// set of each in turn, repeated for as many rounds as each has sets.
 	// Empty means straight sets.
 	Circuit string `json:"circuit,omitempty"`
+	// Amrap marks a circuit done for as many rounds as possible: every
+	// exercise in it has one set, the targets for each round, and the
+	// session adds rounds until the athlete ends the circuit. Every
+	// exercise in the circuit carries it.
+	Amrap bool `json:"amrap,omitempty"`
 	// Change explains how today's targets differ from the template, when a
 	// prescription adjusted them ("Up 2.5 kg: every set hit 6 on Sat").
 	Change string `json:"change,omitempty"`
@@ -113,7 +118,12 @@ type Template struct {
 type CircuitSpec struct {
 	Key string `json:"key"`
 	// Rounds expands each exercise's sets to this many; 0 keeps the sets.
+	// An AMRAP circuit has no set number of rounds, so it reads as 0.
 	Rounds int `json:"rounds,omitempty"`
+	// Amrap makes the circuit as many rounds as possible (true) or a set
+	// number of rounds again (false); nil keeps it as it is. Read, it is
+	// only there when true.
+	Amrap *bool `json:"amrap,omitempty"`
 	// RoundRestSeconds is the rest after each round; nil keeps the last
 	// exercise's rest_seconds.
 	RoundRestSeconds *int `json:"round_rest_seconds,omitempty"`

@@ -258,3 +258,101 @@ func TestNextLoad(t *testing.T) {
 		}
 	}
 }
+
+// An AMRAP circuit plans one set per exercise: a session stopped after one
+// round doesn't move the weight, full rounds that hit do (the last round,
+// where it ran out, doesn't count), and no round is ever suggested.
+func TestPrescribeAmrap(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	tpl := store.Template{ID: "t", Name: "Finisher", Exercises: []store.Exercise{
+		{Name: "Row", Circuit: "a", Amrap: true, Sets: []store.TargetSet{{Reps: 10, WeightKg: 40}}},
+		{Name: "Press", Circuit: "a", Amrap: true, Sets: []store.TargetSet{{Reps: 10, WeightKg: 40}}}}}
+	session := func(id string, start int64, rounds int, lastReps int) {
+		fin := start + 1_000_000
+		if err := st.PutSession(ctx, store.Session{ID: id, TemplateID: "t", Name: "Finisher", Plan: tpl.Exercises,
+			StartedAt: start, FinishedAt: &fin, UpdatedAt: 1}); err != nil {
+			t.Fatal(err)
+		}
+		at := start + 10_000
+		for r := range rounds {
+			for i, name := range []string{"Row", "Press"} {
+				reps := 10
+				if r == rounds-1 {
+					reps = lastReps
+				}
+				if err := st.PutSet(ctx, store.Set{ID: fmt.Sprint(id, name, r), SessionID: id, ExerciseIndex: i, ExerciseName: name,
+					SetIndex: r, TargetReps: 10, Reps: reps, WeightKg: 40, StartedAt: at, EndedAt: at + 30_000, UpdatedAt: 1}); err != nil {
+					t.Fatal(err)
+				}
+				at += 60_000
+			}
+		}
+	}
+
+	session("s1", 1_000, 1, 10)
+	out, err := Prescribe(ctx, st, tpl, Readiness{Level: "normal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := out.Exercises[0].Sets[0].WeightKg; w != 40 {
+		t.Fatalf("weight %g after one round, want 40 held", w)
+	}
+
+	// Two sessions whose last round ran out: that's where an AMRAP ends,
+	// not a miss, so the full rounds before it decide.
+	session("s2", 10_000_000, 3, 6)
+	session("s3", 20_000_000, 4, 7)
+	if out, err = Prescribe(ctx, st, tpl, Readiness{Level: "normal"}); err != nil {
+		t.Fatal(err)
+	}
+	if w := out.Exercises[0].Sets[0].WeightKg; w <= 40 {
+		t.Fatalf("weight %g (%q) after full rounds that hit, want it up", w, out.Exercises[0].Change)
+	}
+	if c := out.Exercises[0].Change; strings.Contains(c, "add a round") || len(out.Exercises[0].Sets) != 1 {
+		t.Fatalf("exercise %+v: want one set and no round suggested", out.Exercises[0])
+	}
+}
+
+// The same lift in a straight-set workout ignores its AMRAP rounds elsewhere:
+// a finisher's short last round is no miss for Row 3 x 10.
+func TestPrescribeStraightIgnoresAmrap(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	amrapPlan := []store.Exercise{
+		{Name: "Row", Circuit: "a", Amrap: true, Sets: []store.TargetSet{{Reps: 10, WeightKg: 40}}},
+		{Name: "Press", Circuit: "a", Amrap: true, Sets: []store.TargetSet{{Reps: 10, WeightKg: 40}}}}
+	straight := []store.TargetSet{{Reps: 10, WeightKg: 40}, {Reps: 10, WeightKg: 40}, {Reps: 10, WeightKg: 40}}
+	put := func(id string, plan []store.Exercise, start int64, reps []int) {
+		fin := start + 1_000_000
+		if err := st.PutSession(ctx, store.Session{ID: id, TemplateID: id, Name: id, Plan: plan, StartedAt: start, FinishedAt: &fin, UpdatedAt: 1}); err != nil {
+			t.Fatal(err)
+		}
+		for j, n := range reps {
+			at := start + int64(j+1)*60_000
+			if err := st.PutSet(ctx, store.Set{ID: fmt.Sprint(id, j), SessionID: id, ExerciseName: "Row", SetIndex: j,
+				TargetReps: 10, Reps: n, WeightKg: 40, StartedAt: at, EndedAt: at + 30_000, UpdatedAt: 1}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	put("upper", []store.Exercise{{Name: "Row", Sets: straight}}, 1_000, []int{10, 10, 10})
+	put("fin1", amrapPlan, 10_000_000, []int{10, 10, 6})
+	put("fin2", amrapPlan, 20_000_000, []int{10, 10, 10, 7})
+	tpl := store.Template{ID: "upper", Name: "Upper", Exercises: []store.Exercise{{Name: "Row", Sets: straight}}}
+	out, err := Prescribe(ctx, st, tpl, Readiness{Level: "normal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ex := out.Exercises[0]; ex.Sets[0].WeightKg <= 40 {
+		t.Fatalf("Row %+v: want it up off the straight session, the AMRAPs ignored", ex)
+	}
+}

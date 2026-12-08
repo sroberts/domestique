@@ -6,8 +6,8 @@
   import { activeSession } from '../lib/db';
   import { relDay, time } from '../lib/format';
   import { link, router } from '../lib/router.svelte';
-  import { fetchPlan, fetchTemplates, setCount, shapeText, startTemplate, type TemplateRow } from '../lib/templates';
-  import { estimateMinutes } from '../lib/workout.svelte';
+  import { fetchPlan, fetchTemplates, shapeText, startTemplate, type TemplateRow } from '../lib/templates';
+  import { sizeOf, sizeText } from '../lib/workout.svelte';
   import type { LocalSession } from '../lib/types';
 
   const date = localDate();
@@ -121,6 +121,7 @@
 
   {#snippet row(t: TemplateRow, hero: boolean)}
     {@const more = t.exercises.length - 3}
+    {@const size = sizeOf(t.exercises)}
     <li class="row" class:hero>
       <a
         class="open"
@@ -132,13 +133,18 @@
         <h3 class="name" id={`w-${t.id}`}>{t.name}</h3>
         {#if hero}
           <span class="figs" id={`w-${t.id}-meta`}>
-            <span><span class="num">{setCount(t.exercises)}</span> sets</span>
-            <span>about <span class="num">{estimateMinutes(t.exercises)}</span> min</span>
+            <!-- An AMRAP circuit has no set count: its rounds come on top, and the minutes are a floor. -->
+            <span
+              >{#if size.sets || !size.amrap}<span class="num">{size.sets}</span> {size.sets === 1 ? 'set' : 'sets'}{/if}{size.amrap
+                ? size.sets ? ' + AMRAP' : 'AMRAP'
+                : ''}</span
+            >
+            <span>{size.amrap ? '' : 'about '}<span class="num">{size.minutes}{size.amrap ? '+' : ''}</span> min</span>
             <span class="mono shape">{shapeText(t.exercises)}</span>
           </span>
         {:else}
           <span class="meta mono" id={`w-${t.id}-meta`}
-            ><span>{setCount(t.exercises)} sets</span> · <span>about {estimateMinutes(t.exercises)} min</span> · <span>{shapeText(t.exercises)}</span></span
+            >{sizeText(t.exercises)} · <span>{shapeText(t.exercises)}</span></span
           >
         {/if}
         <span class="lifts" id={`w-${t.id}-lifts`}

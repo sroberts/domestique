@@ -18,7 +18,7 @@
   import { clock, day, duration, roundsText, setText, thousands, time, weight } from '../lib/format';
   import { backTarget, link, router } from '../lib/router.svelte';
   import { Workout, earlyText, emptySession, endedEarly, isReal, progressOf, roundsOf, shortText, type CircuitPlace } from '../lib/workout.svelte';
-  import type { CheckInResp, MergePreview, SessionRef, SetRecord, SetStat, Summary } from '../lib/types';
+  import type { CheckInResp, Exercise, MergePreview, SessionRef, SetRecord, SetStat, Summary } from '../lib/types';
 
   /** Heart rate change after a set: a fall reads −12, a rise +2 (still
    * climbing when the next set began). */
@@ -99,8 +99,11 @@
         });
         for (const l of workout.sets) if (!s.sets.some((x) => x.id === l.id)) s.sets.push({ ...l });
         s.sets.sort((a, b) => a.started_at - b.started_at);
-        // Just finished, the finish may not have synced yet: the phone knows.
-        if (workout.session.finished_at && !s.session.finished_at) s.session = { ...s.session, finished_at: workout.session.finished_at };
+        // Just finished, the finish may not have synced yet: the phone knows,
+        // and its plan too (an AMRAP round lined up but never started is
+        // cut when the session finishes).
+        if (workout.session.finished_at && !s.session.finished_at)
+          s.session = { ...s.session, finished_at: workout.session.finished_at, plan: $state.snapshot(workout.session.plan) as Exercise[] };
         recompute(s);
         s.progress = progressOf(s.session.plan, s.sets);
       }
@@ -156,12 +159,19 @@
 
   let stats = $derived(new Map<string, SetStat>((summary?.set_stats ?? []).map((s) => [s.set_id, s])));
   let places = $derived(summary ? roundsOf(summary.session.plan, summary.sets).places : new Map<string, CircuitPlace>());
+  /** An AMRAP's score is its rounds: one figure per AMRAP circuit, lettered
+   * when there's more than one. */
+  let amrapRounds = $derived.by(() => {
+    const by = new Map<string, number>();
+    for (const r of summary ? roundsOf(summary.session.plan, summary.sets).rounds : []) if (r.amrap) by.set(r.letter, (by.get(r.letter) ?? 0) + 1);
+    return [...by].map(([letter, n]) => ({ letter, n }));
+  });
   // Straight sets group by lift; a circuit groups by round, as it was done.
   let groups = $derived.by(() => {
     const out: { name: string; sets: SetRecord[] }[] = [];
     for (const s of summary?.sets ?? []) {
       const p = places.get(s.id);
-      const name = p ? `Circuit ${p.letter} · Round ${p.round} of ${p.rounds}` : s.exercise_name;
+      const name = p ? `Circuit ${p.letter} · Round ${p.round}${p.amrap ? '' : ` of ${p.rounds}`}` : s.exercise_name;
       if (!out.length || out.at(-1)!.name !== name) out.push({ name, sets: [] });
       out.at(-1)!.sets.push(s);
     }
@@ -329,9 +339,14 @@
     <dl class="strip">
       <div><dt class="label">Volume</dt><dd><span class="num">{thousands(summary.volume_kg)}</span> <span class="unit">kg</span></dd></div>
       <div><dt class="label">Sets</dt><dd><span class="num">{summary.sets.length}</span></dd></div>
+
       <div><dt class="label">Peak</dt><dd>{#if summary.peak_bpm}<span class="num">{summary.peak_bpm}</span> <span class="unit">bpm</span>{:else}<span class="num dim">–</span>{/if}</dd></div>
       <div><dt class="label">Strain</dt><dd>{#if summary.session.strain != null}<span class="num">{summary.session.strain.toFixed(1)}</span>{:else}<span class="num dim">–</span>{/if}</dd></div>
     </dl>
+    {#each amrapRounds as a (a.letter)}
+      <!-- An AMRAP's score is its rounds: named, under the session's figures. -->
+      <p class="amrap-line">Circuit {a.letter} · AMRAP · <span class="num">{a.n}</span> {a.n === 1 ? 'round' : 'rounds'}</p>
+    {/each}
 
     {#if summary.note?.text}<CoachNote text={summary.note.text} />{/if}
 
@@ -586,6 +601,13 @@
     padding: var(--space-3) 0;
     border-top: var(--edge-w) solid var(--line-strong);
     border-bottom: var(--rule-w) solid var(--line);
+  }
+  .amrap-line {
+    padding: var(--space-2) 0;
+    border-bottom: var(--rule-w) solid var(--line);
+  }
+  .amrap-line .num {
+    font-size: var(--size-stat);
   }
   .strip div {
     display: grid;
