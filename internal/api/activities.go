@@ -502,6 +502,28 @@ type liftPR struct {
 	LatestAt   int64        `json:"latest_at"`
 	Sessions   int          `json:"sessions"`
 	History    [][2]float64 `json:"history"` // [epoch ms, best e1RM that session]
+
+	sessionAt int64 // when the lift's latest session began, for ordering ties
+}
+
+// sortLifts orders lifts most-trained first. Ties (common early on, when
+// every lift has a session or two) go to the latest session, lifts from the
+// same session in the order they were lifted, then by name, so the list
+// doesn't reshuffle with Go's map order.
+func sortLifts(prs []liftPR) {
+	sort.Slice(prs, func(i, j int) bool {
+		a, b := prs[i], prs[j]
+		if a.Sessions != b.Sessions {
+			return a.Sessions > b.Sessions
+		}
+		if a.sessionAt != b.sessionAt {
+			return a.sessionAt > b.sessionAt
+		}
+		if a.LatestAt != b.LatestAt {
+			return a.LatestAt < b.LatestAt
+		}
+		return strings.ToLower(a.Exercise) < strings.ToLower(b.Exercise)
+	})
 }
 
 type ftpPoint struct {
@@ -614,6 +636,7 @@ func (a *API) getTrends(w http.ResponseWriter, r *http.Request) {
 			p.Sessions++
 			p.History = append(p.History, [2]float64{float64(s.StartedAt), e})
 			p.LatestE1RM, p.LatestAt = 0, s.StartedAt
+			p.sessionAt = bySession[s.SessionID][0].StartedAt // sets come in started_at order
 		}
 		h := &p.History[len(p.History)-1]
 		h[1] = math.Max(h[1], e)
@@ -627,7 +650,7 @@ func (a *API) getTrends(w http.ResponseWriter, r *http.Request) {
 	for _, p := range lifts {
 		prs = append(prs, *p)
 	}
-	sort.Slice(prs, func(i, j int) bool { return prs[i].Sessions > prs[j].Sessions })
+	sortLifts(prs)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"curve_all_time": allTime, "curve_90d": recent, "weeks": weeks, "ftp_history": ftp, "lifts": prs,
