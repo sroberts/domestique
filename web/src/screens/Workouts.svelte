@@ -1,5 +1,6 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
+  import ActionBar from '../components/ActionBar.svelte';
   import SyncStatus from '../components/SyncStatus.svelte';
   import { getJSON, localDate } from '../lib/api';
   import { activeSession } from '../lib/db';
@@ -58,8 +59,13 @@
   async function start(t: TemplateRow) {
     if (busy) return;
     busy = t.id;
-    const s = await startTemplate(t);
-    router.go(`/session/${s.id}`);
+    try {
+      const s = await startTemplate(t);
+      router.go(`/session/${s.id}`);
+    } catch {
+      status = `Couldn't start ${t.name}. Try again.`;
+      busy = null;
+    }
   }
 
   function lastDone(at: number | null): string {
@@ -68,8 +74,10 @@
     return `Last done ${d === 'Today' || d === 'Yesterday' ? d.toLowerCase() : d}`;
   }
 
-  // Today's plan first, then the rest by name (the server's order).
-  let sorted = $derived([...rows].sort((a, b) => Number(b.id === planId) - Number(a.id === planId)));
+  // Today's plan gets its own section and the one primary Start; the rest
+  // keep the server's order.
+  let planRow = $derived(rows.find((r) => r.id === planId) ?? null);
+  let others = $derived(rows.filter((r) => r.id !== planId));
 </script>
 
 <main class="page">
@@ -93,7 +101,6 @@
   {#if active}
     <div class="notice">
       <p>{active.name} is in progress. Finish it before starting another.</p>
-      <a class="btn" href={`/session/${active.id}`} use:link>Resume</a>
     </div>
   {/if}
 
@@ -112,21 +119,63 @@
     </section>
   {/if}
 
-  <ul class="list">
-    {#each sorted as t (t.id)}
-      <li class="row">
-        <a class="open" href={`/workouts/${t.id}`} use:link>
-          <span class="name">{t.name}</span>
-          {#if t.id === planId}<span class="tag">Today's plan</span>{/if}
-          <span class="meta mono">{shapeText(t.exercises)} · {setCount(t.exercises)} sets · about {estimateMinutes(t.exercises)} min</span>
-          <span class="lifts">{lastDone(t.last_done_at)} · {t.exercises.map((e) => e.name).join(', ')}</span>
-        </a>
-        <button class="btn start" onclick={() => start(t)} disabled={!!busy || !!active} aria-label={`Start ${t.name}`}>
-          {busy === t.id ? 'Starting…' : 'Start'}
-        </button>
-      </li>
-    {/each}
-  </ul>
+  {#snippet row(t: TemplateRow, hero: boolean)}
+    {@const more = t.exercises.length - 3}
+    <li class="row" class:hero>
+      <a
+        class="open"
+        href={`/workouts/${t.id}`}
+        use:link
+        aria-labelledby={`w-${t.id}`}
+        aria-describedby={`w-${t.id}-meta w-${t.id}-lifts`}
+      >
+        <h3 class="name" id={`w-${t.id}`}>{t.name}</h3>
+        {#if hero}
+          <span class="figs" id={`w-${t.id}-meta`}>
+            <span><span class="num">{setCount(t.exercises)}</span> sets</span>
+            <span>about <span class="num">{estimateMinutes(t.exercises)}</span> min</span>
+            <span class="mono shape">{shapeText(t.exercises)}</span>
+          </span>
+        {:else}
+          <span class="meta mono" id={`w-${t.id}-meta`}
+            ><span>{setCount(t.exercises)} sets</span> · <span>about {estimateMinutes(t.exercises)} min</span> · <span>{shapeText(t.exercises)}</span></span
+          >
+        {/if}
+        <span class="lifts" id={`w-${t.id}-lifts`}
+          >{lastDone(t.last_done_at)} · {t.exercises.slice(0, 3).map((e) => e.name).join(', ')}{more > 0 ? `, +${more} more` : ''}</span
+        >
+      </a>
+      <!-- Today's plan starts from the bar on a phone, inline on wider screens. -->
+      <button
+        class="btn start"
+        class:btn-primary={hero}
+        onclick={() => start(t)}
+        disabled={!!busy || !!active}
+        aria-label={`Start ${t.name}`}
+      >
+        {busy === t.id ? 'Starting…' : 'Start'}
+      </button>
+    </li>
+  {/snippet}
+
+  {#if rows.length > 0}
+    <section aria-labelledby="plan-h">
+      <h2 id="plan-h" class="sec-h">Today's plan</h2>
+      {#if planRow}
+        <ul class="list">{@render row(planRow, true)}</ul>
+      {:else}
+        <p class="no-plan">Nothing planned today. Open a workout to make it today's plan.</p>
+      {/if}
+    </section>
+    {#if others.length > 0}
+      <section aria-labelledby="others-h">
+        <h2 id="others-h" class="sec-h">{planRow ? 'Other workouts' : 'All workouts'}</h2>
+        <ul class="list">
+          {#each others as t (t.id)}{@render row(t, false)}{/each}
+        </ul>
+      </section>
+    {/if}
+  {/if}
 
   {#if aiOn}
     <p class="log-done">
@@ -134,6 +183,21 @@
     </p>
   {/if}
 </main>
+
+{#if active}
+  <ActionBar label="Session in progress">
+    <a class="btn btn-primary" href={`/session/${active.id}`} use:link>Resume {active.name}</a>
+  </ActionBar>
+{:else if planRow}
+  {@const p = planRow}
+  <div class="phone-bar">
+    <ActionBar label="Start today's plan">
+      <button class="btn btn-primary" onclick={() => start(p)} disabled={!!busy}>
+        {busy === p.id ? 'Starting…' : `Start ${p.name}`}
+      </button>
+    </ActionBar>
+  </div>
+{/if}
 
 
 <style>
@@ -175,7 +239,15 @@
   .status {
     margin-top: var(--space-3);
     font-size: var(--size-small);
-    min-height: 1.3em;
+  }
+  .status:empty {
+    margin: 0;
+  }
+  .sec-h {
+    margin-top: var(--space-5);
+    padding-bottom: var(--space-2);
+    font-size: var(--size-body);
+    border-bottom: var(--edge-w) solid var(--line-strong);
   }
   .empty {
     display: grid;
@@ -188,9 +260,13 @@
   }
   .list {
     list-style: none;
-    margin: var(--space-2) 0 0;
+    margin: var(--space-4) 0 0;
     padding: 0;
     border-top: var(--edge-w) solid var(--line-strong);
+  }
+  .sec-h + .list {
+    margin-top: 0;
+    border-top: 0;
   }
   .row {
     display: grid;
@@ -216,15 +292,12 @@
     font-weight: 600;
     overflow-wrap: anywhere;
   }
-  /* Plain words, not a pill: a fact about the row. */
-  .tag {
-    font-size: var(--size-small);
-    font-weight: 600;
-    color: var(--text);
-  }
   .meta {
     font-size: var(--size-label);
     color: var(--text-muted);
+  }
+  .meta > span {
+    white-space: nowrap;
   }
   .lifts {
     font-size: var(--size-small);
@@ -235,8 +308,53 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  /* A workout action: the 56px floor for sweaty hands. */
   .start {
     min-width: 5rem;
+    min-height: 3.5rem;
+  }
+  .no-plan {
+    padding: var(--space-3) 0;
+    font-size: var(--size-small);
+    color: var(--text-muted);
+    border-bottom: var(--rule-w) solid var(--line);
+  }
+  /* Today's plan: the name and its numbers lead. */
+  .hero .name {
+    font-size: var(--size-heading);
+  }
+  .figs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-4);
+    font-size: var(--size-small);
+    color: var(--text-muted);
+  }
+  .figs .num {
+    font-family: var(--font-num);
+    font-size: var(--size-stat);
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .figs .shape {
+    font-size: var(--size-label);
+  }
+  /* On a phone today's plan starts from the bar in the thumb zone; wider,
+     the bar would sit far from its row, so the row carries it. */
+  .hero .start {
+    display: none;
+  }
+  @media (min-width: 768px) {
+    .phone-bar {
+      display: none;
+    }
+    .hero .start {
+      display: inline-flex;
+      min-width: 8rem;
+    }
   }
   .log-done {
     margin-top: var(--space-5);
