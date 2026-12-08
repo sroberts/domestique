@@ -16,12 +16,12 @@
   import { checkInPath, fetchRidePlans } from '../lib/data';
   import { askText } from '../lib/checkin';
   import { activeSession, cacheToday, cachedToday, sessionSets } from '../lib/db';
-  import { day, duration, recoveryBand, time, weight } from '../lib/format';
+  import { day, duration, recoveryBand, thousands, time, weight } from '../lib/format';
   import { addDays, dateMs, minutesText, rideMeta } from '../lib/rides';
   import { link, router } from '../lib/router.svelte';
   import { fetchTemplates, shapeText } from '../lib/templates';
   import { beginSession, emptySession, endedEarly, estimateMinutes } from '../lib/workout.svelte';
-  import type { LocalSession, RidePlan, Today } from '../lib/types';
+  import type { DaySteps, LocalSession, RidePlan, Today } from '../lib/types';
 
   type Load = 'loading' | 'fresh' | 'stale' | 'none' | 'auth';
 
@@ -97,6 +97,9 @@
   );
   let doneEarly = $derived(!!doneToday && endedEarly(doneToday.progress));
   let hasLoad = $derived(!!ld && ld.ctl > 1);
+  // Late in the evening a session is unlikely: Start steps back so the
+  // night's log isn't competing with it for the one primary action.
+  const lateEvening = new Date().getHours() >= 21;
   // A check-in waits as one row after Latest when it's for a workout that
   // ended over a day ago, or one too slight to say much (a walk), so it
   // never takes the morning's first screen. A lifting session always asks.
@@ -109,6 +112,11 @@
     const lifting = a.sport === 'strength' && !!a.session_id;
     return Date.now() - ended > CHECKIN_FRESH_MS || (!lifting && a.tss < CHECKIN_MIN_TSS);
   });
+  // Nothing for the side column: on wide screens the page stays one column
+  // rather than leaving half of it blank.
+  let sideEmpty = $derived(
+    !!today && !hasLoad && !today.steps && today.latest.length === 0 && !(today.checkin && load !== 'stale' && checkInLater),
+  );
   let rateOpen = $state(false);
   let rateBox = $state<HTMLElement>();
   // The row goes as the check-in opens in its place: focus its first answer.
@@ -189,6 +197,14 @@
   {/key}
 {/snippet}
 
+<!-- Steps are activity, not readiness: they sit with training load. The
+     count says how current it is, since it only moves when Whoop syncs. -->
+{#snippet stepsFig(s: DaySteps)}
+  <dl class="steps">
+    <div><dt class="label">Steps</dt><dd><span class="num">{thousands(s.steps)}</span>{#if s.partial}{' '}<span class="unit">{s.as_of ? `by ${time(s.as_of)}` : 'so far'}</span>{/if}</dd></div>
+  </dl>
+{/snippet}
+
 <main class="today">
   <header class="top">
     <span class="wordmark">Domestique</span>
@@ -214,14 +230,14 @@
       <button class="btn" onclick={() => refresh()}>Try again</button>
     </section>
   {:else if today}
-    <div class="cols">
+    <div class="cols" class:single={sideEmpty}>
       <!-- The morning's read, across the page on wide screens: the call,
            then the body's numbers under it. -->
       <div class="lead">
     <!-- The call for the day, painted in the recovery colour like a race
          graphic: the date and score, then the verdict beside the score. -->
     <section class="call band-{band ?? 'none'}" aria-labelledby="call-h">
-      <p class="call-k">{day(new Date())} · Recovery</p>
+      <p class="call-k">{day(new Date())}<span class="call-k-what">{' · Recovery'}</span></p>
       {#if today.recovery && band}
         <p class="num call-pct">{today.recovery.score}<span class="pct">%</span><span class="visually-hidden"> ({band})</span></p>
       {:else}
@@ -235,12 +251,12 @@
     <section class="body" aria-label="Recovery and sleep">
       <dl class="vitals">
         {#if today.recovery}
-          <div><dt class="label">HRV</dt><dd><span class="num">{today.recovery.hrv_ms}</span><span class="unit">ms</span></dd></div>
-          <div><dt class="label">Resting</dt><dd><span class="num">{today.recovery.resting_hr}</span><span class="unit">bpm</span></dd></div>
+          <div><dt class="label">HRV</dt><dd><span class="num">{Math.round(today.recovery.hrv_ms)}</span> <span class="unit">ms</span></dd></div>
+          <div><dt class="label">Resting</dt><dd><span class="num">{today.recovery.resting_hr}</span> <span class="unit">bpm</span></dd></div>
         {/if}
         {#if today.sleep}
           <!-- The way into the Sleep screen: the number itself, with a chevron. -->
-          <div class="sleep"><dt class="label">Sleep</dt><dd><a class="to-sleep" href="/sleep" use:link aria-label={`Sleep ${sleepText(today.sleep.asleep_s)}${today.sleep.performance != null ? `, ${today.sleep.performance}% of need` : ''}: open sleep`}><span class="num">{sleepText(today.sleep.asleep_s)}</span>{#if today.sleep.performance != null}<span class="unit">{today.sleep.performance}%</span>{/if}<ChevronRight size={18} aria-hidden="true" /></a></dd></div>
+          <div class="sleep"><dt class="label">Sleep</dt><dd><a class="to-sleep" href="/sleep" use:link aria-label={`Sleep ${sleepText(today.sleep.asleep_s)}${today.sleep.performance != null ? `, ${today.sleep.performance}% of need` : ''}: open sleep`}><span class="num">{sleepText(today.sleep.asleep_s)}</span>{#if today.sleep.performance != null}<span class="unit sleep-pct">{today.sleep.performance}%</span>{/if}<ChevronRight size={18} aria-hidden="true" /></a></dd></div>
         {/if}
       </dl>
     </section>
@@ -264,7 +280,7 @@
             <li>
               <span class="ex-name">{ex.name}</span>
               <span class="ex-count">{s.count}</span>
-              <span class="ex-kg"><span class="num">{s.load}</span>{#if !s.bw}<span class="unit">kg</span>{/if}</span>
+              <span class="ex-kg"><span class="num">{s.load}</span>{#if !s.bw}{' '}<span class="unit">kg</span>{/if}</span>
               {#if ex.change}
                 <span class="ex-change" class:up={ex.change.startsWith('Up')}>{ex.change}</span>
               {:else if ex.notes}
@@ -369,7 +385,10 @@
           <span><span class="lk seg-strength" aria-hidden="true"></span>Strength</span>
           <span><span class="lk seg-other" aria-hidden="true"></span>Other</span>
         </p>
+        {#if today.steps}{@render stepsFig(today.steps)}{/if}
       </section>
+    {:else if today.steps}
+      <section class="form" aria-label="Steps">{@render stepsFig(today.steps)}</section>
     {/if}
 
     {#if today.latest.length > 0}
@@ -401,19 +420,19 @@
 <RideSheet bind:this={rideSheet} {planned} onsaved={rideSaved} />
 
 {#if active}
-  <ActionBar column>
+  <ActionBar column single={sideEmpty}>
     <a class="btn btn-primary" href={`/session/${active.id}`} use:link>
       Resume {active.name} · set {Math.min(activeDone + 1, totalOf(active))} of {totalOf(active)}
     </a>
   </ActionBar>
 {:else if plan && doneToday}
-  <ActionBar column>
+  <ActionBar column single={sideEmpty}>
     <a class="btn btn-primary" href={`/session/${doneToday.id}/summary`} use:link>{plan.name} {doneEarly ? 'ended early' : 'done'} · View summary</a>
     <button class="btn btn-quiet again" onclick={start} disabled={starting}>Start {plan.name} again</button>
   </ActionBar>
 {:else if plan}
-  <ActionBar column>
-    <button class="btn btn-primary" onclick={start} disabled={starting}>Start {plan.name}</button>
+  <ActionBar column single={sideEmpty}>
+    <button class="btn" class:btn-primary={!lateEvening} class:start-late={lateEvening} onclick={start} disabled={starting}>Start {plan.name}</button>
   </ActionBar>
 {/if}
 
@@ -454,8 +473,8 @@
   .small {
     font-size: var(--size-small);
   }
+  /* The space before a unit is a real one, so it's read aloud too. */
   .unit {
-    margin-left: 0.25rem;
     font-size: var(--size-label);
     color: var(--text-muted);
   }
@@ -479,6 +498,13 @@
     .col-main > :global(:first-child),
     .col-side > :global(:first-child) {
       margin-top: var(--space-5);
+    }
+    /* Nothing beside the plan: one column, at a list's width. */
+    .cols.single {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .cols.single .col-main {
+      max-width: var(--page-list);
     }
     /* The whole width: the verdict and its reason sit beside the score. */
     .call {
@@ -515,6 +541,12 @@
   .band-red {
     background: var(--rec-red);
     color: var(--on-color);
+  }
+  /* Under 360px the date alone: the score already says it's recovery. */
+  @media (max-width: 359px) {
+    .call-k-what {
+      display: none;
+    }
   }
   .call-k {
     grid-area: k;
@@ -567,9 +599,14 @@
   .again {
     min-height: var(--control-h);
   }
+  /* Outlined, it would show the page through the bar's fade. */
+  .start-late {
+    background: var(--bg);
+  }
   .vitals {
     display: flex;
-    gap: var(--space-5);
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
     margin: 0 0 var(--space-2);
   }
   .vitals div {
@@ -583,6 +620,22 @@
   .vitals .num {
     font-size: var(--size-heading);
   }
+  /* Wide: the body's numbers spread over the plan's column, not bunched in
+     a corner under a slab that spans the page. */
+  @media (min-width: 768px) {
+    .body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      column-gap: var(--space-7);
+    }
+    .cols.single .body {
+      grid-template-columns: minmax(0, var(--page-list));
+    }
+    .vitals {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
   /* The figure is the link: 44px tall, the chevron says it goes somewhere. */
   .to-sleep {
     display: inline-flex;
@@ -591,6 +644,9 @@
     margin: calc(var(--space-2) * -1) 0;
     color: inherit;
     text-decoration: none;
+  }
+  .sleep-pct {
+    margin-left: 0.25rem;
   }
   .to-sleep :global(svg) {
     margin-left: var(--space-1);
@@ -649,8 +705,27 @@
   .figs .num {
     font-size: var(--size-target);
   }
-  .figs .unit {
+  .steps {
+    margin: var(--space-4) 0 0;
+    padding-top: var(--space-3);
+    border-top: var(--rule-w) solid var(--line);
+  }
+  .steps div {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .steps dd {
     margin: 0;
+    white-space: nowrap;
+  }
+  .steps .num {
+    font-size: var(--size-heading);
+  }
+  /* With no training load to sit under, steps lead their own block. */
+  .form > .steps:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
   .week {
     display: grid;

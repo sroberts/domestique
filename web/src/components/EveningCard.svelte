@@ -110,6 +110,9 @@
   .chips {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Every row as tall as the tallest: a label that wraps ("Caffeine after
+       2 pm" in a third of the column) doesn't leave its row taller. */
+    grid-auto-rows: 1fr;
     gap: var(--space-1);
     margin-top: var(--space-1);
   }

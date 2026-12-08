@@ -26,7 +26,7 @@ var WhoopConfig = Config{
 
 const whoopAPI = "https://api.prod.whoop.com/developer"
 
-// Whoop syncs recovery, sleep, workouts and max heart rate. The developer API
+// Whoop syncs recovery, sleep, workouts, daily steps and max heart rate. The developer API
 // has no heart rate time series: per-set heart rate needs another HR source
 // (POST /v1/hr, e.g. from an Apple Health shortcut, or a chest strap).
 type Whoop struct {
@@ -132,6 +132,37 @@ type whoopWorkout struct {
 	} `json:"score"`
 }
 
+// whoopCycle is Whoop's physiological day: it runs from one sleep onset to
+// the next, so it doesn't line up with midnight.
+type whoopCycle struct {
+	ID        int64      `json:"id"`
+	Start     time.Time  `json:"start"`
+	End       *time.Time `json:"end"` // null while the cycle is running
+	UpdatedAt time.Time  `json:"updated_at"`
+	StepCount *int       `json:"step_count"`
+}
+
+// cycleDay is the local day a cycle covers. A cycle starts when the athlete
+// falls asleep, the evening before or just after midnight, so twelve hours on
+// lands in the day it's mostly made of.
+func cycleDay(c whoopCycle, loc *time.Location) string {
+	return c.Start.In(loc).Add(12 * time.Hour).Format("2006-01-02")
+}
+
+// stepsOf is a cycle's step count as stored.
+func stepsOf(c whoopCycle, loc *time.Location) store.StepPeriod {
+	p := store.StepPeriod{ID: "whoop:" + strconv.FormatInt(c.ID, 10), Date: cycleDay(c, loc),
+		StartAt: c.Start.UnixMilli(), Source: "whoop", UpdatedAt: c.UpdatedAt.UnixMilli()}
+	if c.StepCount != nil {
+		p.Steps = *c.StepCount
+	}
+	if c.End != nil {
+		end := c.End.UnixMilli()
+		p.EndAt = &end
+	}
+	return p
+}
+
 // sleepDetailKey marks the one walk of the whole sleep history that fills
 // in detail for nights stored before it was kept.
 const sleepDetailKey = "whoop:sleep-detail"
@@ -231,6 +262,32 @@ func (w *Whoop) Sync(ctx context.Context) error {
 		return err
 	}
 	w.mark(ctx, "recovery")
+
+	// Steps come on the cycle. The running cycle's count grows all day, and
+	// the two-day overlap in since reads it again on every sync. A cycle
+	// with no count (the strap was off) keeps nothing. Cycles Whoop no longer
+	// has (an edited sleep re-splits the days) are dropped, so a day isn't
+	// counted twice or left partial for good.
+	cycleSince, cyclesSeen := w.since(ctx, "cycle"), map[string]bool{}
+	cycleErr := collect(ctx, w.C, "/v2/cycle", cycleSince, func(c whoopCycle) error {
+		p := stepsOf(c, loc)
+		cyclesSeen[p.ID] = true
+		if c.StepCount == nil {
+			return st.DeleteSteps(ctx, p.ID)
+		}
+		return st.PutSteps(ctx, p)
+	})
+	if cycleErr != nil && !errors.Is(cycleErr, errIncomplete) {
+		return cycleErr
+	}
+	if cycleErr == nil {
+		if err := w.reconcile(ctx, cycleSince, cyclesSeen, st.StepIDsSince, func(id string) error {
+			return st.DeleteSteps(ctx, id)
+		}); err != nil {
+			return err
+		}
+	}
+	w.mark(ctx, "cycle")
 
 	// Sleep detail (stages, need, naps) was kept from schema v8 on: one
 	// walk of the whole history fills it in for the nights before.

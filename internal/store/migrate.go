@@ -370,6 +370,20 @@ var migrations = []string{
 	CREATE TRIGGER templates_card_name AFTER UPDATE OF name, exercises ON templates
 	BEGIN INSERT INTO card_dirty (id) SELECT id FROM plans WHERE template_id = NEW.id AND id NOT IN (SELECT id FROM card_dirty); END;
 	`,
+	// 12: steps, one row per Whoop cycle (sleep onset to sleep onset), filed
+	// under the day the cycle covers. A day's steps are the sum of its rows.
+	`
+	CREATE TABLE steps (
+		id       TEXT PRIMARY KEY,   -- source:cycle id
+		date     TEXT NOT NULL,      -- YYYY-MM-DD, athlete's local date
+		start_at INTEGER NOT NULL,   -- epoch ms
+		end_at   INTEGER,            -- epoch ms; NULL while the cycle is running
+		steps      INTEGER NOT NULL,
+		source     TEXT NOT NULL,
+		updated_at INTEGER NOT NULL   -- epoch ms: when the source last counted
+	);
+	CREATE INDEX steps_date ON steps(date);
+	`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {
