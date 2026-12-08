@@ -135,6 +135,7 @@ type todayResp struct {
 	Date      string             `json:"date"`
 	Recovery  *store.Recovery    `json:"recovery"`
 	Sleep     *store.Sleep       `json:"sleep"`
+	Steps     *store.DaySteps    `json:"steps"` // so far, on today
 	Plan      *store.Template    `json:"plan"`
 	Ride      *rideView          `json:"ride"`     // the day's planned ride
 	CheckIn   *pendingCheckIn    `json:"checkin"`  // a recent workout to ask about
@@ -237,6 +238,9 @@ func (a *API) today(w http.ResponseWriter, r *http.Request) {
 	}
 	if sl, err := a.Store.SleepRange(ctx, date, date); err == nil && len(sl) > 0 {
 		resp.Sleep = &sl[len(sl)-1]
+	}
+	if st, err := a.Store.GetSteps(ctx, date); err == nil {
+		resp.Steps = &st
 	}
 	a.todayAI(r, &resp, series, day)
 	// A few spare, so sessions where nothing counted (started by mistake,
