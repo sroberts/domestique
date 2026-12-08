@@ -16,12 +16,12 @@
   import { checkInPath, fetchRidePlans } from '../lib/data';
   import { askText } from '../lib/checkin';
   import { activeSession, cacheToday, cachedToday, sessionSets } from '../lib/db';
-  import { day, duration, recoveryBand, time, weight } from '../lib/format';
+  import { day, duration, recoveryBand, thousands, time, weight } from '../lib/format';
   import { addDays, dateMs, minutesText, rideMeta } from '../lib/rides';
   import { link, router } from '../lib/router.svelte';
   import { fetchTemplates, shapeText } from '../lib/templates';
   import { beginSession, emptySession, endedEarly, sizeText } from '../lib/workout.svelte';
-  import type { LocalSession, RidePlan, Today } from '../lib/types';
+  import type { DaySteps, LocalSession, RidePlan, Today } from '../lib/types';
 
   type Load = 'loading' | 'fresh' | 'stale' | 'none' | 'auth';
 
@@ -96,6 +96,20 @@
   );
   let doneEarly = $derived(!!doneToday && endedEarly(doneToday.progress));
   let hasLoad = $derived(!!ld && ld.ctl > 1);
+  // Late in the evening a session is unlikely: Start leaves the bottom bar
+  // for a quiet link by the plan, so the night's log is the one task.
+  // Watched by the minute: a Today left open at 20:50 still steps back.
+  let hour = $state(new Date().getHours());
+  $effect(() => {
+    const t = setInterval(() => (hour = new Date().getHours()), 60_000);
+    return () => clearInterval(t);
+  });
+  let lateEvening = $derived(hour >= 21);
+  let startInline = $derived(lateEvening && !active && !doneToday);
+  // When Whoop last counted: the time on the day, the weekday too when it
+  // was an earlier day, so an old count doesn't pass for today's.
+  const weekdayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
+  const asOfText = (ms: number) => (localDate(new Date(ms)) === date ? time(ms) : `${weekdayFmt.format(ms)} ${time(ms)}`);
   // A check-in waits as one row after Latest when it's for a workout that
   // ended over a day ago, or one too slight to say much (a walk), so it
   // never takes the morning's first screen. A lifting session always asks.
@@ -108,6 +122,11 @@
     const lifting = a.sport === 'strength' && !!a.session_id;
     return Date.now() - ended > CHECKIN_FRESH_MS || (!lifting && a.tss < CHECKIN_MIN_TSS);
   });
+  // Nothing for the side column: on wide screens the page stays one column
+  // rather than leaving half of it blank.
+  let sideEmpty = $derived(
+    !!today && !hasLoad && !today.steps && today.latest.length === 0 && !(today.checkin && load !== 'stale' && checkInLater),
+  );
   let rateOpen = $state(false);
   let rateBox = $state<HTMLElement>();
   // The row goes as the check-in opens in its place: focus its first answer.
@@ -189,6 +208,14 @@
   {/key}
 {/snippet}
 
+<!-- Steps are activity, not readiness: they sit with training load. The
+     count says how current it is, since it only moves when Whoop syncs. -->
+{#snippet stepsFig(s: DaySteps)}
+  <dl class="steps">
+    <div><dt class="label">Steps</dt><dd><span class="num">{thousands(s.steps)}</span>{#if s.partial}{' '}<span class="unit">{s.as_of ? `by ${asOfText(s.as_of)}` : 'so far'}</span>{/if}</dd></div>
+  </dl>
+{/snippet}
+
 <main class="today">
   <header class="top">
     <span class="wordmark">Domestique</span>
@@ -214,16 +241,16 @@
       <button class="btn" onclick={() => refresh()}>Try again</button>
     </section>
   {:else if today}
-    <div class="cols">
+    <div class="cols" class:single={sideEmpty}>
       <!-- The morning's read, across the page on wide screens: the call,
            then the body's numbers under it. -->
       <div class="lead">
     <!-- The call for the day, painted in the recovery colour like a race
          graphic: the date and score, then the verdict beside the score. -->
     <section class="call band-{band ?? 'none'}" aria-labelledby="call-h">
-      <p class="call-k">{day(new Date())} · Recovery</p>
+      <p class="call-k">{day(new Date())}<span class="call-k-what">{' · Recovery'}</span></p>
       {#if today.recovery && band}
-        <p class="num call-pct">{today.recovery.score}<span class="pct">%</span><span class="visually-hidden"> ({band})</span></p>
+        <p class="num call-pct">{today.recovery.score}<span class="pct">%</span><span class="visually-hidden"> ({band === 'yellow' ? 'amber' : band})</span></p>
       {:else}
         <p class="call-none">Not scored yet</p>
       {/if}
@@ -235,12 +262,12 @@
     <section class="body" aria-label="Recovery and sleep">
       <dl class="vitals">
         {#if today.recovery}
-          <div><dt class="label">HRV</dt><dd><span class="num">{today.recovery.hrv_ms}</span><span class="unit">ms</span></dd></div>
-          <div><dt class="label">Resting</dt><dd><span class="num">{today.recovery.resting_hr}</span><span class="unit">bpm</span></dd></div>
+          <div><dt class="label">HRV</dt><dd><span class="num">{Math.round(today.recovery.hrv_ms)}</span> <span class="unit">ms</span></dd></div>
+          <div><dt class="label">Resting</dt><dd><span class="num">{today.recovery.resting_hr}</span> <span class="unit">bpm</span></dd></div>
         {/if}
         {#if today.sleep}
           <!-- The way into the Sleep screen: the number itself, with a chevron. -->
-          <div class="sleep"><dt class="label">Sleep</dt><dd><a class="to-sleep" href="/sleep" use:link aria-label={`Sleep ${sleepText(today.sleep.asleep_s)}${today.sleep.performance != null ? `, ${today.sleep.performance}% of need` : ''}: open sleep`}><span class="num">{sleepText(today.sleep.asleep_s)}</span>{#if today.sleep.performance != null}<span class="unit">{today.sleep.performance}%</span>{/if}<ChevronRight size={18} aria-hidden="true" /></a></dd></div>
+          <div class="sleep"><dt class="label">Sleep</dt><dd><a class="to-sleep" href="/sleep" use:link aria-label={`Sleep ${sleepText(today.sleep.asleep_s)}${today.sleep.performance != null ? `, ${today.sleep.performance}% of need` : ''}: open sleep`}><span class="num">{sleepText(today.sleep.asleep_s)}</span>{#if today.sleep.performance != null}<span class="unit sleep-pct">{today.sleep.performance}%</span>{/if}<ChevronRight size={18} aria-hidden="true" /></a></dd></div>
         {/if}
       </dl>
     </section>
@@ -252,7 +279,9 @@
       <section class="plan" aria-labelledby="plan-h">
         <div class="plan-head">
           <h2 id="plan-h" class="plan-name">{plan.name}</h2>
-          <a class="more" href="/workouts" use:link aria-label="Change today's workout">Change</a>
+          <span class="plan-acts">
+            <a class="more" href="/workouts" use:link aria-label="Change today's workout">Change</a>
+          </span>
         </div>
         <p class="mono plan-meta">{shapeText(plan.exercises)} · {sizeText(plan.exercises)}</p>
         {#if (today.ease || today.eased) && !doneToday}
@@ -264,7 +293,7 @@
             <li>
               <span class="ex-name">{ex.name}</span>
               <span class="ex-count">{s.count}</span>
-              <span class="ex-kg"><span class="num">{s.load}</span>{#if !s.bw}<span class="unit">kg</span>{/if}</span>
+              <span class="ex-kg"><span class="num">{s.load}</span>{#if !s.bw}{' '}<span class="unit">kg</span>{/if}</span>
               {#if ex.change}
                 <span class="ex-change" class:up={ex.change.startsWith('Up')}>{ex.change}</span>
               {:else if ex.notes}
@@ -273,6 +302,7 @@
             </li>
           {/each}
         </ol>
+        {#if startInline}<button class="btn start-inline" onclick={start} disabled={starting}>Start {plan.name}</button>{/if}
       </section>
     {:else if !ride}
       <section class="plan empty-plan" aria-labelledby="plan-h">
@@ -286,12 +316,11 @@
     {/if}
     {#if ride}
       <section class="plan ride" aria-labelledby="ride-h">
-        <p class="kicker">Ride</p>
         <div class="plan-head">
           <h2 id="ride-h" class="plan-name">{ride.name}</h2>
           <button class="more" onclick={() => rideSheet?.open(ride)} aria-label="Change today's ride">Change</button>
         </div>
-        <p class="mono plan-meta">{rideMeta(ride)}</p>
+        <p class="mono plan-meta"><span class="sport-tag">Ride</span>{' '}{rideMeta(ride)}</p>
         {#if ride.done}
           <a class="ride-done" href={`/activity/${ride.done.id}`} use:link>
             <span class="tick" aria-hidden="true">✓</span>
@@ -319,7 +348,7 @@
 
     {#if upcoming.length}
     <section class="rides" aria-labelledby="rides-h">
-      <h2 id="rides-h" class="sec-h">Rides coming up <button class="more" onclick={() => rideSheet?.open(undefined, ride ? addDays(date, 1) : date)}>Plan a ride</button></h2>
+      <div class="sec-h"><h2 id="rides-h">Rides coming up</h2><button class="more" onclick={() => rideSheet?.open(undefined, ride ? addDays(date, 1) : date)}>Plan a ride</button></div>
         <ul class="ride-list">
           {#each upcoming as p (p.date)}
             <li>
@@ -343,7 +372,7 @@
 
     {#if hasLoad && ld}
       <section class="form" aria-labelledby="form-h">
-        <h2 id="form-h" class="sec-h">Training load <a class="more" href="/trends" use:link>Trends <ChevronRight size={16} aria-hidden="true" /></a></h2>
+        <div class="sec-h"><h2 id="form-h">Training load</h2><a class="more" href="/trends" use:link>Trends <ChevronRight size={16} aria-hidden="true" /></a></div>
         <dl class="figs">
           <div><dt class="label">Fitness</dt><dd><span class="num">{Math.round(ld.ctl)}</span>{#if today.ramp_ctl}<span class="unit">{today.ramp_ctl > 0 ? '+' : ''}{today.ramp_ctl} in 7 days</span>{/if}</dd></div>
           <div><dt class="label">Fatigue</dt><dd><span class="num">{Math.round(ld.atl)}</span></dd></div>
@@ -364,17 +393,20 @@
           {/each}
           <p class="mono wsum"><span class="label">Week</span><span class="num">{Math.round(weekTSS)}</span>TSS · {weekHours.toFixed(1)} h</p>
         </div>
-        <p class="legend small">
+        {#if weekTSS > 0}<p class="legend small">
           <span><span class="lk seg-ride" aria-hidden="true"></span>Rides</span>
           <span><span class="lk seg-strength" aria-hidden="true"></span>Strength</span>
           <span><span class="lk seg-other" aria-hidden="true"></span>Other</span>
-        </p>
+        </p>{/if}
+        {#if today.steps}{@render stepsFig(today.steps)}{/if}
       </section>
+    {:else if today.steps}
+      <section class="form" aria-label="Steps">{@render stepsFig(today.steps)}</section>
     {/if}
 
     {#if today.latest.length > 0}
       <section class="recent" aria-labelledby="recent-h">
-        <h2 id="recent-h" class="sec-h">Latest <a class="more" href="/activities" use:link>All activities <ChevronRight size={16} aria-hidden="true" /></a></h2>
+        <div class="sec-h"><h2 id="recent-h">Latest</h2><a class="more" href="/activities" use:link>All activities <ChevronRight size={16} aria-hidden="true" /></a></div>
         {#each today.latest.slice(0, 3) as a (a.id)}
           <ActivityRow {a} />
         {/each}
@@ -401,19 +433,19 @@
 <RideSheet bind:this={rideSheet} {planned} onsaved={rideSaved} />
 
 {#if active}
-  <ActionBar column>
+  <ActionBar column single={sideEmpty}>
     <a class="btn btn-primary" href={`/session/${active.id}`} use:link>
       <!-- An AMRAP circuit always has a round lined up: its total is no total. -->
       Resume {active.name} · set {active.plan.some((e) => e.circuit && e.amrap) ? activeDone + 1 : `${Math.min(activeDone + 1, totalOf(active))} of ${totalOf(active)}`}
     </a>
   </ActionBar>
 {:else if plan && doneToday}
-  <ActionBar column>
+  <ActionBar column single={sideEmpty}>
     <a class="btn btn-primary" href={`/session/${doneToday.id}/summary`} use:link>{plan.name} {doneEarly ? 'ended early' : 'done'} · View summary</a>
     <button class="btn btn-quiet again" onclick={start} disabled={starting}>Start {plan.name} again</button>
   </ActionBar>
-{:else if plan}
-  <ActionBar column>
+{:else if plan && !startInline}
+  <ActionBar column single={sideEmpty}>
     <button class="btn btn-primary" onclick={start} disabled={starting}>Start {plan.name}</button>
   </ActionBar>
 {/if}
@@ -455,8 +487,8 @@
   .small {
     font-size: var(--size-small);
   }
+  /* The space before a unit is a real one, so it's read aloud too. */
   .unit {
-    margin-left: 0.25rem;
     font-size: var(--size-label);
     color: var(--text-muted);
   }
@@ -480,6 +512,15 @@
     .col-main > :global(:first-child),
     .col-side > :global(:first-child) {
       margin-top: var(--space-5);
+    }
+    /* Nothing beside the plan: one column, at a list's width. */
+    .cols.single {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* The side column still holds the gear reminder, under the plan. */
+    .cols.single .col-main,
+    .cols.single .col-side {
+      max-width: var(--page-list);
     }
     /* The whole width: the verdict and its reason sit beside the score. */
     .call {
@@ -516,6 +557,19 @@
   .band-red {
     background: var(--rec-red);
     color: var(--on-color);
+  }
+  /* Under 360px the date alone (the score already says it's recovery), and
+     a smaller score and verdict, so the slab leaves room for the plan. */
+  @media (max-width: 359px) {
+    .call-k-what {
+      display: none;
+    }
+    .call .call-pct {
+      font-size: calc(var(--size-live) * 0.75);
+    }
+    .call .call-title {
+      font-size: var(--size-lead);
+    }
   }
   .call-k {
     grid-area: k;
@@ -570,7 +624,8 @@
   }
   .vitals {
     display: flex;
-    gap: var(--space-5);
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
     margin: 0 0 var(--space-2);
   }
   .vitals div {
@@ -584,6 +639,22 @@
   .vitals .num {
     font-size: var(--size-heading);
   }
+  /* Wide: the body's numbers spread over the plan's column, not bunched in
+     a corner under a slab that spans the page. */
+  @media (min-width: 768px) {
+    .body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      column-gap: var(--space-7);
+    }
+    .cols.single .body {
+      grid-template-columns: minmax(0, var(--page-list));
+    }
+    .vitals {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
   /* The figure is the link: 44px tall, the chevron says it goes somewhere. */
   .to-sleep {
     display: inline-flex;
@@ -592,6 +663,9 @@
     margin: calc(var(--space-2) * -1) 0;
     color: inherit;
     text-decoration: none;
+  }
+  .sleep-pct {
+    margin-left: 0.25rem;
   }
   .to-sleep :global(svg) {
     margin-left: var(--space-1);
@@ -647,11 +721,32 @@
     display: grid;
     gap: var(--space-1);
   }
+  /* Stat size, per the stat grid: load is context, so it stays under the
+     verdict's score and no bigger than it needs to be. */
   .figs .num {
-    font-size: var(--size-target);
+    font-size: var(--size-stat);
   }
-  .figs .unit {
+  .steps {
+    margin: var(--space-4) 0 0;
+    padding-top: var(--space-3);
+    border-top: var(--rule-w) solid var(--line);
+  }
+  .steps div {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .steps dd {
     margin: 0;
+    white-space: nowrap;
+  }
+  .steps .num {
+    font-size: var(--size-heading);
+  }
+  /* With no training load to sit under, steps lead their own block. */
+  .form > .steps:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
   .week {
     display: grid;
@@ -785,7 +880,7 @@
     color: var(--text-muted);
   }
   .ex-change.up::before {
-    content: '▲ ';
+    content: '▲ ' / '';
     color: var(--text);
     font-size: 0.7em;
   }
@@ -798,12 +893,31 @@
   .picks .pick {
     margin-top: 0;
   }
-  .kicker {
+  /* The sport, painted like a team-car door panel, as on an activity. */
+  .sport-tag {
+    display: inline-block;
+    margin-right: var(--space-1); /* plus the real space after it */
+    padding: 0.0625rem 0.4375rem;
+    border-radius: var(--radius-s);
+    font-family: var(--font-ui);
     font-size: var(--size-label);
     font-weight: 700;
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-    color: var(--sport-ride);
+    letter-spacing: 0.02em;
+    color: var(--on-sport);
+    background: var(--sport-ride);
+    vertical-align: 0.0625rem;
+  }
+  .plan-acts {
+    display: inline-flex;
+    gap: var(--space-4);
+  }
+  /* The evening's Start: in the plan, outlined, away from Change. */
+  .start-inline {
+    width: 100%;
+    margin-top: var(--space-3);
+  }
+  .sec-h h2 {
+    font-size: inherit;
   }
   .ride-done {
     display: flex;

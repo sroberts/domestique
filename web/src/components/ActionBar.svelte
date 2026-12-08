@@ -3,20 +3,23 @@
   import { router } from '../lib/router.svelte';
   /** column: on wide screens, sit under the main column of a two-column page
    * (Today) instead of straddling the gap between them. */
+  /** single: with column, the page has dropped to one column (nothing for
+   * its side), so the bar matches that column's width. */
   /** session: match the live session's tablet scale. */
   /** label: the landmark's name, so a screen reader can jump to the action. */
   let {
     children,
     column = false,
+    single = false,
     session = false,
     label = 'Actions',
-  }: { children: Snippet; column?: boolean; session?: boolean; label?: string } = $props();
+  }: { children: Snippet; column?: boolean; single?: boolean; session?: boolean; label?: string } = $props();
 </script>
 
 <!-- The one action for this state, in the bottom thumb zone. -->
 <div class="spacer" class:tabs={router.chrome} class:session aria-hidden="true"></div>
 <section class="bar" class:tabs={router.chrome} aria-label={label}>
-  <div class="inner" class:column class:session><div class="stack">{@render children()}</div></div>
+  <div class="inner" class:column class:single class:session><div class="stack">{@render children()}</div></div>
 </section>
 
 <style>
@@ -65,6 +68,9 @@
       display: grid;
       grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
       column-gap: var(--space-7);
+    }
+    .inner.column.single {
+      grid-template-columns: minmax(0, var(--page-list));
     }
   }
 </style>

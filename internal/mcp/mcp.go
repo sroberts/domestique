@@ -81,7 +81,7 @@ var readOnly = map[string]any{"readOnlyHint": true}
 var tools = []tool{
 	{
 		Name: "get_today",
-		Description: "Today at a glance: morning recovery (Whoop), last night's sleep, training form (fitness/fatigue/form), " +
+		Description: "Today at a glance: morning recovery (Whoop), last night's sleep, steps so far (Whoop, all day, not only workouts), training form (fitness/fatigue/form), " +
 			"this week's load by day, the planned strength session with today's prescribed weights, the planned ride, a readiness call, " +
 			"and checkin: a recent workout the athlete hasn't said how it went (ask with save_checkin).",
 		InputSchema: obj(map[string]any{"date": str("Local date YYYY-MM-DD; defaults to today")}),
@@ -172,8 +172,10 @@ var tools = []tool{
 		},
 	},
 	{
-		Name:        "get_recovery",
-		Description: "Whoop morning recovery (score, HRV, resting HR) and sleep (time asleep, sleep performance) by day.",
+		Name: "get_recovery",
+		Description: "Whoop morning recovery (score, HRV, resting HR), sleep (time asleep, sleep performance) and daily steps by day. " +
+			"Steps count the whole day, not only workouts; a day's total runs from falling asleep the night before to falling asleep that night, " +
+			"and partial: true marks a day still being counted.",
 		InputSchema: obj(map[string]any{"days": num("Days of history (default 14, max 365)")}),
 		Annotations: readOnly,
 		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {
