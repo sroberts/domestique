@@ -239,16 +239,19 @@
       dialog?.close();
       const e = w!.endable!;
       await w!.endCircuit();
-      ended = `${circuitName(e.circuit)} ended after ${roundsText(e.rounds)}.`;
-      announce = `${ended} Undo is offered until the next set starts.`;
+      ended = `${circuitName(e.circuit)} ended.`;
+      announce = `${circuitName(e.circuit)} ended after ${roundsText(e.rounds)}. Undo is offered until the next set starts.`;
     });
   /** What the last End circuit did, shown with its undo. */
   let ended = $state('');
   const undoEnd = () =>
     act(async () => {
       await w!.undoEndCircuit();
-      announce = `${ended.replace(/ ended .*/, '')} is back on.`;
+      announce = `${ended.replace(/ ended\.$/, '')} is back on.`;
       ended = '';
+      // The Undo row is gone: focus goes to the way back out again.
+      await tick();
+      document.querySelector<HTMLElement>('.end-circuit')?.focus();
     });
   // Between rounds (resting before the next one starts), ending is offered
   // in place, not only from End.
@@ -507,7 +510,7 @@
     {#if w.unended && ended}
       <!-- Ending is one tap: it can be taken back until the next set starts. -->
       <section class="undo-end" aria-label="Circuit ended">
-        <p>{ended}</p>
+        <p>{ended} <span class="muted">Until the next set starts.</span></p>
         <button class="btn btn-quiet undo-btn" onclick={undoEnd} disabled={busy}>Undo</button>
       </section>
     {/if}
@@ -522,6 +525,10 @@
 
     {#if c.phase === 'rest' && slot && target}
       <section class="next" aria-label="Next set">
+        {#if slot.circuit?.amrap && betweenRounds}
+          <!-- The AMRAP's score so far, where the call to go again is made. -->
+          <p class="amrap-done"><span class="label">Rounds done</span> <span class="num">{slot.setIndex}</span></p>
+        {/if}
         <p class="label">Next</p>
         {#if newExercise}
           <p class="next-main">{slot.exercise.name}</p>
@@ -979,6 +986,15 @@
     margin-left: 0;
     width: 100%;
     min-height: var(--tap-min);
+  }
+  .amrap-done {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .amrap-done .num {
+    font-size: var(--size-stat);
   }
   .undo-end {
     display: flex;

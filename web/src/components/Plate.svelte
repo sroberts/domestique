@@ -17,8 +17,9 @@
   <span class="plate num" class:active aria-hidden="true">{n}</span>
   <!-- Circuits say "rounds" so the plate never reads as the exercise count. -->
   {#if of === null}
-    <!-- No total to count to: beside the round under way, the rounds done. -->
-    <span class="num total" aria-hidden="true">AMRAP · {n - 1} done</span>
+    <!-- No total to count to: AMRAP stands where "of 4" would. The rounds
+         done show on the rest screen, where the go-again call is made. -->
+    <span class="num total amrap" aria-hidden="true">AMRAP</span>
   {:else}
     <span class="num total" aria-hidden="true">of {of}{unit === 'Round' ? (of === 1 ? ' round' : ' rounds') : ''}</span>
   {/if}
@@ -58,6 +59,9 @@
     background-color: var(--signal);
     color: var(--on-signal);
     box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--signal-mark-data);
+  }
+  .total.amrap {
+    white-space: nowrap;
   }
   .total {
     font-size: var(--size-target);
