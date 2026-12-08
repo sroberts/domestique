@@ -45,7 +45,12 @@ func (a *API) getRecovery(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"recovery": rec, "sleep": sl})
+	steps, err := a.Store.StepsRange(r.Context(), from, to)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"recovery": rec, "sleep": sl, "steps": steps})
 }
 
 // Badge is a compact description of one source, for list rows.

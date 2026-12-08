@@ -243,6 +243,9 @@ func (a *API) placeLateSet(ctx context.Context, s *store.Set, into string) error
 			next = max(next, x.SetIndex+1)
 		}
 	}
+	if next > store.MaxSetIndex {
+		return refusal("the session this was merged into has no room for another " + s.ExerciseName + " set")
+	}
 	s.SessionID, s.ExerciseIndex, s.SetIndex = into, idx, next
 	if len(sess.Plan[idx].Sets) <= next {
 		for len(sess.Plan[idx].Sets) <= next {

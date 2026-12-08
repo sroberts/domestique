@@ -53,6 +53,8 @@
       }
     });
   }
+  // "2 pm" stays together when a label wraps in a narrow chip.
+  const nbTime = (s: string) => s.replace(/(\d) (am|pm)\b/g, '$1\u00a0$2');
   const toggle = (k: string) => save(ev!.items.includes(k) ? ev!.items.filter((x) => x !== k) : [...ev!.items, k]);
   /** What's on record for the evening, in words. */
   let saved = $derived(
@@ -72,7 +74,7 @@
     <p class="small muted">Anything that might touch your sleep. Tap what applies.</p>
     <div class="chips">
       {#each ev.choices as c (c.key)}
-        <button type="button" class="chip" aria-pressed={ev.items.includes(c.key)} onclick={() => toggle(c.key)}>{#if ev.items.includes(c.key)}<Check size={16} aria-hidden="true" />{/if}{c.label}</button>
+        <button type="button" class="chip" aria-pressed={ev.items.includes(c.key)} onclick={() => toggle(c.key)}>{#if ev.items.includes(c.key)}<Check size={16} aria-hidden="true" />{/if}{nbTime(c.label)}</button>
       {/each}
     </div>
     <!-- Off while anything is ticked: one stray tap mustn't wipe the evening. -->
@@ -110,6 +112,9 @@
   .chips {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Every row as tall as the tallest: a label that wraps ("Caffeine after
+       2 pm" in a third of the column) doesn't leave its row taller. */
+    grid-auto-rows: 1fr;
     gap: var(--space-1);
     margin-top: var(--space-1);
   }

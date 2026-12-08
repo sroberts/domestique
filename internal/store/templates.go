@@ -13,11 +13,19 @@ const (
 	MaxTemplateName = 80
 	MaxExercises    = 30
 	MaxSetsPerLift  = 20
-	MaxNotes        = 500
-	MaxRestSeconds  = 900
-	MaxReps         = 100
-	MaxWeightKg     = 1000
-	WeightStepKg    = 0.25
+	// MaxSetIndex and MaxExerciseIndex bound a logged set's place in its
+	// session. Plans grow to fit the sets on them, so an unbounded index
+	// would let one request make the server allocate without limit. A
+	// session can run past a template's sets (rounds added in the session,
+	// sessions merged), so these sit well above MaxSetsPerLift and
+	// MaxExercises.
+	MaxSetIndex      = 99
+	MaxExerciseIndex = 99
+	MaxNotes         = 500
+	MaxRestSeconds   = 900
+	MaxReps          = 100
+	MaxWeightKg      = 1000
+	WeightStepKg     = 0.25
 )
 
 var (
