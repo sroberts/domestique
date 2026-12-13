@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Domestique: a self-hosted training log for a cyclist who lifts</title>
+  <meta name="description" content="Domestique keeps every ride, lift and night's sleep on your own computer. It imports Whoop, Wahoo, Zwift and Strava, merges duplicate recordings, logs gym sets live, and serves it all over REST and MCP.">
+  <link rel="canonical" href="https://sroberts.github.io/domestique/">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Domestique">
+  <meta property="og:description" content="Keeps every ride, lift and night's sleep on your own computer. Self-hosted, with REST and MCP.">
+  <meta property="og:url" content="https://sroberts.github.io/domestique/">
+  <meta property="og:image" content="https://sroberts.github.io/domestique/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Domestique wordmark beside three phone screens: Today's recovery call, a live set, and heart rate by set.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Domestique">
+  <meta name="twitter:description" content="Keeps every ride, lift and night's sleep on your own computer. Self-hosted, with REST and MCP.">
+  <meta name="twitter:image" content="https://sroberts.github.io/domestique/assets/og-image.png">
+
+  <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top__row">
+      <a class="wordmark" href="./" aria-label="Domestique home">Domestique</a>
+      <nav aria-label="Page">
+        <ul class="nav">
+          <li><a href="#different">How it works</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#start">Get started</a></li>
+          <li><a href="https://github.com/sroberts/domestique">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="pitch">
+      <div class="wrap hero__grid">
+        <div class="hero__text">
+          <p class="meta">v0.16.0 · self-hosted · Go + Svelte PWA</p>
+          <h1 id="pitch">Keeps every ride, lift and night's sleep on your own computer.</h1>
+          <p class="lede">Domestique is a training log for one athlete: a cyclist who also lifts. It pulls rides and recovery from Wahoo, Whoop, Zwift and a Strava archive, folds duplicate recordings into one workout, logs gym sets live from your phone, and hands all of it to Claude over MCP.</p>
+          <div class="actions">
+            <a class="btn btn--primary" href="#start">Get started</a>
+            <a class="btn" href="https://github.com/sroberts/domestique">View the source</a>
+          </div>
+        </div>
+        <figure class="phone hero__phone">
+          <img src="assets/today.png" width="390" height="844" alt="Domestique's Today screen. An amber slab reads: Recovery 49%, train, but hold the weights. Below it, HRV 67 ms, resting heart rate 55 bpm, and the planned Upper A session with weights held at last time's because recovery is low.">
+          <figcaption>Today, with demo data.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="problem" aria-labelledby="problem-h">
+      <div class="wrap narrow">
+        <h2 id="problem-h" class="label">The problem</h2>
+        <p class="big">Ride with a Wahoo head unit and a Whoop strap and the same hour shows up twice, three times if Zwift was running. Recovery lives in one app, power in another, years of history in Strava. Nothing records the sets you do in the gym, so the heart rate from a hard squat session has no sets to belong to.</p>
+        <p>Domestique fetches all of it onto a computer you own, does the reconciling, and keeps the raw files. Like the rider it's named for, it does the unglamorous work so you only have to train.</p>
+      </div>
+    </section>
+
+    <section id="different" class="different" aria-labelledby="different-h">
+      <div class="wrap">
+        <h2 id="different-h">How it works</h2>
+
+        <ol class="points">
+          <li class="point">
+            <span class="plate" aria-hidden="true">1</span>
+            <div class="point__body">
+              <h3>One workout, however many devices recorded it</h3>
+              <p>Recordings whose times overlap by at least 80% of the shorter one are matched. Where they only partly coincide, heart-rate correlation decides. The merged ride takes power and heart rate from the Wahoo (a chest strap beats a wrist band), the route from Zwift, and strain from Whoop. Every source record stays, and every raw file is kept on disk unmodified, named by its SHA-256.</p>
+              <p class="src"><a href="https://github.com/sroberts/domestique/blob/main/internal/ingest/merge.go">internal/ingest/merge.go</a></p>
+            </div>
+          </li>
+
+          <li class="point point--figure">
+            <span class="plate" aria-hidden="true">2</span>
+            <div class="point__body">
+              <h3>Heart rate lined up against every set</h3>
+              <p>The phone timestamps each set. Whoop's heart rate arrives later, on another clock. Domestique measures the phone's clock offset on every API round trip, then slides the heart-rate curve up to two minutes either way to where it best fits the sets you logged. It applies the shift only when the fit is strong and clearly beats every other shift. Otherwise it leaves the data alone and says so.</p>
+              <p class="src"><a href="https://github.com/sroberts/domestique/blob/main/internal/strength/align.go">internal/strength/align.go</a></p>
+            </div>
+            <figure class="phone point__phone">
+              <img src="assets/summary.png" width="390" height="844" loading="lazy" alt="Session summary for Upper A: volume 4,800 kg, 14 sets, peak 160 bpm, strain 9.2. Below, a heart-rate trace with each of the 14 sets marked as a numbered band, grouped by bench press, pull-up, overhead press and chest-supported row, against zones 1 to 4.">
+              <figcaption>Each set as a band over the heart-rate trace. Demo data.</figcaption>
+            </figure>
+          </li>
+
+          <li class="point">
+            <span class="plate" aria-hidden="true">3</span>
+            <div class="point__body">
+              <h3>Built to be read by a coach</h3>
+              <p>An MCP server with 23 tools gives Claude your activities, training load, recovery, sleep, gear and plans, and lets it write templates and plan rides. The app's own Ask screen uses only the read-only tools, and every number in an answer has to appear in what those tools returned. If it doesn't, the answer is retried once, then replaced with “I couldn't answer that from your data without guessing at numbers.”</p>
+              <p class="src"><a href="https://github.com/sroberts/domestique/blob/main/internal/mcp/mcp.go">internal/mcp/mcp.go</a> · <a href="https://github.com/sroberts/domestique/blob/main/internal/coach/ask.go">internal/coach/ask.go</a></p>
+            </div>
+          </li>
+
+          <li class="point">
+            <span class="plate" aria-hidden="true">4</span>
+            <div class="point__body">
+              <h3>A logged set is never lost</h3>
+              <p>The phone app works with no signal. Each set is written to the device the moment you tap it and queued until the server can be reached, so a basement gym is fine. The server is one static Go binary with the app and a pure-Go SQLite built in, listening only on loopback.</p>
+              <p class="src"><a href="https://github.com/sroberts/domestique/blob/main/web/src/lib/sync.svelte.ts">web/src/lib/sync.svelte.ts</a></p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="features" class="features" aria-labelledby="features-h">
+      <div class="wrap">
+        <h2 id="features-h">Features</h2>
+        <div class="features__grid">
+          <div class="group">
+            <h3 class="label">Import</h3>
+            <dl>
+              <dt>Whoop</dt>
+              <dd>Recovery, HRV, resting heart rate, sleep stages, strain and whole-day steps, by webhook within seconds or polled every 30 minutes.</dd>
+              <dt>Wahoo</dt>
+              <dd>Rides from the Wahoo Cloud API, pushed by webhook or polled every 15 minutes.</dd>
+              <dt>Watched folders</dt>
+              <dd>FIT, GPX and TCX files from Zwift's Activities folder, a Dropbox sync folder, or anywhere else files land.</dd>
+              <dt>Strava history</dt>
+              <dd>Import your bulk export once, from the command line or from Settings.</dd>
+            </dl>
+          </div>
+
+          <div class="group">
+            <h3 class="label">Train</h3>
+            <dl>
+              <dt>Live strength log</dt>
+              <dd>One tap to start a set, one to finish it, a rest timer between. Circuits, and AMRAP rounds with an optional time cap.</dd>
+              <dt>A call for the day</dt>
+              <dd>Whoop recovery, read against your own HRV and resting heart rate, becomes a plain call: “Train, but hold the weights.”</dd>
+              <dt>Templates that progress</dt>
+              <dd>Last session's weights fill in. The next increase comes when every set was hit, and waits on a low-recovery day.</dd>
+            </dl>
+            <figure class="phone phone--small">
+              <img src="assets/live-set.png" width="390" height="844" loading="lazy" alt="The live set screen: Bench press, lift 1 of 4. A bone-white plate shows set 1 of 4, the target reads 6 reps at 80 kg in large numerals, and a green Start set button fills the bottom.">
+              <figcaption>A live set, readable from the bench.</figcaption>
+            </figure>
+          </div>
+
+          <div class="group">
+            <h3 class="label">Review</h3>
+            <dl>
+              <dt>One training load</dt>
+              <dd>Fitness, fatigue and form across rides (TSS from power) and lifts (from Whoop strain or heart rate).</dd>
+              <dt>Sleep</dt>
+              <dd>Last night against your need and your usual, the week's sleep debt, and a bedtime worked back from your wake time.</dd>
+              <dt>Gear</dt>
+              <dd>Distance on each bike and every fitted part, and battery use on each sensor.</dd>
+              <dt>Export</dt>
+              <dd>Any activity, session or date range as FIT or CSV, and the raw source files, so nothing is locked in.</dd>
+            </dl>
+          </div>
+        </div>
+
+        <p class="aside">Run it under Outpost with local models and Domestique adds notes in a directeur sportif's voice, workouts parsed from text, and better names for rides called “Afternoon Ride”. Without models, every screen works as before.</p>
+      </div>
+    </section>
+
+    <section id="start" class="start" aria-labelledby="start-h">
+      <div class="wrap narrow">
+        <h2 id="start-h">Get started</h2>
+        <p>Domestique runs as a service under <a href="https://github.com/sroberts/outpost">Outpost</a>, a small Go daemon that supervises local services and gives each one a Tailscale identity.</p>
+
+        <ol class="steps">
+          <li>
+            <h3>Install it with Outpost</h3>
+            <div class="code">
+              <pre><code>outpost add https://github.com/sroberts/domestique</code></pre>
+              <button class="copy" type="button">Copy</button>
+            </div>
+            <p>Then open Settings → Connections in the app to connect Whoop and Wahoo. Updates come with <code>outpost update domestique</code>.</p>
+          </li>
+          <li>
+            <h3>Bring in your Strava history</h3>
+            <div class="code">
+              <pre><code>OUTPOST_STORAGE_DIR=~/.outpost/data/domestique domestique import ~/Downloads/export_123.zip</code></pre>
+              <button class="copy" type="button">Copy</button>
+            </div>
+            <p>It works while the service runs, and takes single files and folders too. Settings → Import does the same from a browser.</p>
+          </li>
+          <li>
+            <h3>Or try it from source, with demo data</h3>
+            <div class="code">
+              <pre><code>git clone https://github.com/sroberts/domestique.git
+cd domestique
+make run</code></pre>
+              <button class="copy" type="button">Copy</button>
+            </div>
+            <p>Builds the app and the binary and serves on <code>127.0.0.1:8099</code> with stand-in Whoop data. Needs Go 1.27 and Node. Claude connects to the MCP server at <code>/mcp</code>.</p>
+          </li>
+        </ol>
+
+        <p>Configuration, secrets and webhooks are in the <a href="https://github.com/sroberts/domestique#readme">README</a>. Apps that build on Domestique's events start from <a href="https://github.com/sroberts/domestique/blob/main/docs/bus.md">docs/bus.md</a>.</p>
+      </div>
+    </section>
+
+    <section class="status" aria-labelledby="status-h">
+      <div class="wrap">
+        <h2 id="status-h" class="visually-hidden">Status</h2>
+        <dl class="status__row">
+          <div><dt>Version</dt><dd><a href="https://github.com/sroberts/domestique/releases">v0.16.0</a></dd></div>
+          <div><dt>Release binary</dt><dd>macOS, Apple silicon</dd></div>
+          <div><dt>Athletes</dt><dd>One per install</dd></div>
+          <div><dt>Stage</dt><dd>Pre-1.0</dd></div>
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__row">
+      <p>Domestique, by <a href="https://github.com/sroberts">Scott J. Roberts</a>. Released under the <a href="https://github.com/sroberts/domestique/blob/main/LICENSE">MIT License</a>.</p>
+      <ul>
+        <li><a href="https://github.com/sroberts/domestique">Repository</a></li>
+        <li><a href="https://github.com/sroberts/domestique/releases">Releases</a></li>
+        <li><a href="https://github.com/sroberts/domestique/issues">Issues</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script>
+    for (const btn of document.querySelectorAll('.copy')) {
+      btn.addEventListener('click', async () => {
+        const text = btn.parentElement.querySelector('code').textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied';
+        } catch {
+          btn.textContent = 'Select and copy';
+        }
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+      });
+    }
+  </script>
+</body>
+</html>

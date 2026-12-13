@@ -1,0 +1,19 @@
+# Domestique
+
+> Keeps every ride, lift and night's sleep on your own computer.
+
+Domestique is a self-hosted training log for one athlete: a cyclist who also lifts. It imports rides and recovery from Wahoo, Whoop, Zwift and a Strava archive, merges duplicate recordings into one workout, logs strength sets live from a phone PWA, and serves everything over REST (`/v1`) and MCP (`/mcp`). It runs as a service under Outpost. Written in Go with an embedded Svelte PWA. MIT licensed.
+
+## Docs
+
+- [README](https://github.com/sroberts/domestique#readme): install, quickstart, interfaces, configuration
+- [MCP server](https://github.com/sroberts/domestique/blob/main/docs/mcp.md): transport, auth and all tools
+- [Connecting Whoop and Wahoo](https://github.com/sroberts/domestique/blob/main/docs/connections.md): secrets, OAuth, webhooks
+- [Running under Outpost](https://github.com/sroberts/domestique/blob/main/docs/outpost.md): event bus and AI models
+- [Heart rate for strength sets](https://github.com/sroberts/domestique/blob/main/docs/strength-hr.md)
+- [Event bus contract](https://github.com/sroberts/domestique/blob/main/docs/bus.md)
+- [Agent instructions](https://github.com/sroberts/domestique/blob/main/AGENTS.md): build, test, layout
+
+## Releases
+
+- [Latest release](https://github.com/sroberts/domestique/releases/latest)
