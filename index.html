@@ -173,10 +173,22 @@
       </div>
     </section>
 
+    <section id="outpost" class="outpost" aria-labelledby="outpost-h">
+      <div class="wrap narrow">
+        <div class="pull">
+          <h2 id="outpost-h" class="label">Runs on Outpost</h2>
+          <p class="pull__lede"><a href="https://sroberts.github.io/outpost/">Outpost</a> is a small Go daemon that runs a handful of your own services on a home machine or small server, without a container stack.</p>
+          <p>You declare each service in a TOML manifest. Outpost keeps it running, restarts it when it fails, backs up its data, and makes it reachable over Tailscale or behind one login. Domestique ships the manifest, so one command installs it.</p>
+          <p>Outpost also gives Domestique what it has no reason to build itself: the login in front of the app and the MCP server, local AI models for its notes, and an event bus that keeps planned workouts in step with your calendar.</p>
+          <p class="pull__links"><a href="https://sroberts.github.io/outpost/">About Outpost</a> · <a href="https://github.com/sroberts/outpost">Source on GitHub</a></p>
+        </div>
+      </div>
+    </section>
+
     <section id="start" class="start" aria-labelledby="start-h">
       <div class="wrap narrow">
         <h2 id="start-h">Get started</h2>
-        <p>Domestique runs as a service under <a href="https://github.com/sroberts/outpost">Outpost</a>, a small Go daemon that supervises local services and gives each one a Tailscale identity.</p>
+        <p>Install <a href="https://sroberts.github.io/outpost/">Outpost</a> first, then add Domestique to it.</p>
 
         <ol class="steps">
           <li>

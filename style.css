@@ -215,6 +215,16 @@ p { margin: 0 0 1rem; }
   color: var(--muted); max-width: 44rem; font-size: 0.9375rem;
 }
 
+/* Outpost pull-out */
+.outpost { padding: clamp(48px, 8vw, 96px) 0 0; }
+.pull {
+  background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--signal);
+  border-radius: 4px; padding: clamp(20px, 4vw, 32px);
+}
+.pull p { margin: 0 0 1rem; }
+.pull__lede { font-size: clamp(1.125rem, 2vw, 1.25rem); line-height: 1.45; color: var(--ink); }
+.pull__links { margin-bottom: 0; font-size: 0.9375rem; color: var(--muted); }
+
 /* Get started */
 .start { padding: clamp(48px, 8vw, 96px) 0; border-bottom: 1px solid var(--line); }
 .steps { list-style: none; counter-reset: step; margin: 2rem 0; padding: 0; }
