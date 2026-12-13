@@ -1,33 +1,117 @@
 # Domestique
 
-Self-hosted workout store for one athlete, supervised by Outpost. Imports rides
-and recovery automatically (Wahoo, Whoop, watched FIT folders, a Strava archive),
-merges duplicate recordings, scores everything on one training-load model, logs
-strength sessions live from a PWA, and serves it all over REST (`/v1`) and MCP
-(`/mcp`).
+Keeps every ride, lift and night's sleep on your own computer.
 
-Whoop sleep is kept in full (stages, need, naps). The Sleep screen, opened
-from last night's sleep on Today or from Trends, shows last night against
-need and your own usual, the last 2–12 weeks of time asleep and bed and wake
-times, the week's sleep debt, and plain medians of how sleep lines up with
-recovery and training (`/v1/sleep/trends`, MCP `get_sleep_trends`). From
-6 pm Today asks about the evening in one tap each (caffeine, alcohol, late
-meal, screens, stress, illness; MCP `save_evening`), and from 4 pm it gives a
-bedtime: your wake time (set per weekday in Settings, or your usual) less
-tonight's estimated need over your usual efficiency (`/v1/bedtime`). The
-estimate is kept and checked against the need Whoop scores next morning.
+Status: pre-1.0 · release binary for macOS on Apple silicon, builds and tests on Linux · MIT
 
-## Run
+[![CI](https://github.com/sroberts/domestique/actions/workflows/ci.yml/badge.svg)](https://github.com/sroberts/domestique/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/sroberts/domestique)](https://github.com/sroberts/domestique/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-    make run                 # builds the PWA and the binary, serves on :8099 with demo data
-    make test                # go test
-    make check               # everything CI runs: gofmt, go mod tidy, vet + golangci-lint,
-                             # tests with a coverage floor, race tests, svelte-check,
-                             # and scripts/conformance.sh against the Outpost service spec
-    make release             # dist/domestique-darwin-arm64 + SHA256SUMS + outpost.toml
-    make help                # every target
+Domestique is a self-hosted training log for one athlete: a cyclist who also lifts. It pulls rides and recovery from Wahoo, Whoop, Zwift and a Strava archive, folds duplicate recordings into one workout, logs gym sets live from your phone, and hands all of it to Claude over MCP.
 
-## Configuration (environment)
+<p>
+  <img src="docs/img/today.png" alt="The Today screen with demo data: readiness call, recovery score, training load and the planned session" width="260">
+  <img src="docs/img/live-set.png" alt="A live strength set: exercise, set number, target reps and weight, and the Start set button" width="260">
+</p>
+
+## Why
+
+Ride with a Wahoo head unit and a Whoop strap and the same hour shows up twice, three times if Zwift was running. Recovery lives in one app, power in another, years of history in Strava. Nothing records the sets you do in the gym, so the heart rate from a hard squat session has no sets to belong to.
+
+- **One workout, however many devices recorded it.** Recordings that overlap by at least 80% are matched, and heart-rate correlation decides partial overlaps. Every source record and raw file is kept. ([internal/ingest/merge.go](internal/ingest/merge.go))
+- **Heart rate lined up against every set.** The phone's clock offset is measured on each request, and the heart-rate curve is shifted to where it best fits the logged sets, only when the fit is clear. ([internal/strength/align.go](internal/strength/align.go))
+- **Built to be read by a coach.** 23 MCP tools give Claude your activities, load, recovery, sleep, gear and plans. ([docs/mcp.md](docs/mcp.md))
+- **A logged set is never lost.** The phone app writes each set to the device and queues it until the server is reachable, so a basement gym with no signal is fine. ([web/src/lib/sync.svelte.ts](web/src/lib/sync.svelte.ts))
+
+## Features
+
+### Import
+- **Whoop:** recovery, HRV, resting heart rate, sleep stages and naps, strain and daily steps, by webhook or polled every 30 minutes.
+- **Wahoo:** rides from the Wahoo Cloud API, by webhook or polled every 15 minutes.
+- **Watched folders:** FIT, GPX and TCX files from Zwift's Activities folder, a Dropbox sync folder, or any folder in `DOMESTIQUE_WATCH_DIRS`.
+- **Strava history:** import your bulk export once, from the command line or Settings → Import.
+
+### Train
+- **Live strength log:** one tap to start a set, one to finish it, a rest timer between. Circuits, and AMRAP rounds with an optional time cap.
+- **A call for the day:** Whoop recovery, read against your own HRV and resting heart rate, becomes a plain call such as "Train, but hold the weights."
+- **Templates that progress:** last session's weights fill in, and the next increase waits for a session where every set was hit.
+
+### Review
+- **One training load:** fitness, fatigue and form across rides (TSS from power) and lifts (from Whoop strain or heart rate).
+- **Sleep:** last night against your need and your usual, the week's sleep debt, an evening log, and a bedtime worked back from your wake time.
+- **Gear and export:** distance on each bike and part; any activity, session or date range as FIT or CSV, plus the raw source files.
+
+Under Outpost with local models, Domestique also writes notes in a directeur sportif's voice, parses workouts from text, and answers questions about your own data. Without models every screen works as before. See [docs/outpost.md](docs/outpost.md).
+
+## Install
+
+Domestique runs as a service under [Outpost](https://github.com/sroberts/outpost), a Go daemon that supervises local services and gives each one a Tailscale identity. Outpost installs the latest release binary and its `outpost.toml` manifest:
+
+```sh
+outpost add https://github.com/sroberts/domestique
+```
+
+Then open Settings → Connections in the app to connect Whoop and Wahoo ([docs/connections.md](docs/connections.md)). Update with `outpost update domestique`.
+
+To build from source you need Go 1.27 and Node with npm:
+
+```sh
+git clone https://github.com/sroberts/domestique.git
+cd domestique
+make build
+```
+
+`make build` builds the PWA, embeds it, and writes `bin/domestique`. `make release` writes the macOS arm64 binary, `SHA256SUMS` and `outpost.toml` to `dist/`.
+
+## Quickstart
+
+Run it from a clone with demo data, no accounts needed:
+
+```sh
+git clone https://github.com/sroberts/domestique.git
+cd domestique
+make run
+```
+
+This serves on `127.0.0.1:8099` with stand-in Whoop data. Open http://127.0.0.1:8099/ for the app, or check the API:
+
+```sh
+curl -s http://127.0.0.1:8099/v1/today
+```
+
+```json
+{"date":"2026-12-13","recovery":{"date":"2026-12-13","score":49,"hrv_ms":67,"resting_hr":55,"source":"demo-whoop"},"sleep":null,"steps":null,"plan":{"id":"upper-a","name":"Upper A", ...
+```
+
+## Usage
+
+| Interface | Start it | Use it for |
+|---|---|---|
+| Server (REST + MCP) | `domestique --port 8099` | REST under `/v1`, MCP at `/mcp`, health at `/up` |
+| CLI | `domestique import <path>` | Load a Strava export, a FIT/GPX/TCX file, or a folder |
+| Web UI (PWA) | open `/` on the server | Log sets live, review rides, sleep, load and gear |
+| MCP | point a client at `<your Domestique address>/mcp` | Let Claude read your training and plan sessions |
+
+### Importing history
+
+```sh
+OUTPOST_STORAGE_DIR=~/.outpost/data/domestique domestique import ~/Downloads/export_123.zip
+```
+
+Works while the service runs. Also accepts single files and folders. Settings → Import does the same from a browser.
+
+### Use with Claude
+
+The MCP server speaks Streamable HTTP at `/mcp`. Under Outpost, the login gateway decides who reaches it. [docs/mcp.md](docs/mcp.md) lists every tool. Example prompts:
+
+- "How did this week's training load compare with last week?"
+- "Plan Upper A for Thursday and a 90-minute endurance ride on Saturday."
+- "How has my sleep lined up with recovery over the last month?"
+
+## Configuration
+
+Domestique reads its configuration from the environment. Outpost sets the `OUTPOST_*` variables, and `outpost.toml` holds the rest.
 
 | Variable | Purpose |
 |---|---|
@@ -42,236 +126,34 @@ estimate is kept and checked against the need Whoop scores next morning.
 | `DOMESTIQUE_TZ` | Athlete's time zone for days and weeks (default: system) |
 | `DOMESTIQUE_MAX_HR` | Fallback max HR until one is detected (default 190) |
 | `DOMESTIQUE_DEMO=1` | Stand-in Whoop data until Whoop is connected |
-| `OUTPOST_AI_URL`, `OUTPOST_AI_TOKEN` | Set by Outpost when the operator has chosen models (service spec §15); see [Outpost's AI models](#outposts-ai-models) |
-| `OUTPOST_BUS_URL`, `OUTPOST_BUS_CREDS`, `OUTPOST_APP` | Set by Outpost when its event bus runs (service spec §19); see [The event bus](#the-event-bus) |
+| `OUTPOST_AI_URL`, `OUTPOST_AI_TOKEN` | Set by Outpost when the operator has chosen models (service spec §15); see [Outpost's AI models](docs/outpost.md#outposts-ai-models) |
+| `OUTPOST_BUS_URL`, `OUTPOST_BUS_CREDS`, `OUTPOST_APP` | Set by Outpost when its event bus runs (service spec §19); see [The event bus](docs/outpost.md#the-event-bus) |
 
-### The event bus
 
-When Outpost runs its event bus, Domestique publishes a **card** for each
-planned ride and strength session: its name, its day, and whether it's done
-(a ride recorded that day, a session finished). A calendar such as Span uses
-cards to show the plan on the time block you book for it, and to keep that
-block on the plan's day. Drag the block to another day in Span and the plan
-moves with it.
+More detail:
 
-Plans keep an id when they move, so the link holds. Move a ride from the ride
-sheet's Day field, a lifting session with `POST /v1/plans/{date}/move`, or
-either with MCP's `move_planned_workout`. The athlete for events, and the
-address card links use, come from the login gateway (or
-`DOMESTIQUE_PUBLIC_URL`), so nothing is sent until the first signed-in
-request. [docs/bus.md](docs/bus.md) is the full contract for apps that build
-against Domestique.
+- [docs/connections.md](docs/connections.md): Whoop and Wahoo secrets, OAuth redirect URIs, and webhooks
+- [docs/outpost.md](docs/outpost.md): the event bus and Outpost's AI models, including `make eval`
+- [docs/strength-hr.md](docs/strength-hr.md): posting heart rate for strength sets, and clock alignment
+- [docs/bus.md](docs/bus.md): the event contract for apps that build on Domestique
 
-### Outpost's AI models
+## Development
 
-When Outpost provides models (`OUTPOST_AI_URL`, `OUTPOST_AI_TOKEN`, service
-spec §15), Domestique uses them as an enhancement. Without them, or while a
-model is down, every screen shows what it showed before. No model call runs
-inside a request: a response carries `pending` while the work runs in the
-background, the app checks again shortly, and results are kept in
-`sync_state`. They're redone only when their facts (or the prompt) change,
-and after a failure the same work waits 15 minutes.
+```sh
+make run      # build the PWA and binary, serve on :8099 with demo data
+make test     # go test
+make check    # everything CI runs: gofmt, go mod tidy, vet + golangci-lint,
+              # tests with a coverage floor, race tests, svelte-check,
+              # and scripts/conformance.sh against the Outpost service spec
+make help     # every target
+```
 
-**The LLM** writes, in a directeur sportif's voice:
-- **Today's readiness call:** a rewording of the rule-based call, leading
-  with what sets the morning apart (recovery against yesterday's, HRV and
-  resting heart rate against your own four-week norm, a short night). The
-  rules still decide the level and the day's weights: Whoop's recovery sets
-  the band, your own norm moves a score near a band's edge, and a high score
-  with HRV at your norm is a day to push.
-- **A note on each workout** (activity page), and **a debrief of each lifting
-  session** (session summary), from their metrics and your own description.
-- **A note on last week** (Trends, and the `get_week_note` MCP tool).
-- **Tags and a lasting fact from your descriptions**, from a fixed list
-  (`ill`, `new gear`, `sore`, `rain`…). Lines apps write themselves (Zwift's
-  route and power-best lines, Whoop's strain sentence) are skipped.
-- **A workout from text** in the editor ("5x5 squat at 100, 3x8 RDL 80").
-  It fills in the draft for you to check, and saves nothing.
-- **Answers about your own data** (Ask, linked from Today and Trends, and
-  `POST /v1/ask`): "how has my threshold moved since June?" The LLM looks
-  things up with the MCP server's read-only tools (today, activities,
-  load, recovery, trends, gear, workouts, the week note), which run through
-  the same handlers as the app; it's never offered a tool that changes
-  anything. Up to 6 rounds, 150 seconds at most, and the last few turns are
-  kept for follow-ups. This one runs inside the request, since there's
-  nothing to show until it's done. Every number in the answer must appear in
-  what the tools returned or in the conversation; otherwise the answer is
-  retried once, then replaced with a plain "couldn't answer without
-  guessing".
-- **An easier session on a hold-back day.** When readiness says hold or ease
-  off and a lift is planned, Today offers a lighter version of the day's
-  prescription: "Use the easier version" or "Keep the plan". It must keep
-  every exercise and only drop sets, reps or weight, and taking it changes
-  that day's plan, never the workout.
-- **A finished workout from text** (Workouts → "Log a finished workout"):
-  "this morning: 3x10 push-ups, squats 5x5 at 80, last set only 3" becomes
-  a draft with the sets as done, the day and the time. You check it, and
-  Save stores it as a finished session like one logged live. Walks, runs
-  and other cardio it mentions are listed as not logged, never invented.
-- **Parts you wrote about fitting** ("new chain on the Tarmac today"),
-  offered on the Gear page as "Add it" or "Dismiss". Only descriptions that
-  name a part are read; each suggestion quotes your words, goes on the bike
-  you named (or the ride's bike), and replaces the part fitted at the time.
-  Nothing changes until you add it, and a part already logged near that date
-  isn't offered.
-- **A better name** for a workout still called "Afternoon Ride", "Zwift" or
-  the like, from its route and your description, on the activity page. "Use
-  this name" renames it in Domestique only (never on Strava), and it stays
-  through merges and rebuilds; "Dismiss" hides the suggestion for good.
+## Status and roadmap
 
-**What keeps coming up** needs no model: a body part (or illness) named in
-your notes on three or more different days in three weeks shows under the
-week note on Trends ("knee, 4 times in 3 weeks"), and the week note may
-mention it.
+Pre-1.0 and used daily by one athlete. One install holds one athlete. Releases ship a macOS Apple silicon binary; the code builds and tests on Linux. [spec.md](spec.md) is the working product spec.
 
-Prose is rejected, and nothing shown, unless it is the expected JSON, short
-enough, free of `!`, and uses only numbers that appear in its facts, with no
-more than a couple of figures beyond small counts.
+## Contributing · Security · License
 
-**The System 1 model** answers typed questions, and Domestique changes data
-only on a confident answer. Each question has its own bar (`coach.Bars`),
-set from `make eval` runs so that no case is acted on wrongly: 0.85 by
-default; 0.9 to merge two recordings; 0.92 to ask "feeling run down?" or to
-call a channel broken; 0.93 to call an entry a stray; 0.94 to count two
-exercise names as one; 0.65 for a ride's type, which is only shown:
-- the sport of a workout labelled "other";
-- whether a ride with no GPS was indoors;
-- whether two overlapping recordings that heart rate kept apart are one
-  workout (they're then merged);
-- whether a hand-typed Strava entry with no file is a stray. A stray is left
-  out of training load, says so on its page, and "It was real: count it"
-  restores it;
-- how hard each lifting set was (easy, working, hard, limit), shown as a word
-  beside the set when the model gives a confidence of at least 0.5;
-- whether the last three mornings look like an illness coming on: resting
-  heart rate up and HRV down against your own 28-day baseline, more than
-  training explains. Today then asks "Feeling run down?", which you can
-  dismiss for the day. It never changes the readiness call.
-- whether a recording's heart rate or power is broken (strap dropouts, a
-  sensor reading cadence, impossible spikes, zeros while pedalling). Go works
-  out the numbers and only asks about channels that already look off. A
-  broken channel is left out of the merged view, zones and load, another
-  recording's is used where there is one, and "It's fine: use it" puts it
-  back;
-- what kind of ride each ride was (endurance, tempo, intervals, race,
-  commute, recovery), shown on the activity and given to the week's note as
-  minutes per type;
-- whether an exercise name you haven't used before is one you already log,
-  written another way ("BB bench" as Bench Press, "RDL" as Romanian
-  Deadlift). A match counts its sets with the older name's, for history,
-  weight progression and PRs; Trends lists each under "Counted together"
-  with an Undo. Variations that train differently (front and back squat,
-  incline and flat bench) are kept apart.
-
-A background sweep asks these about stored workouts after each load
-recalculation, asking each question once per set of facts. The first sweep
-over a long history takes a while on a local model: hundreds of descriptions
-at tens of seconds each.
-
-**Checking a model.** `make eval` puts a fixed set of cases
-(`internal/coach/eval/cases`) to the models and shows, per question, what
-Domestique would do with each answer: hits, misses (not sure enough to act),
-and WRONG actions, plus the lowest bar with no wrong action. Run it whenever
-Outpost's models change. It goes through Outpost when `OUTPOST_AI_URL` and
-`OUTPOST_AI_TOKEN` are set, or straight to Ollama on this machine:
-
-    make eval SYSTEM1=laya
-    make eval SYSTEM1=d1 EVAL_ARGS="-q stray,same -v"
-
-It exits 1 if any answer would be acted on wrongly at today's bars. On
-Laya and d1 (November 2026), no question has a wrong action at its bar.
-Neither model can yet grade set effort reliably, so it mostly stays blank,
-and neither tells sports apart from numbers alone. Only d1 matches exercise
-names written another way; Laya always answers "new exercise", which is
-safe but counts nothing together. System 1 caps a question's length, the
-options offered included, so a refused exercise question is split in
-halves, down to one name a question; once split, only an undisputed match
-with the nearest name counts. A question still too long with one name is
-kept as no answer, so it isn't asked again every sweep.
-
-Zwift's "🗺️ Route in World" line is read into the activity's route without
-any model. Earlier imports are backfilled once at startup.
-
-### Secrets
-
-The easy way: Settings → Connections → **Set up Whoop** (or Wahoo), paste the
-app's client ID and secret, Save. Domestique writes them to
-`OUTPOST_STORAGE_DIR/secrets/` (directory `700`, files `600`), applies them
-without a restart, and never sends the secret back to the browser. Replace or
-Remove from the same place; removing also disconnects. They travel with
-backups of the storage directory, like the OAuth tokens.
-
-Or name the files in the manifest, which takes precedence and locks the
-Settings form. Client secrets are read only from files; the manifest is plaintext and its
-`env` is visible in the process table, so a `DOMESTIQUE_*_CLIENT_SECRET` set
-directly in the environment stops Domestique at start. On the Mac Mini:
-
-    mkdir -p ~/.config/domestique && chmod 700 ~/.config/domestique
-    (umask 077; pbpaste > ~/.config/domestique/whoop-secret)   # copy the secret first
-    (umask 077; pbpaste > ~/.config/domestique/wahoo-secret)
-
-Each file must be non-empty and readable only by you (mode `600`); a
-group- or world-readable file is refused, as ssh refuses a loose key. Client
-IDs aren't secret and go in the manifest. OAuth access and refresh tokens are
-kept in the SQLite database under `OUTPOST_STORAGE_DIR` (mode `600`), are never
-returned by the API, MCP or exports, and are dropped by Settings → Disconnect.
-
-### Webhooks (optional)
-
-Polling always runs (Whoop every 30 minutes, Wahoo every 15). Webhooks bring
-new data within seconds; for Whoop they also pass deletions on, which polling
-can't. Settings → Connections → Webhooks shows what to enter for each.
-
-- **Whoop**: in the developer dashboard add
-  `<your Domestique address>/v1/webhooks/whoop`, model version **v2**.
-  Requests must carry a valid `X-WHOOP-Signature` (HMAC-SHA256 of timestamp +
-  body with the client secret, timestamp within 2 hours). Updates trigger a
-  sync; a deleted workout, sleep or recovery is removed here too.
-- **Wahoo**: in the developer portal turn webhooks on with
-  `<your Domestique address>/v1/webhooks/wahoo` and the webhook token Settings
-  shows (Domestique makes one on first run, kept in
-  `OUTPOST_STORAGE_DIR/secrets/wahoo-webhook-token`; Settings can replace it).
-  Wahoo signs nothing, so a matching token only triggers a Wahoo sync over the
-  authenticated API; the FIT URL in the payload is never fetched.
-- `outpost.toml` lists exactly those two paths in `public_paths`, so the
-  gateway lets the providers' unauthenticated POSTs through; everything else
-  under `/v1/` still needs a login. Bursts are batched into one sync after 10
-  seconds and redeliveries are dropped.
-- Both call from the public internet. A tailnet-only address (`*.ts.net`
-  without Funnel) can't receive them; Outpost doesn't offer Funnel yet, so this
-  needs the gateway reachable at a public hostname. Without that, leave the
-  webhook URLs unset and polling carries on alone.
-
-OAuth redirect URIs to register: `<your Domestique address>/v1/oauth/whoop/callback`
-and `/v1/oauth/wahoo/callback`. Connect from Settings in the app.
-
-## Importing history
-
-    OUTPOST_STORAGE_DIR=~/.outpost/data/domestique domestique import ~/Downloads/export_123.zip
-
-Works while the service runs. Also accepts single files and folders. Settings →
-Import does the same from a browser.
-
-## Heart rate for strength sets
-
-Whoop's API has no heart-rate time series. Post samples to `POST /v1/hr`
-(`{"source":"health","samples":[{"t":<ms or ISO time>,"bpm":123}]}`), e.g. from
-an iOS Shortcut reading Apple Health, and sessions in that window are re-analysed.
-
-### Clock alignment
-
-Sets are timestamped by the phone; heart rate carries the strap's or watch's
-clock. Two corrections line them up before a session is analysed:
-
-1. **Phone clock.** Every `/v1` response carries `X-Server-Time` (ms). The PWA
-   brackets it with the request's round trip, keeps the median of recent quick
-   readings, and sends it as `clock_offset_ms` (server minus phone) with each
-   session upload. The session's activity is placed on true time with it.
-2. **Heart rate source.** The summary predicts the heart rate curve the logged
-   sets should produce and finds the shift (within ±2 minutes) where the recorded
-   curve fits it best. It applies the shift only when the fit is strong and
-   clearly beats any other shift; shifts under 5 s are left alone. The result is
-   in the summary's `alignment` field (`source`: `auto`, `manual` or `none`).
-   Override it with `PUT /v1/sessions/{id}/hr-shift` and `{"shift_ms": 12000}`
-   (positive moves heart rate earlier), or `{"shift_ms": null}` to go back to
-   automatic. The Summary screen's "Adjust" control does the same.
+- Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md).
+- Security: report privately, see [SECURITY.md](SECURITY.md).
+- License: [MIT](LICENSE).
