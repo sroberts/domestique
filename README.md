@@ -15,6 +15,19 @@ Domestique is a self-hosted training log for one athlete: a cyclist who also lif
   <img src="docs/img/live-set.png" alt="A live strength set: exercise, set number, target reps and weight, and the Start set button" width="260">
 </p>
 
+## Contents
+
+- [Why](#why)
+- [Features](#features)
+- [Install](#install)
+- [Quickstart](#quickstart)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Development](#development)
+- [Troubleshooting](#troubleshooting)
+- [Status and roadmap](#status-and-roadmap)
+- [Contributing · Security · License](#contributing--security--license)
+
 ## Why
 
 Ride with a Wahoo head unit and a Whoop strap and the same hour shows up twice, three times if Zwift was running. Recovery lives in one app, power in another, years of history in Strava. Nothing records the sets you do in the gym, so the heart rate from a hard squat session has no sets to belong to.
@@ -147,6 +160,31 @@ make check    # everything CI runs: gofmt, go mod tidy, vet + golangci-lint,
               # and scripts/conformance.sh against the Outpost service spec
 make help     # every target
 ```
+
+## Troubleshooting
+
+**`no port: pass --port or set OUTPOST_PORT`**
+Domestique has no default port. Under Outpost it is set for you; run by hand, pass `--port 8099` or use `make run`.
+
+**`..._CLIENT_SECRET is set in the environment`**
+Client secrets are read only from files. Put the secret in a file, `chmod 600` it, and set `DOMESTIQUE_WHOOP_CLIENT_SECRET_FILE` or `DOMESTIQUE_WAHOO_CLIENT_SECRET_FILE` to its path. Or paste it in Settings → Connections. See [docs/connections.md](docs/connections.md#secrets).
+
+**`... is readable by other users (mode 0644)`**
+The secret file must be readable only by you. Run `chmod 600` on it.
+
+**`421 unknown host: set DOMESTIQUE_ALLOWED_HOSTS`**
+Without the Outpost gateway, Domestique answers only local host names and the one in `DOMESTIQUE_PUBLIC_URL`. Add any other name you reach it at to `DOMESTIQUE_ALLOWED_HOSTS`.
+
+**Whoop or Wahoo webhooks never arrive**
+Both providers call from the public internet, so a tailnet-only `*.ts.net` address can't receive them. Leave the webhook URLs unset; polling still syncs Whoop every 30 minutes and Wahoo every 15.
+
+**A strength session shows "Heart rate arrives when your watch syncs."**
+Whoop's API has no heart-rate time series. Post samples to `POST /v1/hr`, for example from an iOS Shortcut reading Apple Health. See [docs/strength-hr.md](docs/strength-hr.md).
+
+**`make build` fails at `npm ci`**
+The binary embeds the PWA, so building needs Node and npm as well as Go 1.27.
+
+Something else? [Open an issue](https://github.com/sroberts/domestique/issues/new/choose).
 
 ## Status and roadmap
 
