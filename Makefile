@@ -83,10 +83,17 @@ run: build ## Build, then run with demo data on PORT
 dev: ## Vite dev server, proxying /v1 to PORT
 	cd web && npm run dev
 
-# Release asset for the Mac Mini, named so `outpost add` can find it.
-release: web ## Build the darwin/arm64 release asset into ./dist
-	mkdir -p dist
-	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o dist/domestique-darwin-arm64 .
+# Release assets, named <os>-<arch> so `outpost add` picks the one for its
+# machine. The binary is cgo-free, so every platform cross-compiles from here.
+PLATFORMS ?= darwin/arm64 linux/amd64 linux/arm64
+
+release: web ## Build release assets for PLATFORMS into ./dist
+	rm -rf dist && mkdir -p dist
+	@for p in $(PLATFORMS); do \
+		os=$${p%/*}; arch=$${p#*/}; \
+		echo "build $$os/$$arch"; \
+		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o dist/domestique-$$os-$$arch . || exit 1; \
+	done
 	cd dist && shasum -a 256 domestique-* > SHA256SUMS 2>/dev/null || sha256sum domestique-* > SHA256SUMS
 	cp outpost.toml dist/
 

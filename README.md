@@ -2,7 +2,7 @@
 
 Keeps every ride, lift and night's sleep on your own computer.
 
-Status: pre-1.0 · release binary for macOS on Apple silicon, builds and tests on Linux · MIT
+Status: pre-1.0 · release binaries for macOS (Apple silicon) and Linux (amd64, arm64) · MIT
 
 [![CI](https://github.com/sroberts/domestique/actions/workflows/ci.yml/badge.svg)](https://github.com/sroberts/domestique/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/sroberts/domestique)](https://github.com/sroberts/domestique/releases/latest)
@@ -75,7 +75,7 @@ cd domestique
 make build
 ```
 
-`make build` builds the PWA, embeds it, and writes `bin/domestique`. `make release` writes the macOS arm64 binary, `SHA256SUMS` and `outpost.toml` to `dist/`.
+`make build` builds the PWA, embeds it, and writes `bin/domestique`. `make release` writes binaries for macOS arm64, Linux amd64 and Linux arm64, plus `SHA256SUMS` and `outpost.toml`, to `dist/`.
 
 ## Quickstart
 
@@ -188,7 +188,7 @@ Something else? [Open an issue](https://github.com/sroberts/domestique/issues/ne
 
 ## Status and roadmap
 
-Pre-1.0 and used daily by one athlete. One install holds one athlete. Releases ship a macOS Apple silicon binary; the code builds and tests on Linux. [spec.md](spec.md) is the working product spec.
+Pre-1.0 and used daily by one athlete. One install holds one athlete. Releases ship static binaries for macOS on Apple silicon and Linux on amd64 and arm64. [spec.md](spec.md) is the working product spec.
 
 ## Contributing · Security · License
 

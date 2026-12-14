@@ -14,11 +14,13 @@ backups of the storage directory, like the OAuth tokens.
 Or name the files in the manifest, which takes precedence and locks the
 Settings form. Client secrets are read only from files; the manifest is plaintext and its
 `env` is visible in the process table, so a `DOMESTIQUE_*_CLIENT_SECRET` set
-directly in the environment stops Domestique at start. On the Mac Mini:
+directly in the environment stops Domestique at start. On macOS, from the clipboard:
 
     mkdir -p ~/.config/domestique && chmod 700 ~/.config/domestique
     (umask 077; pbpaste > ~/.config/domestique/whoop-secret)   # copy the secret first
     (umask 077; pbpaste > ~/.config/domestique/wahoo-secret)
+
+On Linux, write the files the same way with your editor or `cat > file`, then `chmod 600` them.
 
 Each file must be non-empty and readable only by you (mode `600`); a
 group- or world-readable file is refused, as ssh refuses a loose key. Client
