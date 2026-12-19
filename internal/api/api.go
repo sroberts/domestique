@@ -48,6 +48,9 @@ type API struct {
 	WorldMaps *WorldMaps
 	// Gateway is true when the Outpost login gateway is in front (OUTPOST_AUTH=gateway).
 	Gateway bool
+	// Push is true when Outpost's push service is there to send nudges
+	// (OUTPOST_PUSH_URL and OUTPOST_PUSH_TOKEN).
+	Push bool
 	// background outlives requests (imports); cancelled on shutdown.
 	background context.Context
 	// mergeMu runs one session merge at a time.
@@ -85,6 +88,8 @@ func (a *API) kickRecalc() {
 func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/today", a.today)
 	mux.HandleFunc("GET /v1/me", a.me)
+	mux.HandleFunc("GET /v1/notifications", a.getNotifications)
+	mux.HandleFunc("PUT /v1/notifications", a.putNotifications)
 	a.registerTemplates(mux)
 	mux.HandleFunc("PUT /v1/recovery/{date}", a.putRecovery)
 	mux.HandleFunc("GET /v1/sessions", a.listSessions)

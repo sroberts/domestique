@@ -34,7 +34,9 @@ import (
 	"domestique/internal/ingest"
 	"domestique/internal/load"
 	"domestique/internal/mcp"
+	"domestique/internal/nudge"
 	"domestique/internal/provider"
+	"domestique/internal/push"
 	"domestique/internal/seed"
 	"domestique/internal/store"
 	"domestique/internal/sweep"
@@ -101,11 +103,14 @@ func run() error {
 		busApp = "domestique"
 	}
 
+	// Outpost's push service (service spec §17); unset means no nudges.
+	pushClient := push.FromEnv()
+
 	var ready atomic.Bool
 	gw := auth.FromEnv(log)
 	app := &api.API{MaxHR: maxHR, Log: log, Loc: loc, Uploads: &api.Uploads{}, Providers: map[string]*provider.Client{},
 		WorldMaps: &api.WorldMaps{Dir: filepath.Join(storage, "cache", "worlds")},
-		Gateway:   gw.Enabled}
+		Gateway:   gw.Enabled, Push: pushClient != nil}
 
 	appMux := http.NewServeMux()
 	app.Register(appMux)
@@ -189,6 +194,14 @@ func run() error {
 		if os.Getenv("DOMESTIQUE_DEMO") == "1" {
 			delay := time.Duration(envInt("DOMESTIQUE_DEMO_HR_DELAY", 15)) * time.Second
 			app.Demo = &demo.Demo{Store: s, MaxHR: maxHR, HRDelay: delay}
+		}
+
+		// Phone nudges, once a minute, when Outpost can send them and the
+		// athlete has turned any on in Settings.
+		if pushClient != nil {
+			n := &nudge.Nudger{API: appMux, Store: s, Push: pushClient, Loc: loc, Log: log}
+			workers.Add(1)
+			go func() { defer workers.Done(); n.Run(ctx) }()
 		}
 
 		// Training load is recomputed after imports, debounced so a batch of
@@ -293,7 +306,7 @@ func run() error {
 
 		ready.Store(true)
 		log.Info("ready", "addr", ln.Addr().String(), "storage", storage, "version", version,
-			"gateway", gw.Enabled, "demo", app.Demo != nil, "whoop", whoopCfg.Configured(),
+			"gateway", gw.Enabled, "push", pushClient != nil, "demo", app.Demo != nil, "whoop", whoopCfg.Configured(),
 			"wahoo", wahooCfg.Configured(), "watch", watchDirs, "tz", loc.String(), "bus", busURL != "")
 	}()
 

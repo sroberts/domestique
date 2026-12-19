@@ -8,7 +8,8 @@
   import { restSound, theme } from '../lib/device.svelte';
   import { frame } from '../lib/outpost.svelte';
   import { relDay, time } from '../lib/format';
-  import type { ProviderStatus } from '../lib/types';
+  import type { NotificationSettings, ProviderStatus } from '../lib/types';
+  import { NUDGES, type NudgeKey } from '../lib/nudges';
   import ProviderCredentials from '../components/ProviderCredentials.svelte';
 
   const params = new URLSearchParams(location.search);
@@ -264,8 +265,42 @@
     await loadConnections();
   }
 
+  // Phone nudges, through Outpost's push service.
+  let nudges = $state<NotificationSettings | null>(null);
+  let nudgeMsg = $state('');
+  let savingNudges = $state(false);
+  async function loadNudges() {
+    try {
+      nudges = await getJSON<NotificationSettings>('/v1/notifications');
+    } catch {
+      nudges = null;
+    }
+  }
+  async function saveNudges() {
+    if (!nudges) return;
+    savingNudges = true;
+    nudgeMsg = '';
+    try {
+      const { available: _, ...body } = $state.snapshot(nudges);
+      await putJSON('/v1/notifications', body);
+      await loadNudges();
+      nudgeMsg = 'Saved.';
+    } catch (err) {
+      nudgeMsg = err instanceof AuthError ? 'Sign in again to save.' : `Couldn't save: ${(err as Error).message}`;
+      await loadNudges();
+    } finally {
+      savingNudges = false;
+    }
+  }
+  function toggleNudge(k: NudgeKey) {
+    if (!nudges) return;
+    nudges[k] = !nudges[k];
+    void saveNudges();
+  }
+
   $effect(() => {
     void loadMe();
+    void loadNudges();
     void loadConnections();
     void loadAthlete();
     void loadWake();
@@ -364,6 +399,32 @@
       </form>
     {:else}
       <p class="muted small">Needs a connection to the Mac Mini.</p>
+    {/if}
+  </section>
+
+  <section class="block" aria-labelledby="nudge-h">
+    <h2 id="nudge-h">Phone notifications</h2>
+    {#if !nudges}
+      <p class="muted small">Needs a connection to the Mac Mini.</p>
+    {:else if !nudges.available}
+      <p class="muted small">Notifications go through Outpost, which sends them only with its login gateway on and push set up. Once it is, they can be turned on here.</p>
+    {:else}
+      <p class="muted small">Each is off until you turn it on, and goes at most once a day. Turn notifications on for this device, and allow Domestique, on your Outpost account page.</p>
+      {#each NUDGES as n (n.key)}
+        <div class="pref">
+          <button class="btn" role="switch" aria-checked={nudges[n.key]} aria-describedby={`nudge-${n.key}`} disabled={savingNudges} onclick={() => toggleNudge(n.key)}>
+            {n.label} <span class="sw-state" class:on={nudges[n.key]} aria-hidden="true">{nudges[n.key] ? 'On' : 'Off'}</span>
+          </button>
+          <p id={`nudge-${n.key}`} class="muted small">{n.note}</p>
+          {#if n.key === 'evening' && nudges.evening}
+            <label class="nudge-at">
+              <span class="label">Send at</span>
+              <input class="mono" type="time" min="18:00" max="23:59" bind:value={nudges.evening_at} onchange={() => saveNudges()} />
+            </label>
+          {/if}
+        </div>
+      {/each}
+      {#if nudgeMsg}<p class="small" role="status">{nudgeMsg}</p>{/if}
     {/if}
   </section>
 
@@ -705,6 +766,11 @@
     justify-items: start;
     gap: var(--space-2);
     margin-top: var(--space-3);
+  }
+  .nudge-at {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
   .sw-state {
     margin-left: var(--space-2);

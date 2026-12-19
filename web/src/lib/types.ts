@@ -706,3 +706,15 @@ export interface PendingCheckIn {
   activity: ActivityRow;
   questions: Question[];
 }
+
+/** Phone nudges, sent through Outpost's push service. */
+export interface NotificationSettings {
+  call: boolean;
+  bedtime: boolean;
+  checkin: boolean;
+  evening: boolean;
+  /** "HH:MM", 18:00 to 23:59. */
+  evening_at: string;
+  /** False when Outpost can't send: no gateway, or push not set up. */
+  available: boolean;
+}
