@@ -29,6 +29,22 @@ func (a *API) registerCheckIns(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /v1/activities/{id}/checkin", a.putActivityCheckIn)
 	mux.HandleFunc("GET /v1/sessions/{id}/checkin", a.getSessionCheckIn)
 	mux.HandleFunc("PUT /v1/sessions/{id}/checkin", a.putSessionCheckIn)
+	mux.HandleFunc("GET /v1/checkin/pending", a.getPendingCheckIn)
+}
+
+// getPendingCheckIn is the workout Today would ask about, as on Today, or
+// 204 when there's none. The phone nudge reads it.
+func (a *API) getPendingCheckIn(w http.ResponseWriter, r *http.Request) {
+	p, err := a.pendingCheckIn(r)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if p == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
 }
 
 // checkInResp is a workout's questions, and its check-in if there is one.

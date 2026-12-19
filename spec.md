@@ -155,7 +155,7 @@ Sleep sits beside training, not under it: what Whoop measures overnight, what th
 **Decisions:**
 
 - The Sleep screen measures against the athlete's usual need (Whoop's baseline): the headline, the nightly ticks, the averages and the debt. Whoop's whole need for a night, with its own allowance for recent short nights and training, is a note, so the screen never shows rival "need" figures side by side
-- Nudges are in-app only for now: the target and the evening card on Today. Phone notifications need Web Push (keys, per-device subscriptions, a scheduler, and the gateway letting the push endpoint through), and come later in their own change
+- Nudges start in the app: the target and the evening card on Today. Under Outpost with push set up, the athlete can also turn on phone notifications for the bedtime target and the evening log, beside the day's call and a ride check-in (docs/outpost.md). Outpost holds the Web Push keys and the devices; Domestique only says what to send and when
 - Build order: keep all of Whoop's data and re-sync; the Sleep screen and its REST/MCP; the evening log; the bedtime target
 - Whoop is the only sleep source. Another source would go through the same table, with its own `source`
 

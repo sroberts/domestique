@@ -1,6 +1,6 @@
 # Running under Outpost
 
-What Domestique does with the services Outpost provides: its event bus and its AI models. Neither is required; without them every screen works as before.
+What Domestique does with the services Outpost provides: its event bus, its push notifications and its AI models. None is required; without them every screen works as before.
 
 ## The event bus
 
@@ -18,6 +18,29 @@ address card links use, come from the login gateway (or
 `DOMESTIQUE_PUBLIC_URL`), so nothing is sent until the first signed-in
 request. [docs/bus.md](bus.md) is the full contract for apps that build
 against Domestique.
+
+## Phone notifications
+
+With Outpost's login gateway on and push set up, Outpost starts Domestique
+with `OUTPOST_PUSH_URL` and `OUTPOST_PUSH_TOKEN` (service spec §17), and
+Settings → Phone notifications offers four nudges. Each is off until it's
+turned on, and goes at most once a day (once per ride, for a check-in):
+
+| Nudge | When | Opens |
+|---|---|---|
+| Today's call | Once Whoop has scored the morning's recovery and the call is written, 05:00 to noon | Today |
+| Bedtime | Half an hour before Bed by; not sent once it's an hour past | Today |
+| Ride check-in | 5 minutes to 6 hours after a ride ends, while it has no check-in | the ride |
+| Evening log | At the time set in Settings (21:00 unless changed), if the evening isn't logged | Today |
+
+Lock screens show only the call's one line, the Bed by time and its reason, a
+ride's name, or a prompt: no recovery score or heart rate. Each person turns
+notifications on per device, and allows Domestique, on their Outpost account
+page; Domestique never sees a device. A send that fails is logged and tried
+again next minute when Outpost says to (it isn't up yet, or the hour's 300
+sends are used); nothing waits on it. `GET` and `PUT /v1/notifications` are
+the settings, and `GET /v1/checkin/pending` is the workout the check-in nudge
+asks about.
 
 ## Outpost's AI models
 

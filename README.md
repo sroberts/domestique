@@ -55,7 +55,7 @@ Ride with a Wahoo head unit and a Whoop strap and the same hour shows up twice, 
 - **Sleep:** last night against your need and your usual, the week's sleep debt, an evening log, and a bedtime worked back from your wake time.
 - **Gear and export:** distance on each bike and part; any activity, session or date range as FIT or CSV, plus the raw source files.
 
-Under Outpost with local models, Domestique also writes notes in a directeur sportif's voice, parses workouts from text, and answers questions about your own data. Without models every screen works as before. See [docs/outpost.md](docs/outpost.md).
+Under Outpost with push set up, Domestique can also put the day's call, the bedtime target, a ride check-in and the evening log on your phone, each turned on in Settings. Under Outpost with local models, Domestique also writes notes in a directeur sportif's voice, parses workouts from text, and answers questions about your own data. Without models every screen works as before. See [docs/outpost.md](docs/outpost.md).
 
 ## Install
 
