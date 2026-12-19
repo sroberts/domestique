@@ -212,6 +212,9 @@ type detailResp struct {
 	NameSuggestion *strength.AINote `json:"name_suggestion,omitempty"`
 	// CheckIn is how the athlete said it went, and the questions it gets.
 	CheckIn *checkInResp `json:"checkin,omitempty"`
+	// Planned is the ride planned that day set against this one, when this
+	// is the day's longest ride; see plancheck.go.
+	Planned *planCheck `json:"planned,omitempty"`
 }
 
 // versionResp is one source's own account of a workout, before merging.
@@ -354,6 +357,10 @@ func (a *API) getActivity(w http.ResponseWriter, r *http.Request) {
 		resp.Strength = sum
 	}
 	if only == "" {
+		if err := a.detailPlan(ctx, &resp, ath.MaxHR); err != nil {
+			a.fail(w, r, err)
+			return
+		}
 		if s, err := a.activitySubject(ctx, act); err == nil {
 			if c, err := a.checkInOf(ctx, s); err == nil {
 				resp.CheckIn = &c
@@ -717,10 +724,18 @@ func (a *API) getTrends(w http.ResponseWriter, r *http.Request) {
 	}
 	sortLifts(prs)
 
+	ath := load.Current(ctx, a.Store, a.MaxHR)
+	plans, err := a.Store.RidePlansBetween(ctx, now.AddDate(0, 0, -7*12+1).Format("2006-01-02"), now.Format("2006-01-02"))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"curve_all_time": allTime, "curve_90d": recent, "weeks": weeks, "ftp_history": ftp, "lifts": prs,
 		"durability": durabilityOver(all, now),
-		"athlete":    load.Current(ctx, a.Store, a.MaxHR),
+		"plans":      planOver(plans, all, now, loc, ath.MaxHR),
+		"athlete":    ath,
 	})
 }
 

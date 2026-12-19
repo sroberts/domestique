@@ -1,6 +1,6 @@
 // Planned rides: the words and numbers Today and the plan sheet show. No
 // imports, so Node's test runner can load it.
-import type { RideIntensity, RidePlan } from './types';
+import type { PlanCheck, PlanSpan, RideIntensity, RidePlan } from './types';
 
 export const INTENSITIES: { k: RideIntensity; label: string; hint: string }[] = [
   { k: 'recovery', label: 'Recovery', hint: 'Zone 1, spin the legs' },
@@ -66,4 +66,23 @@ export function formToPlan(f: RideForm, today: string): RidePlan | string {
   if (!Number.isInteger(minutes) || minutes < 10 || minutes > 600) return 'Length is 10 to 600 minutes.';
   if (!Number.isInteger(tss) || tss < 0 || tss > 600) return 'Target TSS is a whole number up to 600, or blank.';
   return { date: f.date, name, kind: f.kind, duration_min: minutes, tss, intensity: f.intensity, notes: f.notes.trim() };
+}
+
+/** "34 min in zone 4", the time a ride spent at the planned intensity. */
+export function zoneText(c: Pick<PlanCheck, 'zone' | 'zone_seconds'>): string {
+  if (!c.zone || c.zone_seconds == null) return '';
+  return `${minutesText(Math.round(c.zone_seconds / 60))} in zone ${c.zone}.`;
+}
+
+/** "5 of 7 planned rides ridden as planned; 1 harder, 1 missed." */
+export function spanLine(s: PlanSpan): string {
+  if (!s.planned) return '';
+  const head = `${s.as_planned} of ${s.planned} planned ${s.planned === 1 ? 'ride' : 'rides'} ridden as planned`;
+  const rest: string[] = [];
+  if (s.harder) rest.push(`${s.harder} harder`);
+  if (s.easier) rest.push(`${s.easier} easier`);
+  if (s.short) rest.push(`${s.short} cut short`);
+  if (s.planned - s.ridden) rest.push(`${s.planned - s.ridden} missed`);
+  if (s.unknown) rest.push(`${s.unknown} with no power or heart rate`);
+  return rest.length ? `${head}; ${rest.join(', ')}.` : `${head}.`;
 }

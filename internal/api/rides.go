@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"domestique/internal/activity"
+	"domestique/internal/load"
 	"domestique/internal/store"
 	"domestique/internal/strength"
 )
@@ -192,6 +194,9 @@ type rideView struct {
 	store.RidePlan
 	// Done is a ride recorded that day, the longest if there were several.
 	Done *ActivityRow `json:"done,omitempty"`
+	// Check is the plan set against Done: how long and how hard it was
+	// ridden; see plancheck.go.
+	Check *planCheck `json:"check,omitempty"`
 	// Ease is how to ride it on a hold-back morning.
 	Ease *rideEase `json:"ease,omitempty"`
 }
@@ -218,19 +223,17 @@ func (a *API) todayRide(r *http.Request, resp *todayResp, day time.Time) error {
 	if err != nil {
 		return err
 	}
-	if len(acts) > 0 {
-		best := acts[0]
-		for _, x := range acts[1:] {
-			if x.ElapsedS > best.ElapsedS {
-				best = x
-			}
-		}
-		rows, err := a.rows(r, []store.Activity{best})
+	if best := longest(acts); best != nil {
+		rows, err := a.rows(r, []store.Activity{*best})
 		if err != nil {
 			return err
 		}
 		v.Done = &rows[0]
 		v.Ease = nil
+		var m activity.Metrics
+		_ = json.Unmarshal(best.Metrics, &m)
+		c := checkPlan(p, *best, m, load.Current(ctx, a.Store, a.MaxHR).MaxHR)
+		v.Check = &c
 	}
 	resp.Ride = v
 	return nil
