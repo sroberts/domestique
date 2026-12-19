@@ -531,6 +531,71 @@ type ftpPoint struct {
 	FTP   int    `json:"ftp"`
 }
 
+// durabilityRide is one endurance ride's durability, for the trend.
+type durabilityRide struct {
+	ActivityID    string  `json:"activity_id"`
+	At            int64   `json:"at"`
+	EF            float64 `json:"ef"`
+	DecouplingPct float64 `json:"decoupling_pct"`
+}
+
+// durabilitySpan is the medians over a run of weeks, with how many rides
+// they come from.
+type durabilitySpan struct {
+	Rides         int      `json:"rides"`
+	EF            *float64 `json:"ef,omitempty"`
+	DecouplingPct *float64 `json:"decoupling_pct,omitempty"`
+}
+
+// durabilityTrend is aerobic durability over the last 12 weeks: each
+// endurance ride, and medians for the last 4 weeks against the 8 before.
+type durabilityTrend struct {
+	Rides  []durabilityRide `json:"rides"`
+	Recent durabilitySpan   `json:"last_4_weeks"`
+	Before durabilitySpan   `json:"weeks_5_to_12"`
+}
+
+// durabilityMaxIF is the hardest a ride can be (intensity factor) and still
+// count as endurance for the trend, so like is compared with like. A ride
+// with no FTP to judge by counts on steadiness alone.
+const durabilityMaxIF = 0.80
+
+func durabilityOver(acts []store.Activity, now time.Time) durabilityTrend {
+	from := now.AddDate(0, 0, -7*12).UnixMilli()
+	split := now.AddDate(0, 0, -7*4).UnixMilli()
+	t := durabilityTrend{Rides: []durabilityRide{}}
+	var recentEF, recentD, beforeEF, beforeD []float64
+	for _, x := range acts {
+		if x.StartAt < from || !activity.IsRide(x.Sport) || x.Intensity > durabilityMaxIF {
+			continue
+		}
+		var m struct {
+			D *activity.Durability `json:"durability"`
+		}
+		if json.Unmarshal(x.Metrics, &m) != nil || m.D == nil {
+			continue
+		}
+		t.Rides = append(t.Rides, durabilityRide{ActivityID: x.ID, At: x.StartAt, EF: m.D.EF, DecouplingPct: m.D.DecouplingPct})
+		if x.StartAt >= split {
+			recentEF, recentD = append(recentEF, m.D.EF), append(recentD, m.D.DecouplingPct)
+		} else {
+			beforeEF, beforeD = append(beforeEF, m.D.EF), append(beforeD, m.D.DecouplingPct)
+		}
+	}
+	sort.Slice(t.Rides, func(i, j int) bool { return t.Rides[i].At < t.Rides[j].At })
+	span := func(ef, d []float64) durabilitySpan {
+		s := durabilitySpan{Rides: len(ef)}
+		if len(ef) > 0 {
+			e, dd := median(ef), median(d)
+			e, dd = math.Round(e*100)/100, math.Round(dd*10)/10
+			s.EF, s.DecouplingPct = &e, &dd
+		}
+		return s
+	}
+	t.Recent, t.Before = span(recentEF, recentD), span(beforeEF, beforeD)
+	return t
+}
+
 func (a *API) getTrends(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	loc := a.loc()
@@ -654,7 +719,8 @@ func (a *API) getTrends(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"curve_all_time": allTime, "curve_90d": recent, "weeks": weeks, "ftp_history": ftp, "lifts": prs,
-		"athlete": load.Current(ctx, a.Store, a.MaxHR),
+		"durability": durabilityOver(all, now),
+		"athlete":    load.Current(ctx, a.Store, a.MaxHR),
 	})
 }
 

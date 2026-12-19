@@ -9,6 +9,7 @@
   import WeekBars from '../components/WeekBars.svelte';
   import { cachedGet, fetchLoad, fetchSleep, fetchTrends } from '../lib/data';
   import { Recheck } from '../lib/recheck';
+  import { compareLine } from '../lib/durability';
   import { day, hm, time } from '../lib/format';
   import { link } from '../lib/router.svelte';
   import type { LiftPR, LoadDay, SleepTrends, Trends, WeekNote } from '../lib/types';
@@ -87,13 +88,15 @@
     return d > 0 ? `up ${d} kg ${since}` : `level ${since}`;
   }
 
-  function spark(h: [number, number][], w = 72, ht = 28): string {
+  /** minSpan is the least range drawn top to bottom, so small changes
+   * (a lift's kilo, an efficiency's hundredth) don't fill the height. */
+  function spark(h: [number, number][], w = 72, ht = 28, minSpan = 1): string {
     if (h.length < 2) return '';
     const vs = h.map((p) => p[1]);
     const lo = Math.min(...vs);
     const hi = Math.max(...vs);
     return h
-      .map((p, i) => `${i ? 'L' : 'M'}${((i / (h.length - 1)) * w).toFixed(1)},${(ht - 2 - ((p[1] - lo) / Math.max(1, hi - lo)) * (ht - 4)).toFixed(1)}`)
+      .map((p, i) => `${i ? 'L' : 'M'}${((i / (h.length - 1)) * w).toFixed(1)},${(ht - 2 - ((p[1] - lo) / Math.max(minSpan, hi - lo)) * (ht - 4)).toFixed(1)}`)
       .join('');
   }
 </script>
@@ -180,6 +183,26 @@
               </li>
             {/each}
           </ul>
+        </section>
+      {/if}
+
+      {#if trends.durability?.rides.length}
+        {@const dur = trends.durability}
+        {@const span = dur.last_4_weeks.rides ? dur.last_4_weeks : dur.weeks_5_to_12}
+        <section class="block" aria-labelledby="dur-h">
+          <h2 id="dur-h" class="block-h">Aerobic durability <span class="muted sub-h">endurance rides, last 12 weeks</span></h2>
+          <div class="sleep-row dur-row">
+            {#if span.ef != null}<span><span class="num">{span.ef.toFixed(2)}</span><span class="unit">efficiency</span></span>{/if}
+            {#if span.decoupling_pct != null}<span><span class="num">{span.decoupling_pct.toFixed(1)}%</span><span class="unit">drift</span></span>{/if}
+            <span class="muted dur-n">{dur.last_4_weeks.rides ? 'last 4 weeks' : 'weeks 5 to 12'}, median of {span.rides} {span.rides === 1 ? 'ride' : 'rides'}</span>
+            {#if dur.rides.length > 1}
+              <svg class="spark dur-spark" width="72" height="28" aria-hidden="true">
+                <path d={spark(dur.rides.map((x) => [x.at, x.ef] as [number, number]), 72, 28, 0.1)} />
+              </svg>
+            {/if}
+          </div>
+          {#if compareLine(dur)}<p class="note">{compareLine(dur)}</p>{/if}
+          <p class="note">Efficiency is normalised power per beat; drift is how far it fell from the first half of a ride to the second. A rising efficiency and a drift under 5% mean the base is building.</p>
         </section>
       {/if}
 
@@ -472,6 +495,13 @@
   }
   .l-change {
     color: var(--text);
+  }
+  .dur-n {
+    font-size: var(--size-small);
+  }
+  .dur-spark {
+    margin-left: auto;
+    align-self: center;
   }
   .spark path {
     fill: none;

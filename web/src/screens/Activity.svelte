@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { driftLine } from '../lib/durability';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import BikePicker from '../components/BikePicker.svelte';
   import CheckIn from '../components/CheckIn.svelte';
@@ -263,6 +264,10 @@
       {#if m.avg_hr > 0}
         <div><dt class="label">Avg HR</dt><dd><span class="num">{m.avg_hr}</span><span class="unit">max {m.max_hr}</span></dd></div>
       {/if}
+      {#if m.durability}
+        <div><dt class="label">Efficiency</dt><dd><span class="num">{m.durability.ef.toFixed(2)}</span><span class="unit">W a beat</span></dd></div>
+        <div><dt class="label">Drift</dt><dd><span class="num">{m.durability.decoupling_pct.toFixed(1)}</span><span class="unit">%</span></dd></div>
+      {/if}
       {#if m.kj > 0}
         <div><dt class="label">Work</dt><dd><span class="num">{thousands(m.kj)}</span><span class="unit">kJ</span></dd></div>
       {/if}
@@ -282,6 +287,7 @@
     {:else}
       <p class="note">{#if d.ride_type}<span class="tag ride-type" title="What kind of ride, by System 1">{d.ride_type}</span> {/if}{loadNote()}</p>
     {/if}
+    {#if m.durability && !d.stray}<p class="note">{driftLine(m.durability)}</p>{/if}
     {#if badLines.length && !d.view}
       <div class="notice stray" role="status">
         <p>{badLines.join('. ')}, so it's left out of load and zones.</p>

@@ -439,6 +439,7 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 // matching rule left apart. It runs once per rule.
 func remerge(ctx context.Context, s *store.Store, ing *ingest.Ingester, log *slog.Logger) {
 	backfillRoutes(ctx, s, ing, log)
+	backfillDurability(ctx, s, ing, log)
 	if v, err := s.SyncState(ctx, "merge:rule"); err == nil && v == ingest.MergeRule {
 		return
 	}
@@ -453,6 +454,25 @@ func remerge(ctx context.Context, s *store.Store, ing *ingest.Ingester, log *slo
 		log.Warn("re-merge", "err", err.Error())
 	}
 	log.Info("re-merged recordings", "rule", ingest.MergeRule, "activities", len(changed))
+}
+
+// backfillDurability reads durability from rides imported before
+// Domestique read it, once per ingest.DurabilityRule.
+func backfillDurability(ctx context.Context, s *store.Store, ing *ingest.Ingester, log *slog.Logger) {
+	if v, err := s.SyncState(ctx, "durability:rule"); err == nil && v == ingest.DurabilityRule {
+		return
+	}
+	n, err := ing.BackfillDurability(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			log.Warn("durability backfill", "err", err.Error())
+		}
+		return
+	}
+	if err := s.SetSyncState(ctx, "durability:rule", ingest.DurabilityRule); err != nil {
+		log.Warn("durability backfill", "err", err.Error())
+	}
+	log.Info("durability read from past rides", "rule", ingest.DurabilityRule, "activities", n)
 }
 
 // backfillRoutes reads Zwift route names out of descriptions imported before
