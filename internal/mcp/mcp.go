@@ -83,7 +83,9 @@ var tools = []tool{
 		Name: "get_today",
 		Description: "Today at a glance: morning recovery (Whoop), last night's sleep, steps so far (Whoop, all day, not only workouts), training form (fitness/fatigue/form), " +
 			"this week's load by day, the planned strength session with today's prescribed weights, the planned ride (once ridden, " +
-			"check says whether it was ridden as planned), a readiness call, " +
+			"check says whether it was ridden as planned), interference (a leg day the day before a planned threshold or " +
+			"VO2 max ride, or a hard ride the day before a planned leg day, with a move to offer through move_planned_workout), " +
+			"a readiness call, " +
 			"and checkin: a recent workout the athlete hasn't said how it went (ask with save_checkin).",
 		InputSchema: obj(map[string]any{"date": str("Local date YYYY-MM-DD; defaults to today")}),
 		Annotations: readOnly,
@@ -119,7 +121,7 @@ var tools = []tool{
 			"hour or so with power and HR, durability: efficiency factor ef, NP per beat, and decoupling_pct, how far " +
 			"power per beat fell from the first half to the second, under 5 reading as durable), power curve against " +
 			"the athlete's prior best, time in power and HR zones, per-source records, and for strength sessions per-set " +
-			"heart rate, peak and recovery. When Outpost provides AI models it also carries a short note on the workout, " +
+			"heart rate, peak and recovery, and muscle_groups: working sets by group (legs, posterior, push, pull, core). When Outpost provides AI models it also carries a short note on the workout, " +
 			"tags and a fact read from the athlete's own descriptions, and per-set effort with a session debrief. " +
 			"checkin is how the athlete said it felt, the questions it gets, and session RPE load (srpe). " +
 			"planned, on the day's longest ride when a ride was planned that day, sets the plan against it: minutes, " +
@@ -274,7 +276,9 @@ var tools = []tool{
 			"weeks: each endurance ride's efficiency factor and decoupling, with medians for the last 4 weeks against " +
 			"weeks 5 to 12 (a rising ef and falling decoupling mean the base is building), and plans: rides planned " +
 			"over the last 4 and 12 weeks against what was ridden (as planned, harder, easier, cut short, missed), " +
-			"with each planned ride's outcome.",
+			"with each planned ride's outcome, and muscle_groups: working sets by group each week for 12 weeks, with " +
+			"key_rides, the median intensity factor of planned threshold and VO2 max rides ridden the day after a leg day " +
+			"(6 or more sets of legs and posterior chain) against the rest, a comparison and not a cause.",
 		InputSchema: obj(map[string]any{}),
 		Annotations: readOnly,
 		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {

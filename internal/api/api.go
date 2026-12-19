@@ -100,6 +100,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /v1/sets/{id}", a.putSet)
 	a.registerMerges(mux)
 	a.registerRides(mux)
+	a.registerGroups(mux)
 	a.registerCheckIns(mux)
 	a.registerActivities(mux)
 	a.registerConnections(mux)
@@ -137,21 +138,24 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 // ---- Today ----------------------------------------------------------------------
 
 type todayResp struct {
-	Date      string             `json:"date"`
-	Recovery  *store.Recovery    `json:"recovery"`
-	Sleep     *store.Sleep       `json:"sleep"`
-	Steps     *store.DaySteps    `json:"steps"` // so far, on today
-	Plan      *store.Template    `json:"plan"`
-	Ride      *rideView          `json:"ride"`     // the day's planned ride
-	CheckIn   *pendingCheckIn    `json:"checkin"`  // a recent workout to ask about
-	Template  *store.Template    `json:"template"` // the plan before today's adjustments
-	Readiness strength.Readiness `json:"readiness"`
-	Load      *load.Day          `json:"load"`
-	RampCTL   float64            `json:"ramp_ctl"` // fitness change over 7 days
-	Week      []load.Day         `json:"week"`     // Monday to today
-	Recent    []sessionRow       `json:"recent"`
-	Latest    []ActivityRow      `json:"latest"`
-	Athlete   load.Athlete       `json:"athlete"`
+	Date     string          `json:"date"`
+	Recovery *store.Recovery `json:"recovery"`
+	Sleep    *store.Sleep    `json:"sleep"`
+	Steps    *store.DaySteps `json:"steps"` // so far, on today
+	Plan     *store.Template `json:"plan"`
+	Ride     *rideView       `json:"ride"` // the day's planned ride
+	// Interference is a leg day and a hard ride too close together, with a
+	// day to move one to; see groups.go.
+	Interference *interference      `json:"interference,omitempty"`
+	CheckIn      *pendingCheckIn    `json:"checkin"`  // a recent workout to ask about
+	Template     *store.Template    `json:"template"` // the plan before today's adjustments
+	Readiness    strength.Readiness `json:"readiness"`
+	Load         *load.Day          `json:"load"`
+	RampCTL      float64            `json:"ramp_ctl"` // fitness change over 7 days
+	Week         []load.Day         `json:"week"`     // Monday to today
+	Recent       []sessionRow       `json:"recent"`
+	Latest       []ActivityRow      `json:"latest"`
+	Athlete      load.Athlete       `json:"athlete"`
 	// From the operator's models (today_ai.go).
 	Ease      *easeView `json:"ease,omitempty"`     // an easier session, proposed
 	Eased     bool      `json:"eased,omitempty"`    // the plan is the eased one the athlete took
@@ -200,6 +204,10 @@ func (a *API) today(w http.ResponseWriter, r *http.Request) {
 	resp.Recent = recent
 	day, _ := time.ParseInLocation("2006-01-02", date, a.loc())
 	if err := a.todayRide(r, &resp, day); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if err := a.todayInterference(ctx, &resp, day); err != nil {
 		a.fail(w, r, err)
 		return
 	}

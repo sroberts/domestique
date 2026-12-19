@@ -54,6 +54,7 @@ Ride with a Wahoo head unit and a Whoop strap and the same hour shows up twice, 
 - **One training load:** fitness, fatigue and form across rides (TSS from power) and lifts (from Whoop strain or heart rate).
 - **Aerobic durability:** on long steady rides, efficiency (power per beat) and how far it drifts from the first half to the second, trended over 12 weeks.
 - **Rides against the plan:** each planned ride set against the one ridden that day ("Planned threshold, ridden as tempo"), and the share ridden as planned over 4 and 12 weeks.
+- **Legs and the bike:** each lift has a muscle group, and Today says when a leg day sits the day before a threshold or VO2 max ride, with a day to move one of them to.
 - **Sleep:** last night against your need and your usual, the week's sleep debt, an evening log, and a bedtime worked back from your wake time.
 - **Gear and export:** distance on each bike and part; any activity, session or date range as FIT or CSV, plus the raw source files.
 

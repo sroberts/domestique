@@ -209,6 +209,8 @@ export interface Today {
   plan: Template | null;
   /** The day's planned ride. */
   ride?: RideView | null;
+  /** A leg day and a hard ride too close together. */
+  interference?: Interference;
   /** A recent workout the athlete hasn't said how it went. */
   checkin?: PendingCheckIn | null;
   template: Template | null;
@@ -378,6 +380,8 @@ export interface ActivityDetail {
   name_suggestion?: AINote;
   /** The ride planned that day against this one, the day's longest ride. */
   planned?: PlanCheck;
+  /** A strength session's working sets by muscle group. */
+  muscle_groups?: Record<string, number>;
 }
 
 export interface WeekNote {
@@ -614,6 +618,8 @@ export interface Trends {
   durability?: DurabilityTrend;
   /** Absent from a cached answer saved before plans were compared. */
   plans?: PlanTrend;
+  /** Absent from a cached answer saved before lifts had groups. */
+  muscle_groups?: MuscleTrend;
   athlete: Athlete;
 }
 
@@ -758,4 +764,36 @@ export interface NotificationSettings {
   evening_at: string;
   /** False when Outpost can't send: no gateway, or push not set up. */
   available: boolean;
+}
+
+export type MuscleGroup = 'legs' | 'posterior' | 'push' | 'pull' | 'core';
+
+export interface GroupLabel {
+  key: MuscleGroup;
+  label: string;
+}
+
+/** Every lift the athlete uses, with its muscle group ("" for none). */
+export interface ExerciseGroups {
+  groups: GroupLabel[];
+  exercises: { name: string; group: MuscleGroup | ''; chosen: boolean }[];
+}
+
+/** Hard planned rides' intensity factor, as a median with its count. */
+export interface KeySpan {
+  rides: number;
+  median_if?: number;
+}
+
+export interface MuscleTrend {
+  groups: GroupLabel[];
+  /** 12 weeks, oldest first: working sets by group. */
+  weeks: { start: string; sets: Partial<Record<MuscleGroup, number>> }[];
+  key_rides: { after_leg_day: KeySpan; other: KeySpan };
+}
+
+/** A leg day and a hard ride too close together, and a day to move one to. */
+export interface Interference {
+  text: string;
+  move?: { kind: 'ride' | 'strength'; from: string; to: string };
 }

@@ -27,7 +27,7 @@ Read-only tools carry the `readOnlyHint` annotation. The app's own Ask screen of
 | `get_sleep_trends` | yes | The athlete's sleep picture: last night with its naps and the norms from the 28 nights before (respiratory rate, deep, REM, efficiency); each night of the last 2, and more. |
 | `get_evening` | yes | The athlete's evening log for a date: what they did before that night (caffeine after 2 pm, alcohol, late meal, screens in bed, stressed, ill). |
 | `save_evening` | no | Log an evening from the athlete's words: every item that applied, or an empty list for a clear evening (nothing of note). |
-| `get_trends` | yes | Long-term trends: power curve (all-time and last 90 days, with the ride that set each best), FTP by month, weekly volume for 26 weeks, lift PRs, aerobic durability over 12 weeks, and planned rides against what was ridden over 4 and 12 weeks. |
+| `get_trends` | yes | Long-term trends: power curve (all-time and last 90 days, with the ride that set each best), FTP by month, weekly volume for 26 weeks, lift PRs, aerobic durability over 12 weeks, planned rides against what was ridden over 4 and 12 weeks, and weekly sets by muscle group. |
 | `get_gear` | yes | Bikes and their wearing parts (chain, tyres, cassette, brake pads): distance and hours on each, wear against the replace-at distance, and more. |
 | `list_templates` | yes | Strength templates the athlete can be planned onto: exercises, sets, reps, weights and rest. |
 | `save_template` | no | Create or replace a strength template. |

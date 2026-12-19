@@ -7,6 +7,7 @@
   import ActivityRow from '../components/ActivityRow.svelte';
   import EaseOffer from '../components/EaseOffer.svelte';
   import GearReminder from '../components/GearReminder.svelte';
+  import InterferenceCard from '../components/InterferenceCard.svelte';
   import AskLink from '../components/AskLink.svelte';
   import CheckIn from '../components/CheckIn.svelte';
   import RideSheet from '../components/RideSheet.svelte';
@@ -340,6 +341,7 @@
         <p class="muted small no-lift">No lift planned. <a href="/workouts" use:link>Choose a workout</a></p>
       {/if}
     {/if}
+    {#if today.interference && load !== 'stale'}<InterferenceCard it={today.interference} onmoved={refresh} />{/if}
     {#if note}<p class="small note" role="status">{note}</p>{/if}
     <!-- After the plan: the check-in can run to 16 choices, and today's plan
          comes first. -->
