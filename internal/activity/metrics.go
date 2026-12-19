@@ -29,6 +29,9 @@ type Metrics struct {
 	// CircuitShare is the fraction of a strength session's working time
 	// spent in circuits (0-1), which lifts its load cap.
 	CircuitShare float64 `json:"circuit_share,omitempty"`
+	// Durability is how well heart rate held to power, on a long steady
+	// ride with both; nil otherwise.
+	Durability *Durability `json:"durability,omitempty"`
 }
 
 // dense is a 1Hz resampling split into contiguous segments.
@@ -158,6 +161,7 @@ func Compute(s *Stream) Metrics {
 	if len(s.Altitude) == s.Len() {
 		m.AscentM = ascent(s.Altitude)
 	}
+	m.Durability = durabilityOf(s)
 	return m
 }
 

@@ -114,7 +114,9 @@ var tools = []tool{
 	},
 	{
 		Name: "get_activity_detail",
-		Description: "One activity in depth: metrics (avg/normalized/max power, kJ, HR, cadence, ascent), power curve against " +
+		Description: "One activity in depth: metrics (avg/normalized/max power, kJ, HR, cadence, ascent; on a steady ride of an " +
+			"hour or so with power and HR, durability: efficiency factor ef, NP per beat, and decoupling_pct, how far " +
+			"power per beat fell from the first half to the second, under 5 reading as durable), power curve against " +
 			"the athlete's prior best, time in power and HR zones, per-source records, and for strength sessions per-set " +
 			"heart rate, peak and recovery. When Outpost provides AI models it also carries a short note on the workout, " +
 			"tags and a fact read from the athlete's own descriptions, and per-set effort with a session debrief. " +
@@ -264,7 +266,9 @@ var tools = []tool{
 	{
 		Name: "get_trends",
 		Description: "Long-term trends: power curve (all-time and last 90 days, with the ride that set each best), FTP by " +
-			"month, weekly volume for 26 weeks, and lift PRs (estimated 1RM) with history.",
+			"month, weekly volume for 26 weeks, lift PRs (estimated 1RM) with history, and aerobic durability over 12 " +
+			"weeks: each endurance ride's efficiency factor and decoupling, with medians for the last 4 weeks against " +
+			"weeks 5 to 12 (a rising ef and falling decoupling mean the base is building).",
 		InputSchema: obj(map[string]any{}),
 		Annotations: readOnly,
 		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {

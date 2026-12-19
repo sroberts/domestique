@@ -19,7 +19,7 @@ Read-only tools carry the `readOnlyHint` annotation. The app's own Ask screen of
 |---|---|---|
 | `get_today` | yes | Today at a glance: morning recovery (Whoop), last night's sleep, steps so far (Whoop, all day, not only workouts), training form (fitness/fatigue/form), and more. |
 | `get_recent_activities` | yes | Activities (rides, indoor rides, strength, runs) newest first, merged across Wahoo, Zwift, Whoop, Strava and the app. |
-| `get_activity_detail` | yes | One activity in depth: metrics (avg/normalized/max power, kJ, HR, cadence, ascent), power curve against the athlete's prior best, time in power and HR zones, and more. |
+| `get_activity_detail` | yes | One activity in depth: metrics (power, HR, cadence, ascent, and durability on a long steady ride), power curve against the athlete's prior best, time in power and HR zones, and more. |
 | `get_week_note` | yes | The directeur sportif's note on one finished Monday-to-Sunday training week, written by the LLM Outpost provides from that week's load, lifting, recovery and sleep. |
 | `get_training_load` | yes | Daily training load: TSS (split ride / strength / other), fitness (CTL, 42-day), fatigue (ATL, 7-day), form (TSB) and hours, plus the athlete's current FTP, and more. |
 | `get_recovery` | yes | Whoop morning recovery (score, HRV, resting HR), sleep (time asleep, sleep performance) and daily steps by day. |
@@ -27,7 +27,7 @@ Read-only tools carry the `readOnlyHint` annotation. The app's own Ask screen of
 | `get_sleep_trends` | yes | The athlete's sleep picture: last night with its naps and the norms from the 28 nights before (respiratory rate, deep, REM, efficiency); each night of the last 2, and more. |
 | `get_evening` | yes | The athlete's evening log for a date: what they did before that night (caffeine after 2 pm, alcohol, late meal, screens in bed, stressed, ill). |
 | `save_evening` | no | Log an evening from the athlete's words: every item that applied, or an empty list for a clear evening (nothing of note). |
-| `get_trends` | yes | Long-term trends: power curve (all-time and last 90 days, with the ride that set each best), FTP by month, weekly volume for 26 weeks, and more. |
+| `get_trends` | yes | Long-term trends: power curve (all-time and last 90 days, with the ride that set each best), FTP by month, weekly volume for 26 weeks, lift PRs, and aerobic durability over 12 weeks. |
 | `get_gear` | yes | Bikes and their wearing parts (chain, tyres, cassette, brake pads): distance and hours on each, wear against the replace-at distance, and more. |
 | `list_templates` | yes | Strength templates the athlete can be planned onto: exercises, sets, reps, weights and rest. |
 | `save_template` | no | Create or replace a strength template. |

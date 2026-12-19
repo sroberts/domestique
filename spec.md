@@ -172,7 +172,7 @@ These features turn the store into a training tool, not just an archive.
 1. **Workout templates and progression:** saved strength templates; the app pre-fills last session's weights and suggests the next increase.
 2. **Combined training load:** one fatigue model across rides (TSS from power) and strength (Whoop strain mapped to a load score), feeding CTL, ATL, and TSB.
 3. **Recovery-aware planning:** pull the morning Whoop recovery score and flag days to reduce intensity or swap sessions.
-4. **PRs and trends:** power curve PRs, lift PRs, estimated one-rep max, and long-term trend charts.
+4. **PRs and trends:** power curve PRs, lift PRs, estimated one-rep max, and long-term trend charts. Aerobic durability on steady rides of 50 minutes or more after a 10-minute warm-up: efficiency factor (normalised power per beat) and Pw:HR decoupling (how far power per beat falls from the first half to the second; under 5% reads as durable). Rides more variable than VI 1.15 aren't read. Trends compares endurance rides (IF 0.80 or under) over the last 4 weeks against weeks 5 to 12, as medians with counts, once each side has three rides.
 5. **Offsite backups:** automated encrypted nightly backups of SQLite and raw files to an offsite target, with restore testing.
 6. **Gear tracking:** bike and component mileage (chain, tires), chest strap battery reminders.
 7. **Export:** standard FIT and CSV export of any activity or date range, so the data never locks in.

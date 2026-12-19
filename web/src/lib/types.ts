@@ -278,6 +278,30 @@ export interface Metrics {
   ascent_m: number;
   power_curve: number[];
   power_seconds: number;
+  /** On a long steady ride with power and heart rate. */
+  durability?: Durability;
+}
+
+/** How well heart rate held to power on one ride. */
+export interface Durability {
+  /** Normalised power per beat. */
+  ef: number;
+  /** How far power per beat fell from the first half to the second, %. */
+  decoupling_pct: number;
+  seconds: number;
+}
+
+export interface DurabilitySpan {
+  rides: number;
+  ef?: number;
+  decoupling_pct?: number;
+}
+
+/** Endurance rides over the last 12 weeks. */
+export interface DurabilityTrend {
+  rides: { activity_id: string; at: number; ef: number; decoupling_pct: number }[];
+  last_4_weeks: DurabilitySpan;
+  weeks_5_to_12: DurabilitySpan;
 }
 
 export interface SourceRecord {
@@ -584,6 +608,8 @@ export interface Trends {
   weeks: Week[];
   ftp_history: { month: string; ftp: number }[];
   lifts: LiftPR[];
+  /** Absent from a cached answer saved before durability was read. */
+  durability?: DurabilityTrend;
   athlete: Athlete;
 }
 
