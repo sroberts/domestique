@@ -72,7 +72,7 @@ func (a *API) listGroups(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		seen[k] = true
-		_, chosen := g.Set[k]
+		_, chosen := g.Set[strength.GroupKey(c)]
 		out = append(out, exerciseGroup{Name: c, Group: g.Of(c), Chosen: chosen})
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
@@ -203,6 +203,9 @@ func (a *API) trainingDays(ctx context.Context, g strength.Grouper, date time.Ti
 		if !ok {
 			x, err := a.Store.GetTemplate(ctx, id)
 			if errors.Is(err, store.ErrNotFound) {
+				// The plan's template is gone, but the day is still taken: a
+				// move there would be refused.
+				d.lift = &store.Template{}
 				continue
 			} else if err != nil {
 				return nil, err
