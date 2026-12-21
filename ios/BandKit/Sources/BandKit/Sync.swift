@@ -9,27 +9,37 @@ public enum PacketType {
     public static let metadata: UInt8 = 0x31
 }
 
-/// Command opcodes this app sends. Destructive ones (flash erase 0x19,
-/// firmware loads, persistent optical 0x9A, reboot 0x1D) are deliberately
-/// absent, and `Command` refuses them.
+/// The command opcodes the app may send, and no others: reads, the clock,
+/// the drain and live heart rate. Anything that writes the band's flash,
+/// reboots or powers it down, or runs its radio or LEDs hot (high-frequency
+/// sync, persistent optical, ship mode, DFU, firmware loads) can't be built.
+/// A command joins `allowed` only with a test that sends it.
 public enum Opcode {
+    public static let linkValid: UInt8 = 0x01
+    public static let toggleRealtimeHR: UInt8 = 0x03
     public static let setClock: UInt8 = 0x0A
+    public static let getClock: UInt8 = 0x0B
+    public static let abortHistorical: UInt8 = 0x14
     public static let sendHistorical: UInt8 = 0x16
     public static let historicalResult: UInt8 = 0x17
+    public static let getBatteryLevel: UInt8 = 0x1A
     public static let getDataRange: UInt8 = 0x22
     public static let getHelloHarvard: UInt8 = 0x23
     public static let getAlarmTime: UInt8 = 0x43
     public static let getAdvertisingNameHarvard: UInt8 = 0x4C
     public static let getHello: UInt8 = 0x91
 
-    /// Never sent, whatever asks.
-    static let forbidden: Set<UInt8> = [0x19, 0x1D, 0x8E, 0x9A, 0x99]
+    static let allowed: Set<UInt8> = [
+        linkValid, toggleRealtimeHR, setClock, getClock, abortHistorical, sendHistorical,
+        historicalResult, getBatteryLevel, getDataRange, getHelloHarvard, getAlarmTime,
+        getAdvertisingNameHarvard, getHello,
+    ]
 }
 
 public enum Command {
-    /// A framed command, or nil for an opcode the app never sends.
+    /// A framed command, or nil for an opcode not on the allowlist.
     public static func build(_ gen: Gen, seq: UInt8, opcode: UInt8, payload: [UInt8] = [0]) -> Data? {
-        guard !Opcode.forbidden.contains(opcode) else { return nil }
+        guard Opcode.allowed.contains(opcode) else { return nil }
         return Envelope.build(gen, [PacketType.command, seq, opcode] + payload)
     }
 

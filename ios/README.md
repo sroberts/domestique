@@ -19,6 +19,7 @@ contract: [docs/band.md](../docs/band.md).
 
 - Save a batch before acknowledging it to the band. `SyncStep.batch` hands over
   both; the order is the app's job.
-- Never send destructive commands. `Command.build` refuses them.
+- Send only the allowlisted commands (`Opcode.allowed`). `Command.build`
+  returns nil for anything else; a command joins the list only with a test.
 - No recordings from a real band in this repo: it's public. Tests use made-up
   frames.
