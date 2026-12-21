@@ -51,6 +51,10 @@ actor BandCentral {
     private var retryID = 0
     /// The last disconnect was ours, after a failed setup: reconnect after the backoff.
     private var holdReconnect = false
+    /// A reconnect is waiting for the backoff. "Sync now" brings it forward.
+    private var reconnectHeld = false
+    /// "Sync now" came while the band wasn't ready: drain when it is.
+    private var manualWanted = false
     private var uploads = 0
     private var snap = BandSnapshot()
 
@@ -167,6 +171,10 @@ actor BandCentral {
     /// Drains the band if it's connected and waits for the drain to end.
     /// Returns at once if no drain starts.
     func drain(_ reason: DrainReason) async {
+        if reason == .manual, snap.connection != .ready, snap.connection != .draining {
+            wantManualDrain()
+            return
+        }
         if snap.connection != .draining {
             guard beginDrain(reason) else { return }
         }
@@ -212,6 +220,21 @@ actor BandCentral {
         scheduleStallCheck(drainID)
         publish()
         return true
+    }
+
+    /// "Sync now" while the band isn't ready: drain once it is, and if a
+    /// reconnect is waiting out the backoff, reconnect now. Doesn't wait for
+    /// the drain, since the band may be out of range.
+    private func wantManualDrain() {
+        guard snap.paired != nil else { return }
+        manualWanted = true
+        if reconnectHeld {
+            Self.log.info("reconnect brought forward: manual")
+            reconnectHeld = false
+            retryID += 1 // the held reconnect's timer stops
+            connectPaired()
+        }
+        publish()
     }
 
     /// Drains if the last drain began more than 30 minutes ago. For wakes
@@ -278,6 +301,8 @@ actor BandCentral {
         backoff.reset()
         retryID += 1
         holdReconnect = false
+        reconnectHeld = false
+        manualWanted = false
         snap.retryAt = nil
     }
 
@@ -368,7 +393,10 @@ actor BandCentral {
         publish()
         let restored = wake
         wake = false
-        if !backoff.allows(Date()) {
+        if manualWanted {
+            manualWanted = false
+            beginDrain(.manual)
+        } else if !backoff.allows(Date()) {
             drainAfterBackoff()
         } else if restored {
             drainIfDue()
@@ -442,8 +470,10 @@ extension BandCentral {
         guard snap.paired != nil, let central, central.state == .poweredOn else { publish(); return }
         if holdReconnect, !backoff.allows(Date()) {
             holdReconnect = false
+            reconnectHeld = true
             let id = p.identifier
             afterBackoff { me in
+                me.reconnectHeld = false
                 guard me.peripheral?.identifier == id, me.snap.connection == .none else { return }
                 me.connectPaired()
                 me.publish()
