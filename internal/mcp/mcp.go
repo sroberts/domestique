@@ -449,7 +449,7 @@ var tools = []tool{
 	{
 		Name: "plan_ride",
 		Description: "Plan a bike ride for a date (one per day, beside any strength session; planning again replaces it). " +
-			"It appears on the athlete's Today screen, is ticked off when a ride that day is recorded, and on a low-recovery " +
+			"It appears on the athlete's Today screen, is ticked off once a ride that day lasts 80% of the planned time, and on a low-recovery " +
 			"morning Today suggests an easier version. Name it for what to ride, e.g. a Zwift workout or route, or \"Endurance, rolling\".",
 		InputSchema: obj(map[string]any{
 			"date":         str("YYYY-MM-DD"),

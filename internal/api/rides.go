@@ -18,8 +18,8 @@ import (
 
 // A planned ride is a day's bike ride, decided ahead the way a lifting
 // session is: a name, indoors or out, how long, and how hard. Today shows it
-// beside the lift, ticks it off once a ride that day comes in, and on a
-// hold-back morning says how to ride it easier.
+// beside the lift, ticks it off once a ride that day lasts 80% of the plan,
+// and on a hold-back morning says how to ride it easier.
 
 var intensities = []string{"recovery", "endurance", "tempo", "threshold", "vo2"}
 
@@ -192,10 +192,11 @@ func (a *API) deleteRidePlan(w http.ResponseWriter, r *http.Request) {
 // rideView is the day's planned ride on Today.
 type rideView struct {
 	store.RidePlan
-	// Done is a ride recorded that day, the longest if there were several.
+	// Done is the ride that ticks the plan off: the day's longest, once it
+	// lasts 80% of the planned time.
 	Done *ActivityRow `json:"done,omitempty"`
-	// Check is the plan set against Done: how long and how hard it was
-	// ridden; see plancheck.go.
+	// Check is the plan set against the day's longest ride, Done or not yet:
+	// how long and how hard it was ridden; see plancheck.go.
 	Check *planCheck `json:"check,omitempty"`
 	// Ease is how to ride it on a hold-back morning.
 	Ease *rideEase `json:"ease,omitempty"`
@@ -224,12 +225,17 @@ func (a *API) todayRide(r *http.Request, resp *todayResp, day time.Time) error {
 		return err
 	}
 	if best := longest(acts); best != nil {
-		rows, err := a.rows(r, []store.Activity{*best})
-		if err != nil {
-			return err
+		// Ticked off only once the ride lasts 80% of the plan; a shorter one
+		// still gets its check ("Cut short: 15 of 90 min"), and the plan
+		// stays open, with its easier version if there is one.
+		if covers(p, *best) {
+			rows, err := a.rows(r, []store.Activity{*best})
+			if err != nil {
+				return err
+			}
+			v.Done = &rows[0]
+			v.Ease = nil
 		}
-		v.Done = &rows[0]
-		v.Ease = nil
 		var m activity.Metrics
 		_ = json.Unmarshal(best.Metrics, &m)
 		c := checkPlan(p, *best, m, load.Current(ctx, a.Store, a.MaxHR).MaxHR)

@@ -330,11 +330,15 @@
             <ChevronRight size={16} aria-hidden="true" />
           </a>
           {#if ride.check}<p class="small ride-check">{ride.check.line}</p>{/if}
-        {:else if ride.ease}
-          <div class="ride-ease">
-            <p>{ride.ease.reason}</p>
-            <p class="mono small">Easier: {rideMeta({ ...ride.ease, kind: ride.kind, tss: ride.ease.tss ?? 0 }, false)}</p>
-          </div>
+        {:else}
+          <!-- A ride shorter than 80% of the plan leaves it open. -->
+          {#if ride.check}<p class="small ride-check">So far: {ride.check.line}</p>{/if}
+          {#if ride.ease}
+            <div class="ride-ease">
+              <p>{ride.ease.reason}</p>
+              <p class="mono small">Easier: {rideMeta({ ...ride.ease, kind: ride.kind, tss: ride.ease.tss ?? 0 }, false)}</p>
+            </div>
+          {/if}
         {/if}
         {#if ride.notes}<p class="ride-notes">{ride.notes}</p>{/if}
       </section>
