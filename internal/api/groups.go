@@ -238,7 +238,11 @@ func (a *API) trainingDays(ctx context.Context, g strength.Grouper, date time.Ti
 	}
 	for _, x := range acts {
 		if d := days[key(x.StartAt)]; d != nil {
-			d.rideDone = true
+			// The plan counts as ridden only once a ride covers it, as Today's
+			// tick does; a short spin first leaves the warning up.
+			if d.ride != nil && covers(*d.ride, x) {
+				d.rideDone = true
+			}
 			if x.LoadMethod == "power" && x.Intensity >= hardIF {
 				d.hardDone = true
 			}
