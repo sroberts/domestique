@@ -39,7 +39,11 @@ struct SettingsView: View {
                 Text("Server")
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    if AppSettings.normalize(server) == nil {
+                    if let url = AppSettings.normalize(server) {
+                        if !AppBound.contains(url) {
+                            Text("This address opens online only. To open it offline too, set DOMESTIQUE_HOST = \(url.host() ?? "") in ios/Local.xcconfig and build again.")
+                        }
+                    } else {
                         Text("Use an https address, like domestique.example.ts.net")
                     }
                     Text("The token stays in this phone's Keychain. It's used only to upload band data, and the web view never sees it. The phone must be on the tailnet.")

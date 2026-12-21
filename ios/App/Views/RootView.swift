@@ -5,7 +5,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppSettings.self) private var settings
 
-    @State private var failed = false
+    @State private var failure: WebFailure?
     @State private var reloadToken = 0
     @State private var showBand = false
 
@@ -13,10 +13,11 @@ struct RootView: View {
         if let url = settings.serverURL {
             ZStack(alignment: .topTrailing) {
                 Color.bg.ignoresSafeArea()
-                WebView(url: url, reloadToken: reloadToken) { failed = $0 }
+                WebView(url: url, reloadToken: reloadToken) { failure = $0 }
+                    .id(url.host())
                     .ignoresSafeArea()
-                    .accessibilityHidden(failed)
-                if failed { failure }
+                    .accessibilityHidden(failure != nil)
+                if let failure { failureView(failure) }
                 BandPlate { showBand = true }
                     .padding(.trailing, 12)
                     .padding(.top, 4)
@@ -27,7 +28,7 @@ struct RootView: View {
             .sheet(isPresented: $showBand, onDismiss: {
                 // Only a failed page reloads. A changed address loads by
                 // itself, and a reload would hurt a live set.
-                if failed { failed = false; reloadToken += 1 }
+                if failure != nil { failure = nil; reloadToken += 1 }
             }) {
                 NavigationStack {
                     BandStatusView()
@@ -43,15 +44,24 @@ struct RootView: View {
         }
     }
 
-    private var failure: some View {
+    private func failureView(_ why: WebFailure) -> some View {
         VStack(spacing: 16) {
-            Text("Can't reach Domestique")
-                .font(.heading(.title2))
-                .foregroundStyle(Color.ink)
-            Text("Check that the phone is on the tailnet.")
-                .foregroundStyle(Color.inkMuted)
+            switch why {
+            case .unreachable:
+                Text("Can't reach Domestique")
+                    .font(.heading(.title2))
+                    .foregroundStyle(Color.ink)
+                Text("Check that the phone is on the tailnet.")
+                    .foregroundStyle(Color.inkMuted)
+            case let .blocked(host):
+                Text("Can't open \(host)")
+                    .font(.heading(.title2))
+                    .foregroundStyle(Color.ink)
+                Text("This build only opens its own hosts. If that's where you sign in, set OUTPOST_HOST = \(host) in ios/Local.xcconfig and build again.")
+                    .foregroundStyle(Color.inkMuted)
+            }
             HStack(spacing: 12) {
-                Button("Retry") { failed = false; reloadToken += 1 }
+                Button("Retry") { failure = nil; reloadToken += 1 }
                     .buttonStyle(SignalButtonStyle())
                 Button("Band and server") { showBand = true }
                     .buttonStyle(QuietButtonStyle())

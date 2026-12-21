@@ -4,12 +4,18 @@ import WebKit
 
 /// The PWA in a web view. Shares the default website data store, so the
 /// Outpost sign-in sticks. No token is ever injected.
+///
+/// When the server is an app-bound host (`AppBound`), the view keeps to
+/// app-bound hosts. That is what lets WebKit run the PWA's service worker,
+/// so the PWA opens offline, and keeps the user script working. A
+/// configuration is fixed once made, so give each server its own view
+/// (`.id`).
 struct WebView: UIViewRepresentable {
     let url: URL
     /// Bumped to force a reload of the same URL.
     var reloadToken = 0
-    /// Called with true when a page fails to load, false when one loads.
-    var onFailure: (Bool) -> Void
+    /// Called with the failure when a page fails to load, nil when one loads.
+    var onFailure: (WebFailure?) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -17,13 +23,18 @@ struct WebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.applicationNameForUserAgent = "Domestique-iOS"
+        let bound = AppBound.contains(url)
+        config.limitsNavigationsToAppBoundDomains = bound
         // Tells the PWA it is inside the app, so its headers leave room for
-        // the band plate (web/src/styles/base.css).
-        config.userContentController.addUserScript(WKUserScript(
-            source: "document.documentElement.dataset.shell = \"ios\";",
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: true
-        ))
+        // the band plate (web/src/styles/base.css). Once the app has any
+        // app-bound hosts, WebKit runs user scripts only on them.
+        if bound || AppBound.hosts.isEmpty {
+            config.userContentController.addUserScript(WKUserScript(
+                source: "document.documentElement.dataset.shell = \"ios\";",
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        }
         let view = WKWebView(frame: .zero, configuration: config)
         view.scrollView.contentInsetAdjustmentBehavior = .never
         // The PWA is built for standalone: a swipe back could leave a live
@@ -38,6 +49,7 @@ struct WebView: UIViewRepresentable {
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         context.coordinator.parent = self
+        context.coordinator.bound = bound
         context.coordinator.load(url, in: view)
         return view
     }
@@ -56,6 +68,8 @@ struct WebView: UIViewRepresentable {
         var parent: WebView?
         var loaded: URL?
         var reloadToken = 0
+        /// The view keeps to app-bound hosts.
+        var bound = false
         /// Where each running download is writing.
         private var destinations: [ObjectIdentifier: URL] = [:]
         private weak var webView: WKWebView?
@@ -69,7 +83,7 @@ struct WebView: UIViewRepresentable {
         // MARK: Load state
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            parent?.onFailure(false)
+            parent?.onFailure(nil)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -78,7 +92,12 @@ struct WebView: UIViewRepresentable {
             // over, isn't a failure.
             if e.domain == NSURLErrorDomain, e.code == NSURLErrorCancelled { return }
             if e.domain == "WebKitErrorDomain", e.code == 102 { return }
-            parent?.onFailure(true)
+            if e.domain == WKError.errorDomain, e.code == WKError.Code.navigationAppBoundDomain.rawValue {
+                let url = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL
+                parent?.onFailure(.blocked(host: url?.host() ?? "another host"))
+                return
+            }
+            parent?.onFailure(.unreachable)
         }
 
         // MARK: Where links go
@@ -97,6 +116,12 @@ struct WebView: UIViewRepresentable {
                 let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
                 if mainFrame, navigationAction.navigationType == .linkActivated {
                     UIApplication.shared.open(url, options: [:], completionHandler: nil)
+                    return .cancel
+                }
+                // Kept to app-bound hosts, WebKit would fail this anyway:
+                // say which host, so it can be added.
+                if bound, mainFrame, !AppBound.contains(url) {
+                    parent?.onFailure(.blocked(host: url.host() ?? "another host"))
                     return .cancel
                 }
                 return .allow

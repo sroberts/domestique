@@ -17,22 +17,34 @@ contract: [docs/band.md](../docs/band.md).
 - `App/`: the iPhone app (SwiftUI): settings, the PWA in a web view, pairing
   and band status, and `Band/`, the CoreBluetooth central that keeps the band
   connected and drains it.
-- `Config/`: xcconfig files. `Local.xcconfig` (gitignored) holds your team ID.
+- `Config/`: xcconfig files. `Local.xcconfig` (gitignored) holds your team ID
+  and your hosts.
+- `Scripts/app-bound-domains.sh`: writes the Info.plist the app is built with,
+  adding the app-bound domains.
 - `project.yml`: the XcodeGen spec. `Domestique.xcodeproj` is generated and not
   checked in.
 
 ## Build
 
-`make ios-build` builds for the simulator, unsigned; `make ios-run` installs and
+`make ios-build` builds for the simulator, ad-hoc signed; `make ios-run` installs and
 launches it on the booted one. The simulator has no Bluetooth: syncing the band
 needs a real iPhone. Needs Xcode and `brew install xcodegen`.
 
 On a device:
 
 ```sh
-cp ios/Local.xcconfig.example ios/Local.xcconfig   # set DEVELOPMENT_TEAM
+cp ios/Local.xcconfig.example ios/Local.xcconfig   # set DEVELOPMENT_TEAM and the hosts
 make ios-open                                      # run on the phone
 ```
+
+**Offline.** WKWebView runs the PWA's service worker only on the app's
+app-bound domains, so the PWA opens with no signal only from a host built into
+the app. Set `DOMESTIQUE_HOST` (Domestique's host) and `OUTPOST_HOST` (your
+Outpost portal, where sign-in happens) in `Local.xcconfig`: bare names, no
+`https://`. The simulator also gets `localhost`, for `make run`. On a listed
+server the web view stays on listed hosts, so a sign-in through anywhere else
+stops with the host to add. With no hosts set, the app works as before, online
+only. These are build settings: change one and build again.
 
 First launch asks for the server address and a personal access token (made in
 Outpost). The token goes in the Keychain and is used only for uploads. The phone

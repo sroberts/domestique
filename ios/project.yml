@@ -11,7 +11,12 @@ targets:
     type: application
     platform: iOS
     sources:
-      - App
+      - path: App
+        excludes:
+          - Info.plist
+      # The script below reads it; it's no resource of its own.
+      - path: App/Info.plist
+        buildPhase: none
     dependencies:
       - package: BandKit
         product: BandKit
@@ -22,8 +27,20 @@ targets:
       Release: Config/App.xcconfig
     settings:
       base:
-        INFOPLIST_FILE: App/Info.plist
+        # Generated from App/Info.plist by the script below, which adds the
+        # app-bound domains.
+        INFOPLIST_FILE: $(DERIVED_FILE_DIR)/Info.plist
         GENERATE_INFOPLIST_FILE: NO
+    preBuildScripts:
+      - name: App-bound domains
+        script: "\"${SRCROOT}/Scripts/app-bound-domains.sh\""
+        inputFiles:
+          - $(SRCROOT)/Scripts/app-bound-domains.sh
+          - $(SRCROOT)/App/Info.plist
+        outputFiles:
+          - $(DERIVED_FILE_DIR)/Info.plist
+        # Always runs: the hosts come from build settings, not files.
+        basedOnDependencyAnalysis: false
 schemes:
   Domestique:
     build:
