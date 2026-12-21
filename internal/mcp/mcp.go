@@ -82,7 +82,8 @@ var tools = []tool{
 	{
 		Name: "get_today",
 		Description: "Today at a glance: morning recovery (Whoop), last night's sleep, steps so far (Whoop, all day, not only workouts), training form (fitness/fatigue/form), " +
-			"this week's load by day, the planned strength session with today's prescribed weights, the planned ride, a readiness call, " +
+			"this week's load by day, the planned strength session with today's prescribed weights, the planned ride (once ridden, " +
+			"check says whether it was ridden as planned), a readiness call, " +
 			"and checkin: a recent workout the athlete hasn't said how it went (ask with save_checkin).",
 		InputSchema: obj(map[string]any{"date": str("Local date YYYY-MM-DD; defaults to today")}),
 		Annotations: readOnly,
@@ -121,6 +122,9 @@ var tools = []tool{
 			"heart rate, peak and recovery. When Outpost provides AI models it also carries a short note on the workout, " +
 			"tags and a fact read from the athlete's own descriptions, and per-set effort with a session debrief. " +
 			"checkin is how the athlete said it felt, the questions it gets, and session RPE load (srpe). " +
+			"planned, on the day's longest ride when a ride was planned that day, sets the plan against it: minutes, " +
+			"TSS and intensity factor ridden, ridden_as (the plan intensity it came out at, by power or heart rate; " +
+			"threshold and vo2 count as one), time in the planned intensity's zone, as_planned, and a one-line verdict. " +
 			"Streams are omitted unless include_stream is true (then ~120 points).",
 		InputSchema: obj(map[string]any{
 			"id":             str("Activity ID from get_recent_activities"),
@@ -268,7 +272,9 @@ var tools = []tool{
 		Description: "Long-term trends: power curve (all-time and last 90 days, with the ride that set each best), FTP by " +
 			"month, weekly volume for 26 weeks, lift PRs (estimated 1RM) with history, and aerobic durability over 12 " +
 			"weeks: each endurance ride's efficiency factor and decoupling, with medians for the last 4 weeks against " +
-			"weeks 5 to 12 (a rising ef and falling decoupling mean the base is building).",
+			"weeks 5 to 12 (a rising ef and falling decoupling mean the base is building), and plans: rides planned " +
+			"over the last 4 and 12 weeks against what was ridden (as planned, harder, easier, cut short, missed), " +
+			"with each planned ride's outcome.",
 		InputSchema: obj(map[string]any{}),
 		Annotations: readOnly,
 		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {

@@ -376,6 +376,8 @@ export interface ActivityDetail {
   ride_type?: string;
   /** A name the LLM suggests for one still called "Afternoon Ride". */
   name_suggestion?: AINote;
+  /** The ride planned that day against this one, the day's longest ride. */
+  planned?: PlanCheck;
 }
 
 export interface WeekNote {
@@ -610,6 +612,8 @@ export interface Trends {
   lifts: LiftPR[];
   /** Absent from a cached answer saved before durability was read. */
   durability?: DurabilityTrend;
+  /** Absent from a cached answer saved before plans were compared. */
+  plans?: PlanTrend;
   athlete: Athlete;
 }
 
@@ -675,7 +679,44 @@ export interface RideEase {
 export interface RideView extends RidePlan {
   /** A ride recorded that day. */
   done?: ActivityRow;
+  /** The plan against done: how long and how hard it was ridden. */
+  check?: PlanCheck;
   ease?: RideEase;
+}
+
+/** A planned ride set against the ride recorded that day. */
+export interface PlanCheck {
+  plan: RidePlan;
+  activity_id: string;
+  duration_min: number;
+  tss: number;
+  intensity_factor?: number;
+  /** The plan intensity it came out at; absent with no power or heart rate. */
+  ridden_as?: RideIntensity;
+  by?: 'power' | 'heart_rate';
+  /** The planned intensity's zone (1-5) and seconds in it; Ride Detail only. */
+  zone?: number;
+  zone_seconds?: number;
+  /** Absent when how hard it was ridden can't be told. */
+  as_planned?: boolean;
+  line: string;
+}
+
+/** Planned rides over a run of weeks, and how they came out. */
+export interface PlanSpan {
+  planned: number;
+  ridden: number;
+  as_planned: number;
+  harder: number;
+  easier: number;
+  short: number;
+  unknown: number;
+}
+
+export interface PlanTrend {
+  last_4_weeks: PlanSpan;
+  last_12_weeks: PlanSpan;
+  rides: { date: string; intensity?: RideIntensity; activity_id?: string; ridden_as?: RideIntensity; as_planned?: boolean }[];
 }
 
 export type Question = 'effort' | 'legs' | 'plan' | 'pain' | 'fuel';

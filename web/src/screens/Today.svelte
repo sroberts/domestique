@@ -327,6 +327,7 @@
             <span>Done: {ride.done.name || 'Ride'} · {duration(ride.done.moving_s || ride.done.elapsed_s)}{#if ride.done.tss > 0} · {Math.round(ride.done.tss)} TSS{/if}</span>
             <ChevronRight size={16} aria-hidden="true" />
           </a>
+          {#if ride.check}<p class="small ride-check">{ride.check.line}</p>{/if}
         {:else if ride.ease}
           <div class="ride-ease">
             <p>{ride.ease.reason}</p>
@@ -928,6 +929,10 @@
     font-weight: 600;
     color: var(--text);
     text-decoration: none;
+  }
+  .ride-check {
+    margin-top: var(--space-1);
+    color: var(--text-muted);
   }
   .ride-done .tick {
     color: var(--rec-green);

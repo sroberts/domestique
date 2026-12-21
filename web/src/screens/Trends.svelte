@@ -10,6 +10,7 @@
   import { cachedGet, fetchLoad, fetchSleep, fetchTrends } from '../lib/data';
   import { Recheck } from '../lib/recheck';
   import { compareLine } from '../lib/durability';
+  import { spanLine } from '../lib/rides';
   import { day, hm, time } from '../lib/format';
   import { link } from '../lib/router.svelte';
   import type { LiftPR, LoadDay, SleepTrends, Trends, WeekNote } from '../lib/types';
@@ -203,6 +204,20 @@
           </div>
           {#if compareLine(dur)}<p class="note">{compareLine(dur)}</p>{/if}
           <p class="note">Efficiency is normalised power per beat; drift is how far it fell from the first half of a ride to the second. A rising efficiency and a drift under 5% mean the base is building.</p>
+        </section>
+      {/if}
+
+      {#if trends.plans?.last_12_weeks.planned}
+        {@const pl = trends.plans}
+        {@const span = pl.last_4_weeks.planned ? pl.last_4_weeks : pl.last_12_weeks}
+        <section class="block" aria-labelledby="plan-h">
+          <h2 id="plan-h" class="block-h">Rides against the plan <span class="muted sub-h">{pl.last_4_weeks.planned ? 'last 4 weeks' : 'last 12 weeks'}</span></h2>
+          <div class="sleep-row">
+            <span><span class="num">{Math.round((span.as_planned / span.planned) * 100)}%</span><span class="unit">as planned</span></span>
+          </div>
+          <p class="note">{spanLine(span)}</p>
+          {#if pl.last_4_weeks.planned && pl.last_12_weeks.planned > pl.last_4_weeks.planned}<p class="note">Over 12 weeks: {spanLine(pl.last_12_weeks)}</p>{/if}
+          <p class="note">As planned means as long, near enough, and at the planned intensity, read from power or, without it, heart rate.</p>
         </section>
       {/if}
 
