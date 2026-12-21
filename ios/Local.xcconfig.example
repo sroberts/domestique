@@ -1,0 +1,4 @@
+// Copy to Local.xcconfig (gitignored) and fill in your own values.
+DEVELOPMENT_TEAM = ABCDE12345
+// For forks: use your own bundle ID.
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.domestique

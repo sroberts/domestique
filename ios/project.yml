@@ -1,0 +1,35 @@
+name: Domestique
+options:
+  bundleIdPrefix: net.domestique
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  BandKit:
+    path: BandKit
+targets:
+  Domestique:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    dependencies:
+      - package: BandKit
+        product: BandKit
+      - package: BandKit
+        product: BandSync
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    settings:
+      base:
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+schemes:
+  Domestique:
+    build:
+      targets:
+        Domestique: all
+    run:
+      config: Debug
+    archive:
+      config: Release

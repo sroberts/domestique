@@ -200,9 +200,7 @@ A native iPhone app that reads the Whoop band itself, so the band keeps working 
 
 **Build order:** the upload endpoint and 4.0 decoding in Go (done: `POST /v1/band/frames`, docs/band.md); the protocol core in Swift (done: `ios/BandKit`); the app with background sync; heart rate into strength sets; sleep and recovery side by side with Whoop; 5.0 decoding.
 
-**Decided:** the app lives in this repo, under `ios/`. The 5.0 is the band on the Whoop subscription, so it's the reference during the side-by-side and the 4.0 runs on this app.
-
-**Open:** app name and bundle ID; whether the band is kept connected all day (live heart rate any time, more battery) or connected only to drain.
+**Decided:** the app lives in this repo, under `ios/`. The 5.0 is the band on the Whoop subscription, so it's the reference during the side-by-side and the 4.0 runs on this app. The app is called Domestique (`net.domestique.app`). It keeps the band connected all day and drains it on every connect, whenever the app comes to the front, and on background refresh.
 
 ## Interfaces
 
@@ -254,8 +252,8 @@ Structured as a design context for impeccable. Direction: **Team Car**, the insi
 | surface | #1F2126 | #FFFFFF | Panels, sheets |
 | line | #2E3138 | #DDD8CC | Dividers, borders |
 | text | #ECE8DF | #1B1C1F | Primary text, numerals |
-| text-muted | #8A8F98 | #6B6F76 | Labels, metadata |
-| signal | #F2C230 | #A87D00 | Active set, primary action, PRs |
+| text-muted | #949AA3 | #63676E | Labels, metadata |
+| signal | #F2C230 | #E6AC00 (fill), #7F5F00 (ink) | Active set, primary action, PRs |
 | zone-1 | #7D8590 | #7D8590 | HR zone 1 |
 | zone-2 | #4F8FD9 | #2F6FB9 | HR zone 2 |
 | zone-3 | #45B07A | #2A8A57 | HR zone 3 |

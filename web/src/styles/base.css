@@ -247,3 +247,10 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Inside the iPhone app (ios/App WebView sets data-shell) a 44px band plate
+   floats at the top trailing corner. Page headers keep clear of it: the
+   plate and its margin are 56px, plus an 8px gap; the page gutter already gives 16px. */
+:root[data-shell="ios"] .top {
+  padding-inline-end: calc(64px - var(--gutter));
+}

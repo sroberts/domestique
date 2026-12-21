@@ -12,8 +12,31 @@ contract: [docs/band.md](../docs/band.md).
   `make ios-test`. Its tests check against frames captured from a real 4.0 and
   against frames built by Domestique's Go code (`internal/band`), so the two
   sides can't drift apart.
-- The app itself (CoreBluetooth with background restoration, the local frame
-  store, uploads, the PWA in a web view) is next, and needs Xcode.
+  `BandSync`, in the same package, is the phone's side of a sync: the frame
+  store, uploads and the per-connection driver that keeps save-before-ack.
+- `App/`: the iPhone app (SwiftUI): settings, the PWA in a web view, pairing
+  and band status, and `Band/`, the CoreBluetooth central that keeps the band
+  connected and drains it.
+- `Config/`: xcconfig files. `Local.xcconfig` (gitignored) holds your team ID.
+- `project.yml`: the XcodeGen spec. `Domestique.xcodeproj` is generated and not
+  checked in.
+
+## Build
+
+`make ios-build` builds for the simulator, unsigned; `make ios-run` installs and
+launches it on the booted one. The simulator has no Bluetooth: syncing the band
+needs a real iPhone. Needs Xcode and `brew install xcodegen`.
+
+On a device:
+
+```sh
+cp ios/Local.xcconfig.example ios/Local.xcconfig   # set DEVELOPMENT_TEAM
+make ios-open                                      # run on the phone
+```
+
+First launch asks for the server address and a personal access token (made in
+Outpost). The token goes in the Keychain and is used only for uploads. The phone
+must be on the tailnet.
 
 ## Rules
 

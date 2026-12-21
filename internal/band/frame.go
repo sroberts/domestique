@@ -124,11 +124,17 @@ func declaredLen(g Gen, raw []byte) (int, error) {
 // Reassembler turns Bluetooth notifications back into frames. It splits by
 // declared length, never by spotting 0xAA: sensor payloads are full of 0xAA
 // and notification boundaries land on them.
+//
+// Junk can pass a header's check by chance (the 4.0's CRC-8 lets 1 in 256
+// through), so a header whose frame fails its CRC-32 is skipped byte by byte,
+// not by its declared length: real frames may sit inside the span it claims.
+// Nor does it wait on a header whose frame is still short while a whole,
+// checked frame starts after it.
 type Reassembler struct {
 	Gen Gen
 	buf []byte
-	// Dropped counts bytes skipped while finding the next frame, and frames
-	// that failed their checksum.
+	// Dropped counts bytes skipped while finding the next frame, frames that
+	// failed their checksum included.
 	Dropped int
 }
 
@@ -138,33 +144,42 @@ func (r *Reassembler) Feed(chunk []byte) []Frame {
 	hl := r.Gen.HeaderLen()
 	var out []Frame
 	for len(r.buf) >= hl+4 {
-		n, err := declaredLen(r.Gen, r.buf)
-		if err != nil {
-			r.resync()
-			continue
-		}
-		if len(r.buf) < hl+n {
-			break // the rest of this frame is still on its way
-		}
-		if f, err := Parse(r.Gen, r.buf[:hl+n]); err == nil {
+		f, err := Parse(r.Gen, r.buf)
+		if err == nil {
+			r.buf = r.buf[hl+len(f.Inner)+4:]
 			f.Inner = append([]byte(nil), f.Inner...) // detach from buf
 			out = append(out, f)
-		} else {
-			r.Dropped++
+			// The band pads between records with zeros.
+			i := 0
+			for i < len(r.buf) && r.buf[i] == 0 {
+				i++
+			}
+			r.buf = r.buf[i:]
+			continue
 		}
-		r.buf = r.buf[hl+n:]
-		// The band pads between records with zeros.
-		i := 0
-		for i < len(r.buf) && r.buf[i] == 0 {
-			i++
+		if errors.Is(err, ErrShort) && !r.frameAhead() {
+			break // the rest of this frame is still on its way
 		}
-		r.buf = r.buf[i:]
+		r.resync()
 	}
 	if len(r.buf) > 2*maxFrame { // never grow without bound
 		r.Dropped += len(r.buf)
 		r.buf = nil
 	}
 	return out
+}
+
+// frameAhead reports whether a whole frame that passes its checks starts
+// after the head byte.
+func (r *Reassembler) frameAhead() bool {
+	for i := 1; i < len(r.buf); i++ {
+		if r.buf[i] == sof {
+			if _, err := Parse(r.Gen, r.buf[i:]); err == nil {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // resync drops the head byte and skips to the next start-of-frame.

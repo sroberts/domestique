@@ -60,6 +60,10 @@ the strength sessions it covers are re-analysed.
 5. Stop at `HistoryComplete` (sub-type 3), which isn't acknowledged.
 6. Upload, and delete the phone's copy 7 days after a `200`.
 
+The phone keeps each batch as one file under Application Support/Band (left
+out of backups): in `pending/` until Domestique answers `200`, then in `sent/`,
+deleted 7 days later.
+
 `internal/band` builds and checks these frames (`Ack`, `SetClock`, `Parse`,
 `Reassembler`); its tests are the reference for the Swift side.
 

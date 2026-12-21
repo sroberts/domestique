@@ -1,0 +1,538 @@
+@preconcurrency import CoreBluetooth
+import BandKit
+import BandSync
+import Foundation
+import os
+
+/// Why a drain started, for the log. Only `manual` skips the backoff.
+enum DrainReason: String, Sendable {
+    case connect, foreground, refresh, wake, retry, manual
+}
+
+/// The Bluetooth side of the app: pairing, the all-day connection to the
+/// paired band, and its drains. Runs on its own serial queue, which is also
+/// CoreBluetooth's, so every callback runs on the actor in the order it
+/// arrived and CoreBluetooth objects never leave the queue.
+///
+/// A drain's batches are saved on this queue, synchronously, before their
+/// acknowledgement is written (`SyncDriver` holds the order). Uploads run
+/// beside it and never block a drain.
+actor BandCentral {
+    nonisolated let queue = DispatchSerialQueue(label: "net.domestique.band")
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    /// Every change, for `BandModel`. Only the newest is kept.
+    nonisolated let snapshots: AsyncStream<BandSnapshot>
+    private nonisolated let sink: AsyncStream<BandSnapshot>.Continuation
+
+    let store: FrameStore
+    let uploader: Uploader
+
+    private var central: CBCentralManager?
+    private var delegate: CentralDelegate?
+    private var peripheral: CBPeripheral?
+    private var command: CBCharacteristic?
+    private var notifying: Set<Channel> = []
+    private var driver: SyncDriver?
+    /// Bands seen in this scan, by identifier.
+    private var discovered: [UUID: CBPeripheral] = [:]
+    private var wantScan = false
+    /// The band was already connected when it reached ready (a restore), so
+    /// it drains only if the last drain is old.
+    private var wake = false
+    /// Bumped by every drain, so an older drain's stall timer stops.
+    private var drainID = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    /// Failed drains and connection setups in a row. Until it allows, the
+    /// band stays connected but doesn't drain on its own, and a failed setup
+    /// waits before reconnecting.
+    private var backoff = Backoff()
+    /// Bumped by every held-off drain or reconnect, so an older one's timer stops.
+    private var retryID = 0
+    /// The last disconnect was ours, after a failed setup: reconnect after the backoff.
+    private var holdReconnect = false
+    private var uploads = 0
+    private var snap = BandSnapshot()
+
+    private static let log = Logger(subsystem: "net.domestique.app", category: "band")
+    private static let lastSyncKey = "band.lastSync"
+    private static let lastDrainKey = "band.lastDrain"
+    /// A background wake drains only if the last drain began longer ago than this.
+    private static let wakeInterval: TimeInterval = 30 * 60
+    private static let stallCheck: TimeInterval = 10
+    private static let services = [Gen.four, .five].map { CBUUID(string: $0.serviceUUID) }
+
+    init(store: FrameStore, uploader: Uploader) {
+        self.store = store
+        self.uploader = uploader
+        (snapshots, sink) = AsyncStream.makeStream(of: BandSnapshot.self, bufferingPolicy: .bufferingNewest(1))
+        snap.paired = PairedBand.load()
+        snap.lastSync = UserDefaults.standard.object(forKey: Self.lastSyncKey) as? Date
+    }
+
+    /// Makes the central manager before returning. Call from
+    /// `application(_:didFinishLaunchingWithOptions:)`, so iOS can hand a
+    /// restored connection to it.
+    nonisolated func startNow() {
+        queue.sync { onQueue { $0.start() } }
+    }
+
+    /// Runs `body` on the actor. Only from code already on `queue`:
+    /// CoreBluetooth callbacks and timers.
+    nonisolated func onQueue<T: Sendable>(_ body: (isolated BandCentral) -> T) -> T {
+        dispatchPrecondition(condition: .onQueue(queue))
+        return assumeIsolated(body)
+    }
+
+    private func start() {
+        guard central == nil else { return }
+        let d = CentralDelegate(owner: self)
+        delegate = d
+        central = CBCentralManager(delegate: d, queue: queue, options: [
+            CBCentralManagerOptionRestoreIdentifierKey: "net.domestique.band.central",
+            CBCentralManagerOptionShowPowerAlertKey: true,
+        ])
+        snap.pending = store.counts().pending
+        publish()
+    }
+
+    // MARK: Pairing
+
+    /// Looks for bands nearby until `stopScan`. Waits for Bluetooth if it
+    /// isn't on yet.
+    func scan() {
+        wantScan = true
+        discovered = [:]
+        snap.found = []
+        guard let central, central.state == .poweredOn else { publish(); return }
+        central.scanForPeripherals(withServices: Self.services)
+        snap.scanning = true
+        publish()
+    }
+
+    func stopScan() {
+        wantScan = false
+        if snap.scanning { central?.stopScan() }
+        snap.scanning = false
+        publish()
+    }
+
+    /// Keeps a band found in this scan and connects to it, in place of any
+    /// band paired before.
+    func pair(_ id: UUID) {
+        guard let p = discovered[id], let found = snap.found.first(where: { $0.id == id }) else { return }
+        stopScan()
+        if let old = peripheral {
+            peripheral = nil
+            central?.cancelPeripheralConnection(old)
+        }
+        linkLost()
+        driver = nil
+        resetBackoff()
+        let band = PairedBand(id: p.identifier, gen: found.gen, name: found.name)
+        PairedBand.save(band)
+        snap.paired = band
+        snap.error = nil
+        peripheral = p
+        connectPaired()
+        publish()
+    }
+
+    /// Drops the connection and the pairing.
+    func forget() {
+        if let p = peripheral {
+            peripheral = nil
+            central?.cancelPeripheralConnection(p)
+        }
+        linkLost()
+        driver = nil
+        resetBackoff()
+        PairedBand.save(nil)
+        UserDefaults.standard.removeObject(forKey: Self.lastSyncKey)
+        snap.paired = nil
+        snap.lastSync = nil
+        snap.error = nil
+        publish()
+    }
+
+    // MARK: Sync
+
+    /// Drains the band if it's connected, waits for the drain to end, then
+    /// uploads.
+    func sync(_ reason: DrainReason) async {
+        await drain(reason)
+        await upload()
+    }
+
+    /// Drains the band if it's connected and waits for the drain to end.
+    /// Returns at once if no drain starts.
+    func drain(_ reason: DrainReason) async {
+        if snap.connection != .draining {
+            guard beginDrain(reason) else { return }
+        }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    /// Uploads what's waiting. Runs as a background task, so a sync that
+    /// wakes the app in the background can finish its upload.
+    func upload() async {
+        uploads += 1
+        snap.uploading = true
+        publish()
+        let report = await BackgroundTime.run("Upload band data") { [uploader] in await uploader.run() }
+        uploads -= 1
+        snap.uploading = uploads > 0
+        if let f = report.failure {
+            Self.log.error("upload stopped: \(String(describing: f), privacy: .public)")
+            snap.upload = .failed(f.message)
+        } else {
+            snap.upload = .ok(batches: report.batches, at: Date())
+        }
+        snap.pending = store.counts().pending
+        publish()
+    }
+
+    private func kickUpload() {
+        Task { await upload() }
+    }
+
+    @discardableResult
+    private func beginDrain(_ reason: DrainReason) -> Bool {
+        guard snap.connection == .ready else { return false }
+        guard reason == .manual || backoff.allows(Date()) else {
+            Self.log.info("drain held off: \(reason.rawValue, privacy: .public)")
+            return false
+        }
+        guard let first = driver?.begin(now: Date()) else { return false }
+        Self.log.info("drain: \(reason.rawValue, privacy: .public)")
+        UserDefaults.standard.set(Date(), forKey: Self.lastDrainKey)
+        snap.connection = .draining
+        drainID += 1
+        write(first)
+        scheduleStallCheck(drainID)
+        publish()
+        return true
+    }
+
+    /// Drains if the last drain began more than 30 minutes ago. For wakes
+    /// that aren't a fresh connection.
+    private func drainIfDue() {
+        let last = UserDefaults.standard.object(forKey: Self.lastDrainKey) as? Date ?? .distantPast
+        guard Date().timeIntervalSince(last) > Self.wakeInterval else { return }
+        beginDrain(.wake)
+    }
+
+    private func apply(_ out: SyncDriver.Output) {
+        switch out {
+        case .none:
+            break
+        case let .write(d):
+            write(d)
+        case let .done(last):
+            if let last { write(last) }
+            let now = Date()
+            UserDefaults.standard.set(now, forKey: Self.lastSyncKey)
+            snap.lastSync = now
+            snap.error = nil
+            resetBackoff()
+            endDrain()
+            kickUpload()
+        case let .failed(why):
+            failDrain(why)
+        }
+    }
+
+    /// Stops a drain that went wrong and reconnects; the band sends the
+    /// unacknowledged batch again. The next drain waits for the backoff.
+    private func failDrain(_ why: String) {
+        Self.log.error("drain failed: \(why, privacy: .public)")
+        snap.error = "The last sync stopped part way. It picks up from there next time."
+        snap.retryAt = backoff.fail(now: Date())
+        endDrain()
+        if let p = peripheral { central?.cancelPeripheralConnection(p) }
+    }
+
+    /// Finding the band's service or characteristics went wrong: drops the
+    /// link, and reconnects once the backoff has passed.
+    private func failSetup(_ p: CBPeripheral, _ message: String) {
+        Self.log.error("setup failed: \(message, privacy: .public)")
+        snap.error = message
+        snap.retryAt = backoff.fail(now: Date())
+        holdReconnect = true
+        central?.cancelPeripheralConnection(p)
+        publish()
+    }
+
+    /// Drains once the backoff has passed, if the band is still ready then.
+    private func drainAfterBackoff() {
+        afterBackoff { me in
+            if me.backoff.allows(Date()) {
+                me.beginDrain(.retry)
+            } else {
+                me.drainAfterBackoff() // the timer beat the clock by a hair
+            }
+        }
+    }
+
+    private func resetBackoff() {
+        backoff.reset()
+        retryID += 1
+        holdReconnect = false
+        snap.retryAt = nil
+    }
+
+    /// Runs `body` once the backoff has passed, unless something newer was
+    /// scheduled or the backoff was reset first.
+    private func afterBackoff(_ body: @escaping @Sendable (isolated BandCentral) -> Void) {
+        retryID += 1
+        let id = retryID
+        let wait = max(0, (backoff.until ?? Date()).timeIntervalSinceNow)
+        queue.asyncAfter(deadline: .now() + wait) { [weak self] in
+            self?.onQueue { me in
+                guard id == me.retryID else { return }
+                body(me)
+            }
+        }
+    }
+
+    private func endDrain() {
+        if snap.connection == .draining { snap.connection = .ready }
+        let w = waiters
+        waiters = []
+        for c in w { c.resume() }
+        publish()
+    }
+
+    private func scheduleStallCheck(_ id: Int) {
+        queue.asyncAfter(deadline: .now() + Self.stallCheck) { [weak self] in
+            self?.onQueue { $0.checkStall(id) }
+        }
+    }
+
+    private func checkStall(_ id: Int) {
+        guard id == drainID, snap.connection == .draining, let driver else { return }
+        if driver.isStalled(now: Date()) {
+            self.driver?.disconnected()
+            failDrain("stalled")
+        } else {
+            scheduleStallCheck(id)
+        }
+    }
+
+    private func write(_ d: Data) {
+        guard let peripheral, let command else { return }
+        peripheral.writeValue(d, for: command, type: .withResponse)
+    }
+
+    // MARK: Connection
+
+    /// Connects to the paired band, or resumes a connection iOS restored.
+    /// The connect never times out: iOS completes it whenever the band comes
+    /// into range, and wakes the app to say so.
+    private func connectPaired() {
+        guard let central, central.state == .poweredOn, let paired = snap.paired else { return }
+        let p: CBPeripheral
+        if let peripheral, peripheral.identifier == paired.id {
+            p = peripheral
+        } else if let known = central.retrievePeripherals(withIdentifiers: [paired.id]).first {
+            p = known
+        } else {
+            snap.error = "This phone has lost track of the band. Forget it and pair it again."
+            return
+        }
+        p.delegate = delegate
+        peripheral = p
+        if p.state == .connected {
+            wake = true
+            didConnect(p)
+        } else {
+            central.connect(p)
+            snap.connection = .connecting
+        }
+    }
+
+    /// The link is gone: whatever the band sent since its last ack, it
+    /// sends again.
+    private func linkLost() {
+        driver?.disconnected()
+        command = nil
+        notifying = []
+        wake = false
+        snap.connection = .none
+        endDrain()
+    }
+
+    private func checkReady() {
+        guard snap.connection == .connected, command != nil, notifying.count == Channel.allCases.count else { return }
+        snap.connection = .ready
+        publish()
+        let restored = wake
+        wake = false
+        if !backoff.allows(Date()) {
+            drainAfterBackoff()
+        } else if restored {
+            drainIfDue()
+        } else {
+            beginDrain(.connect)
+        }
+    }
+
+    private func publish() {
+        sink.yield(snap)
+    }
+}
+
+// MARK: CoreBluetooth callbacks, from CentralDelegate on `queue`
+
+extension BandCentral {
+    func didUpdateState(_ c: CBCentralManager) {
+        switch c.state {
+        case .poweredOn: snap.bluetooth = .on
+        case .poweredOff: snap.bluetooth = .off
+        case .unauthorized: snap.bluetooth = .unauthorized
+        case .unsupported: snap.bluetooth = .unsupported
+        default: snap.bluetooth = .unknown
+        }
+        if c.state == .poweredOn {
+            connectPaired()
+            if wantScan { scan() }
+        } else {
+            linkLost()
+            snap.scanning = false
+        }
+        publish()
+    }
+
+    func willRestore(_ c: CBCentralManager, peripherals ids: [UUID]) {
+        guard let paired = snap.paired, ids.contains(paired.id),
+              let p = c.retrievePeripherals(withIdentifiers: [paired.id]).first else { return }
+        Self.log.info("restored, band \(p.state == .connected ? "connected" : "pending", privacy: .public)")
+        p.delegate = delegate
+        peripheral = p
+    }
+
+    func didDiscover(_ p: CBPeripheral, services: [String], localName: String?, rssi: Int) {
+        guard let gen = services.lazy.compactMap(Gen.init(serviceUUID:)).first else { return }
+        let name = p.name ?? localName ?? gen.model
+        discovered[p.identifier] = p
+        // 127 means the radio had no reading.
+        let found = BandSnapshot.Found(id: p.identifier, name: name, gen: gen, rssi: rssi == 127 ? -100 : rssi)
+        if let i = snap.found.firstIndex(where: { $0.id == found.id }) {
+            snap.found[i] = found
+        } else {
+            snap.found.append(found)
+        }
+        publish()
+    }
+
+    func didConnect(_ p: CBPeripheral) {
+        guard p === peripheral else { return }
+        snap.connection = .connected
+        command = nil
+        notifying = []
+        p.discoverServices(Self.services)
+        publish()
+    }
+
+    /// A failed connect, or a dropped link: connect again, with no timeout.
+    func didDisconnect(_ p: CBPeripheral, error: (any Error)?) {
+        guard p === peripheral else { return }
+        if let error { Self.log.info("disconnected: \(error.localizedDescription, privacy: .public)") }
+        linkLost()
+        guard snap.paired != nil, let central, central.state == .poweredOn else { publish(); return }
+        if holdReconnect, !backoff.allows(Date()) {
+            holdReconnect = false
+            let id = p.identifier
+            afterBackoff { me in
+                guard me.peripheral?.identifier == id, me.snap.connection == .none else { return }
+                me.connectPaired()
+                me.publish()
+            }
+        } else {
+            holdReconnect = false
+            central.connect(p)
+            snap.connection = .connecting
+        }
+        publish()
+    }
+
+    func didDiscoverServices(_ p: CBPeripheral, error: (any Error)?) {
+        guard p === peripheral, var paired = snap.paired else { return }
+        let found = (p.services ?? []).lazy.compactMap { s in Gen(serviceUUID: s.uuid.uuidString).map { (s, $0) } }.first
+        guard error == nil, let (service, gen) = found else {
+            failSetup(p, "Couldn't find the band's data service.")
+            return
+        }
+        if paired.gen != gen {
+            paired.gen = gen
+            PairedBand.save(paired)
+            snap.paired = paired
+        }
+        if driver?.gen != gen { driver = SyncDriver(gen: gen) }
+        let uuids = [gen.commandUUID, gen.responseUUID, gen.eventsUUID, gen.dataUUID].map { CBUUID(string: $0) }
+        p.discoverCharacteristics(uuids, for: service)
+    }
+
+    func didDiscoverCharacteristics(_ p: CBPeripheral, service: CBService, error: (any Error)?) {
+        guard p === peripheral, let gen = driver?.gen else { return }
+        for c in service.characteristics ?? [] {
+            let uuid = c.uuid.uuidString.lowercased()
+            if uuid == gen.commandUUID {
+                command = c
+            } else if let ch = Channel(gen: gen, characteristicUUID: uuid) {
+                if c.isNotifying { notifying.insert(ch) } else { p.setNotifyValue(true, for: c) }
+            }
+        }
+        guard command != nil else {
+            failSetup(p, "Couldn't find the band's command channel.")
+            return
+        }
+        checkReady()
+    }
+
+    func didUpdateNotificationState(_ p: CBPeripheral, characteristic c: CBCharacteristic, error: (any Error)?) {
+        guard p === peripheral, let gen = driver?.gen,
+              let ch = Channel(gen: gen, characteristicUUID: c.uuid.uuidString) else { return }
+        if let error {
+            Self.log.error("subscribe failed: \(error.localizedDescription, privacy: .public)")
+            failSetup(p, "Couldn't subscribe to the band.")
+            return
+        }
+        if c.isNotifying { notifying.insert(ch) } else { notifying.remove(ch) }
+        checkReady()
+    }
+
+    /// One notification. The save inside `receive` finishes before its ack
+    /// is written, with no suspension in between.
+    func didUpdateValue(_ p: CBPeripheral, characteristic c: CBCharacteristic, error: (any Error)?) {
+        guard p === peripheral, error == nil, let value = c.value, let gen = driver?.gen,
+              let ch = Channel(gen: gen, characteristicUUID: c.uuid.uuidString) else { return }
+        guard snap.connection == .draining else {
+            if snap.connection == .ready { drainIfDue() }
+            return
+        }
+        let store = store
+        let device = p.identifier.uuidString
+        let before = driver?.savedFrames ?? 0
+        let out = driver?.receive(value, on: ch, now: Date()) { frames in
+            try store.save(gen: gen, device: device, frames: frames, now: Date())
+        } ?? .none
+        apply(out)
+        if case .done = out { return }
+        if (driver?.savedFrames ?? 0) > before {
+            snap.pending = store.counts().pending
+            publish()
+            kickUpload()
+        }
+    }
+
+    func didWriteValue(_ p: CBPeripheral, error: (any Error)?) {
+        guard p === peripheral, driver != nil else { return }
+        let draining = driver?.phase == .draining
+        if let next = driver?.didWrite(error: error) {
+            write(next)
+        } else if draining, driver?.phase == .failed {
+            failDrain(driver?.failure ?? "write failed")
+        }
+    }
+}
