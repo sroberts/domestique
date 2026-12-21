@@ -13,7 +13,8 @@ contract: [docs/band.md](../docs/band.md).
   against frames built by Domestique's Go code (`internal/band`), so the two
   sides can't drift apart.
 - The app itself (CoreBluetooth with background restoration, the local frame
-  store, uploads, the PWA in a web view) is next, and needs Xcode.
+  store, uploads, the PWA in a web view) is next, and needs Xcode. Its design:
+  [docs/band-app.md](../docs/band-app.md).
 
 ## Rules
 

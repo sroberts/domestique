@@ -200,9 +200,9 @@ A native iPhone app that reads the Whoop band itself, so the band keeps working 
 
 **Build order:** the upload endpoint and 4.0 decoding in Go (done: `POST /v1/band/frames`, docs/band.md); the protocol core in Swift (done: `ios/BandKit`); the app with background sync; heart rate into strength sets; sleep and recovery side by side with Whoop; 5.0 decoding.
 
-**Decided:** the app lives in this repo, under `ios/`. The 5.0 is the band on the Whoop subscription, so it's the reference during the side-by-side and the 4.0 runs on this app.
+**Decided:** the app lives in this repo, under `ios/`; its design is in docs/band-app.md. The 5.0 is the band on the Whoop subscription, so it's the reference during the side-by-side and the 4.0 runs on this app. The band stays connected all day by default, for live heart rate and reliable background relaunch; if that costs more than a day of band battery a week against the Whoop app, the app connects only to drain.
 
-**Open:** app name and bundle ID; whether the band is kept connected all day (live heart rate any time, more battery) or connected only to drain.
+**Open:** app name and bundle ID.
 
 ## Interfaces
 
