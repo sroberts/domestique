@@ -12,9 +12,9 @@ GOLANGCI ?= $(shell command -v golangci-lint 2>/dev/null || echo "go run github.
 
 # Total statement coverage CI requires, in percent. A ratchet: raise it as
 # coverage grows, never lower it to make a change pass.
-COVER_MIN := 46
+COVER_MIN := 61
 
-.PHONY: help all web web-check build test test-race cover vet lint fmt fmt-check tidy conformance check eval run dev release clean
+.PHONY: help all web web-check build test ios-test test-race cover vet lint fmt fmt-check tidy conformance check eval run dev release clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -32,6 +32,9 @@ build: web ## Build the binary into ./bin
 
 test: ## Run the Go test suite
 	go test ./...
+
+ios-test: ## Test the band app's protocol core (Swift; needs Xcode or the Command Line Tools)
+	cd ios/BandKit && swift test
 
 # The race detector needs cgo; everything else stays cgo-free so the release
 # binary is static (modernc.org/sqlite is pure Go).

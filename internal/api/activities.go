@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -848,17 +849,26 @@ func (a *API) postHR(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	// Refresh strength sessions this heart rate covers.
-	sessions, err := a.Store.RecentSessions(r.Context(), 50)
-	if err == nil {
-		for _, s := range sessions {
-			if s.FinishedAt != nil && *s.FinishedAt >= lo && s.StartedAt <= hi {
-				_ = a.Ingest.UpsertSession(r.Context(), s.ID)
-			}
-		}
-		a.kickRecalc()
-	}
+	a.refreshHR(r.Context(), lo, hi)
 	writeJSON(w, http.StatusOK, map[string]int{"accepted": len(samples)})
+}
+
+// refreshHR re-analyses the strength sessions that new heart rate in
+// [lo, hi] (epoch ms) covers, and asks for training load to be redone.
+func (a *API) refreshHR(ctx context.Context, lo, hi int64) {
+	if lo == 0 {
+		return
+	}
+	sessions, err := a.Store.RecentSessions(ctx, 50)
+	if err != nil {
+		return
+	}
+	for _, s := range sessions {
+		if s.FinishedAt != nil && *s.FinishedAt >= lo && s.StartedAt <= hi {
+			_ = a.Ingest.UpsertSession(ctx, s.ID)
+		}
+	}
+	a.kickRecalc()
 }
 
 func parseSampleTime(raw json.RawMessage) (int64, bool) {

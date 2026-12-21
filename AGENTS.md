@@ -22,12 +22,14 @@ The binary embeds the PWA, so run `make web` before `go build` after changing an
 - `internal/api`: REST handlers under `/v1`
 - `internal/mcp`: MCP server; tools call the REST handlers
 - `internal/ingest`, `internal/importer`, `internal/provider`: Whoop, Wahoo, Strava and watched-folder imports, and merging recordings
+- `internal/band`: Whoop band Bluetooth frames from the iPhone app (framing, sync markers, the 1 Hz record; see `docs/band.md`)
 - `internal/strength`, `internal/load`, `internal/sleep`, `internal/gear`: domain logic
 - `internal/coach`: Outpost AI model use; `internal/coach/eval` holds the fixed eval cases
 - `internal/auth`: Outpost login gateway and host allowlist
 - `internal/bus`, `internal/blocks`: event bus cards (see `docs/bus.md`)
 - `internal/store`: SQLite (modernc.org/sqlite, pure Go)
 - `web/`: Svelte + Vite PWA
+- `ios/`: the iPhone band app (spec.md, Band App)
 - `scripts/conformance.sh`: checks the built binary against `outpost-service-spec.md`
 
 ## Conventions
