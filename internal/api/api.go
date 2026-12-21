@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
+	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -609,14 +611,49 @@ func (a *API) strengthSummary(r *http.Request, id string) (*strength.Summary, er
 
 // ---- Helpers ------------------------------------------------------------------------------
 
+// readJSON decodes a request body of at most 1 MiB into v.
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	dec := json.NewDecoder(r.Body)
-	if err := dec.Decode(v); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+	return readJSONMax(w, r, v, 1<<20)
+}
+
+// readJSONMax decodes a JSON request body of at most limit bytes into v, or
+// answers the request and reports false. The body must say it is JSON: a
+// form or text/plain body is what another site's page can send without a
+// CORS preflight, so refusing those keeps cross-site writes out even where
+// the Origin check (auth.Middleware) has nothing to go on.
+func readJSONMax(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	if !isJSON(r.Header.Get("Content-Type")) {
+		writeErr(w, http.StatusUnsupportedMediaType, "send the body as JSON, with Content-Type: application/json")
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		code, msg := jsonProblem(err)
+		writeErr(w, code, msg)
 		return false
 	}
 	return true
+}
+
+func isJSON(contentType string) bool {
+	mt, _, err := mime.ParseMediaType(contentType)
+	return err == nil && (mt == "application/json" || strings.HasSuffix(mt, "+json"))
+}
+
+// jsonProblem says what is wrong with a body in terms of the API, not of
+// the Go types behind it: the field, never its type.
+func jsonProblem(err error) (int, string) {
+	var tooBig *http.MaxBytesError
+	var wrongType *json.UnmarshalTypeError
+	switch {
+	case errors.As(err, &tooBig):
+		return http.StatusRequestEntityTooLarge, "body too large"
+	case errors.As(err, &wrongType) && wrongType.Field != "":
+		return http.StatusBadRequest, "wrong type for " + strconv.Quote(wrongType.Field)
+	case errors.Is(err, io.EOF):
+		return http.StatusBadRequest, "body is empty: send a JSON object"
+	}
+	return http.StatusBadRequest, "body is not valid JSON"
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

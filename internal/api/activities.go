@@ -820,9 +820,7 @@ func (a *API) postHR(w http.ResponseWriter, r *http.Request) {
 			BPM float64         `json:"bpm"`
 		} `json:"samples"`
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+	if !readJSONMax(w, r, &body, 16<<20) {
 		return
 	}
 	if body.Source == "" {
