@@ -3,6 +3,7 @@
   import CoachNote from '../components/CoachNote.svelte';
   import CurveChart from '../components/CurveChart.svelte';
   import ExerciseAliases from '../components/ExerciseAliases.svelte';
+  import ExerciseGroups from '../components/ExerciseGroups.svelte';
   import LoadChart from '../components/LoadChart.svelte';
   import AskLink from '../components/AskLink.svelte';
   import SyncStatus from '../components/SyncStatus.svelte';
@@ -10,6 +11,7 @@
   import { cachedGet, fetchLoad, fetchSleep, fetchTrends } from '../lib/data';
   import { Recheck } from '../lib/recheck';
   import { compareLine } from '../lib/durability';
+  import { groupTotals, keyLine, weeklyAvg } from '../lib/groups';
   import { spanLine } from '../lib/rides';
   import { day, hm, time } from '../lib/format';
   import { link } from '../lib/router.svelte';
@@ -236,6 +238,25 @@
         </section>
       {/if}
 
+      {#if trends.muscle_groups && Object.values(groupTotals(trends.muscle_groups)).some((n) => n > 0)}
+        {@const mg = trends.muscle_groups}
+        {@const totals = groupTotals(mg)}
+        <section class="block" aria-labelledby="mg-h">
+          <h2 id="mg-h" class="block-h">Sets by muscle group <span class="muted sub-h">working sets a week, last 12 weeks</span></h2>
+          <ul class="lifts">
+            {#each mg.groups.filter((g) => (totals[g.key] ?? 0) > 0) as g (g.key)}
+              <li>
+                <span class="l-name">{g.label}</span>
+                <svg class="spark" width="72" height="28" aria-hidden="true"><path d={spark(mg.weeks.map((w, i) => [i, w.sets[g.key] ?? 0] as [number, number]))} /></svg>
+                <span class="l-best"><span class="num">{weeklyAvg(mg, g.key)}</span><span class="unit">a week</span></span>
+                <span class="mono muted l-meta"><span class="piece">average of the last 4 weeks</span><span class="dot" aria-hidden="true">·</span><span class="piece">{totals[g.key]} sets in 12 weeks</span></span>
+              </li>
+            {/each}
+          </ul>
+          {#if keyLine(mg)}<p class="note">{keyLine(mg)} A comparison, not a cause.</p>{/if}
+        </section>
+      {/if}
+
       {#if trends.lifts.length > 0}
         <section class="block" aria-labelledby="lift-h">
           <h2 id="lift-h" class="block-h">Lifts <span class="muted sub-h">estimated one-rep max</span></h2>
@@ -256,6 +277,7 @@
             {/each}
           </ul>
           <ExerciseAliases onchange={() => fetchTrends().then((r) => (trends = r.data ?? trends))} />
+          <ExerciseGroups onchange={() => fetchTrends().then((r) => (trends = r.data ?? trends))} />
         </section>
       {/if}
     {/if}

@@ -215,6 +215,8 @@ type detailResp struct {
 	// Planned is the ride planned that day set against this one, when this
 	// is the day's longest ride; see plancheck.go.
 	Planned *planCheck `json:"planned,omitempty"`
+	// MuscleGroups is a strength session's working sets by muscle group.
+	MuscleGroups map[string]int `json:"muscle_groups,omitempty"`
 }
 
 // versionResp is one source's own account of a workout, before merging.
@@ -355,6 +357,12 @@ func (a *API) getActivity(w http.ResponseWriter, r *http.Request) {
 	// The lifting itself belongs to the merged view and to Domestique's own.
 	if sum != nil && (only == "" || shown[0].Source == "app") {
 		resp.Strength = sum
+		g, err := a.grouper(ctx)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		resp.MuscleGroups = g.SetsByGroup(sum.Sets)
 	}
 	if only == "" {
 		if err := a.detailPlan(ctx, &resp, ath.MaxHR); err != nil {
@@ -724,6 +732,11 @@ func (a *API) getTrends(w http.ResponseWriter, r *http.Request) {
 	}
 	sortLifts(prs)
 
+	g, err := a.grouper(ctx)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	ath := load.Current(ctx, a.Store, a.MaxHR)
 	plans, err := a.Store.RidePlansBetween(ctx, now.AddDate(0, 0, -7*12+1).Format("2006-01-02"), now.Format("2006-01-02"))
 	if err != nil {
@@ -733,9 +746,10 @@ func (a *API) getTrends(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"curve_all_time": allTime, "curve_90d": recent, "weeks": weeks, "ftp_history": ftp, "lifts": prs,
-		"durability": durabilityOver(all, now),
-		"plans":      planOver(plans, all, now, loc, ath.MaxHR),
-		"athlete":    ath,
+		"durability":    durabilityOver(all, now),
+		"plans":         planOver(plans, all, now, loc, ath.MaxHR),
+		"muscle_groups": musclesOver(g, sets, plans, all, now, loc),
+		"athlete":       ath,
 	})
 }
 
