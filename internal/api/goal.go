@@ -242,10 +242,18 @@ func (a *API) goalOn(ctx context.Context, g store.Goal, today time.Time) (goalVi
 		}
 		return int(math.Round(d.Sub(today).Hours() / 24))
 	}
+	// Today's planned ride is in already once a ride lasts 80% of it, as
+	// Today's tick has it; until then, a shorter ride is load on top.
+	todayRides, err := a.Store.ListActivities(ctx, store.ActivityQuery{From: today.UnixMilli(), To: today.AddDate(0, 0, 1).UnixMilli() - 1,
+		Sports: []string{activity.SportRide, activity.SportVirtualRide}})
+	if err != nil {
+		return v, err
+	}
+	best := longest(todayRides)
 	for _, p := range rides {
 		i := index(p.Date)
-		if i < 0 || i >= len(loads) || (i == 0 && now.RideTSS > 0) {
-			continue // today's ride is in already
+		if i < 0 || i >= len(loads) || (i == 0 && best != nil && covers(p, *best)) {
+			continue
 		}
 		tss := float64(p.TSS)
 		if tss == 0 {

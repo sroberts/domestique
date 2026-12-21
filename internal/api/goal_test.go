@@ -137,10 +137,23 @@ func TestGoalCountsTodayAndLifting(t *testing.T) {
 	if g.LiftTSS != 30 || g.Days[1].TSS != 30 || g.Days[0].TSS != 46.2 {
 		t.Fatalf("lift %v, days %+v", g.LiftTSS, g.Days)
 	}
-	// Once today's ride is in, the plan for it doesn't count twice.
-	rode(t, st, today, 1, 55)
+	// A 15-minute spin doesn't stand in for the planned hour: the plan still
+	// counts, on top of it.
+	if err := st.PutActivity(ctx, store.Activity{ID: "spin", Sport: "ride", Name: "Spin", StartAt: today.Add(7 * time.Hour).UnixMilli(),
+		ElapsedS: 900, MovingS: 900, TSS: 10, LoadMethod: "power", Intensity: 0.6, Metrics: []byte("{}")}); err != nil {
+		t.Fatal(err)
+	}
 	g, _ = a.goalOn(ctx, store.Goal{Date: "2026-12-05", Name: "Crit", FormMin: 5, FormMax: 15}, today)
-	if g.Days[0].TSS != 55 {
+	if g.Days[0].TSS != 56.2 {
+		t.Fatalf("today after a spin %+v", g.Days[0])
+	}
+	// Once the planned hour is ridden, its plan doesn't count twice.
+	if err := st.PutActivity(ctx, store.Activity{ID: "main", Sport: "ride", Name: "Ride", StartAt: today.Add(17 * time.Hour).UnixMilli(),
+		ElapsedS: 3600, MovingS: 3600, TSS: 55, LoadMethod: "power", Intensity: 0.7, Metrics: []byte("{}")}); err != nil {
+		t.Fatal(err)
+	}
+	g, _ = a.goalOn(ctx, store.Goal{Date: "2026-12-05", Name: "Crit", FormMin: 5, FormMax: 15}, today)
+	if g.Days[0].TSS != 65 {
 		t.Fatalf("today %+v", g.Days[0])
 	}
 }
