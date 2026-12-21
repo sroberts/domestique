@@ -202,3 +202,40 @@ func TestCheckInTools(t *testing.T) {
 		t.Fatalf("saved with no workout: %s", out)
 	}
 }
+
+func TestGoalTools(t *testing.T) {
+	st, err := store.Open(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	a := &api.API{Store: st, Log: slog.New(slog.DiscardHandler), Loc: time.UTC}
+	mux := http.NewServeMux()
+	a.Register(mux)
+	s := &Server{API: mux}
+	callTool := func(name, args string) string {
+		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + name + `","arguments":` + args + `}}`
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest("POST", "/mcp", strings.NewReader(body)))
+		return w.Body.String()
+	}
+	if out := callTool("get_goal", `{}`); !strings.Contains(out, `\"goal\":null`) {
+		t.Fatalf("get_goal with none: %s", out)
+	}
+	date := time.Now().UTC().AddDate(0, 0, 30).Format("2006-01-02")
+	if out := callTool("set_goal", `{"date":"`+date+`","name":"Spring Fondo","form_min":0,"form_max":10}`); strings.Contains(out, `"isError":true`) || !strings.Contains(out, `\"days_out\":30`) {
+		t.Fatalf("set_goal: %s", out)
+	}
+	if out := callTool("set_goal", `{"date":"2020-01-01","name":"Old"}`); !strings.Contains(out, `"isError":true`) {
+		t.Fatalf("set a past goal: %s", out)
+	}
+	if out := callTool("get_goal", `{}`); !strings.Contains(out, "Spring Fondo") || !strings.Contains(out, `\"form_min\":0`) {
+		t.Fatalf("get_goal: %s", out)
+	}
+	if out := callTool("clear_goal", `{}`); strings.Contains(out, `"isError":true`) {
+		t.Fatalf("clear_goal: %s", out)
+	}
+	if g, err := st.GetGoal(context.Background()); err == nil {
+		t.Fatalf("goal after clearing: %+v", g)
+	}
+}

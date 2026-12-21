@@ -32,7 +32,11 @@ type Facts struct {
 	// Felt is how yesterday's workouts felt, from the athlete's check-ins.
 	Felt     []string `json:"how_yesterday_felt,omitempty"`
 	RideDone bool     `json:"planned_ride_done,omitempty"`
-	Recent   []Event  `json:"recent_activities,omitempty"`
+	// Goal is the event being tapered for, inside two weeks of it.
+	Goal     string  `json:"goal_event,omitempty"`
+	GoalDays *int    `json:"days_to_goal,omitempty"` // 0 on the day
+	GoalForm *int    `json:"goal_form_projected,omitempty"`
+	Recent   []Event `json:"recent_activities,omitempty"`
 
 	// The athlete's own norm (medians over the last four weeks of mornings)
 	// and earlier mornings, so the call can say what's different today.
@@ -73,7 +77,7 @@ The decision is already made and is given to you as "level", "title" and "detail
 
 what_changed says what sets this morning apart from the last few and from the athlete's own norm (hrv_ms_norm, resting_hr_norm). Lead with the item from it that best explains the call, in your own words, and don't recite the list. When it says the morning is much like the last few, a few words saying so are enough.
 
-Say what to do first, then why. Use one or two numbers at most, the ones behind the call, and never list figures. Name the planned session (lifting), the planned ride, or yesterday's effort when it helps. how_yesterday_felt is the athlete's own word on yesterday (heavy or dead legs, pain): when the call mentions it, keep it. With neither planned_session nor planned_ride there is no plan: don't speak of one. Keep a number's sign as given (form +7, form -12).
+Say what to do first, then why. Use one or two numbers at most, the ones behind the call, and never list figures. Name the planned session (lifting), the planned ride, or yesterday's effort when it helps. how_yesterday_felt is the athlete's own word on yesterday (heavy or dead legs, pain): when the call mentions it, keep it. With neither planned_session nor planned_ride there is no plan: don't speak of one. Keep a number's sign as given (form +7, form -12). goal_event is the event the athlete is tapering for, days_to_goal days away: when it is given, the call is part of the taper, so say so in a few words; on the day (days_to_goal 0), it is race day.
 
 ` + voice + `
 
