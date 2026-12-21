@@ -101,6 +101,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	a.registerMerges(mux)
 	a.registerRides(mux)
 	a.registerGroups(mux)
+	a.registerGoal(mux)
 	a.registerCheckIns(mux)
 	a.registerActivities(mux)
 	a.registerConnections(mux)
@@ -146,16 +147,19 @@ type todayResp struct {
 	Ride     *rideView       `json:"ride"` // the day's planned ride
 	// Interference is a leg day and a hard ride too close together, with a
 	// day to move one to; see groups.go.
-	Interference *interference      `json:"interference,omitempty"`
-	CheckIn      *pendingCheckIn    `json:"checkin"`  // a recent workout to ask about
-	Template     *store.Template    `json:"template"` // the plan before today's adjustments
-	Readiness    strength.Readiness `json:"readiness"`
-	Load         *load.Day          `json:"load"`
-	RampCTL      float64            `json:"ramp_ctl"` // fitness change over 7 days
-	Week         []load.Day         `json:"week"`     // Monday to today
-	Recent       []sessionRow       `json:"recent"`
-	Latest       []ActivityRow      `json:"latest"`
-	Athlete      load.Athlete       `json:"athlete"`
+	Interference *interference `json:"interference,omitempty"`
+	// Goal is the event being trained for, with the plan run forward to it
+	// (goal.go); it stays three days after, to say how the day went.
+	Goal      *goalView          `json:"goal,omitempty"`
+	CheckIn   *pendingCheckIn    `json:"checkin"`  // a recent workout to ask about
+	Template  *store.Template    `json:"template"` // the plan before today's adjustments
+	Readiness strength.Readiness `json:"readiness"`
+	Load      *load.Day          `json:"load"`
+	RampCTL   float64            `json:"ramp_ctl"` // fitness change over 7 days
+	Week      []load.Day         `json:"week"`     // Monday to today
+	Recent    []sessionRow       `json:"recent"`
+	Latest    []ActivityRow      `json:"latest"`
+	Athlete   load.Athlete       `json:"athlete"`
 	// From the operator's models (today_ai.go).
 	Ease      *easeView `json:"ease,omitempty"`     // an easier session, proposed
 	Eased     bool      `json:"eased,omitempty"`    // the plan is the eased one the athlete took
@@ -225,6 +229,14 @@ func (a *API) today(w http.ResponseWriter, r *http.Request) {
 	}
 	if resp.Plan == nil && resp.Ride != nil {
 		rideOnlyReadiness(&resp.Readiness)
+	}
+	if g, err := a.goalNow(ctx, day); err != nil {
+		a.fail(w, r, err)
+		return
+	} else if g != nil && g.DaysOut >= -3 {
+		g.Days = nil // Today needs the day, not the way there
+		resp.Goal = g
+		goalCall(&resp.Readiness, g)
 	}
 
 	// Load: form today, fitness ramp, and this week so far.

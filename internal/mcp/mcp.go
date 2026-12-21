@@ -85,7 +85,8 @@ var tools = []tool{
 			"this week's load by day, the planned strength session with today's prescribed weights, the planned ride (once ridden, " +
 			"check says whether it was ridden as planned), interference (a leg day the day before a planned threshold or " +
 			"VO2 max ride, or a hard ride the day before a planned leg day, with a move to offer through move_planned_workout), " +
-			"a readiness call, " +
+			"goal (the event being trained for and the form the plan leaves on the day; get_goal has the whole projection), " +
+			"a readiness call (framed as the taper inside two weeks of the goal), " +
 			"and checkin: a recent workout the athlete hasn't said how it went (ask with save_checkin).",
 		InputSchema: obj(map[string]any{"date": str("Local date YYYY-MM-DD; defaults to today")}),
 		Annotations: readOnly,
@@ -495,6 +496,50 @@ var tools = []tool{
 				return nil, err
 			}
 			return map[string]any{"cleared": d}, nil
+		},
+	},
+	{
+		Name: "get_goal",
+		Description: "The goal event the athlete is training for, if any, with the plan run forward to it: fitness, fatigue and form " +
+			"(on_the_day, projected from planned rides and strength sessions; days with nothing planned count as rest), whether that " +
+			"form lands in the range wanted, the steepest week of the build (steep above 7 CTL a week), and the phase " +
+			"(build, taper inside 14 days, final_week, day, past). Once past, on_the_day is what form was, against the forecasts recorded before it. " +
+			"Plan backwards from the date: check it after planning rides.",
+		InputSchema: obj(map[string]any{}),
+		Annotations: readOnly,
+		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {
+			return s.get(r, "/v1/goal", nil)
+		},
+	},
+	{
+		Name: "set_goal",
+		Description: "Set the goal event: a date (today to a year on), a name, and the form (TSB) wanted on the day, +5 to +15 unless said. " +
+			"Replaces any other goal. Today frames its call as the taper inside two weeks of it.",
+		InputSchema: obj(map[string]any{
+			"date":     str("YYYY-MM-DD"),
+			"name":     str("The event, at most 80 characters"),
+			"form_min": num("Lowest form wanted on the day, default 5"),
+			"form_max": num("Highest form wanted on the day, default 15"),
+		}, "date", "name"),
+		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {
+			body := map[string]any{}
+			for _, k := range []string{"date", "name", "form_min", "form_max"} {
+				if v, ok := a[k]; ok {
+					body[k] = v
+				}
+			}
+			return s.send(r, http.MethodPut, "/v1/goal", body)
+		},
+	},
+	{
+		Name:        "clear_goal",
+		Description: "Remove the goal event.",
+		InputSchema: obj(map[string]any{}),
+		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {
+			if _, err := s.do(r, http.MethodDelete, "/v1/goal", nil, nil); err != nil {
+				return nil, err
+			}
+			return map[string]any{"cleared": true}, nil
 		},
 	},
 	{

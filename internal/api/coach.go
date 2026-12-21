@@ -41,6 +41,12 @@ func (a *API) coachFacts(t *todayResp, day time.Time) coach.Facts {
 		}
 	}
 	f.Felt = t.felt
+	if g := t.Goal; g != nil && g.DaysOut >= 0 && g.DaysOut <= taperDays {
+		f.Goal, f.GoalDays = g.Name, &g.DaysOut
+		if d := g.OnTheDay; d != nil {
+			f.GoalForm = ip(d.TSB)
+		}
+	}
 	changes(&f, t.day)
 	if v := t.Ride; v != nil {
 		f.Ride = rideFact(v.RidePlan)
