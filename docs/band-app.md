@@ -175,8 +175,7 @@ The same facts go into `status` events, so the PWA could show them later.
 
 ## Safety
 
-- BandKit changes from refusing known bad commands to sending only an
-  allowlist: `LINK_VALID` `0x01`, `TOGGLE_REALTIME_HR` `0x03`, `SET_CLOCK`
+- BandKit sends only an allowlist (`Opcode.allowed`): `LINK_VALID` `0x01`, `TOGGLE_REALTIME_HR` `0x03`, `SET_CLOCK`
   `0x0A`, `GET_CLOCK` `0x0B`, `ABORT_HISTORICAL_TRANSMITS` `0x14`,
   `SEND_HISTORICAL_DATA` `0x16`, `HISTORICAL_DATA_RESULT` `0x17`,
   `GET_BATTERY_LEVEL` `0x1A`, `GET_DATA_RANGE` `0x22`, `GET_HELLO_HARVARD`
