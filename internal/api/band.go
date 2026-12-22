@@ -27,6 +27,12 @@ func (a *API) registerBand(mux *http.ServeMux) {
 // raw file before anything is read from it, so a 200 means the phone may
 // let its copy go. See docs/band.md.
 func (a *API) postBandFrames(w http.ResponseWriter, r *http.Request) {
+	// Same rule as readJSON: a body that doesn't say it is JSON is refused
+	// before anything is kept, so a cross-site form can't post frames.
+	if !isJSON(r.Header.Get("Content-Type")) {
+		writeErr(w, http.StatusUnsupportedMediaType, "send the body as JSON, with Content-Type: application/json")
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
