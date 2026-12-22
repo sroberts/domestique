@@ -19,6 +19,7 @@
   import { activeSession, cacheToday, cachedToday, sessionSets } from '../lib/db';
   import { day, duration, recoveryBand, thousands, time, weight } from '../lib/format';
   import { addDays, dateMs, minutesText, rideMeta } from '../lib/rides';
+  import { formCaption, formRange, goalWhen, phaseTag, signed } from '../lib/goal';
   import { link, router } from '../lib/router.svelte';
   import { fetchTemplates, shapeText } from '../lib/templates';
   import { beginSession, emptySession, endedEarly, sizeText } from '../lib/workout.svelte';
@@ -329,11 +330,15 @@
             <ChevronRight size={16} aria-hidden="true" />
           </a>
           {#if ride.check}<p class="small ride-check">{ride.check.line}</p>{/if}
-        {:else if ride.ease}
-          <div class="ride-ease">
-            <p>{ride.ease.reason}</p>
-            <p class="mono small">Easier: {rideMeta({ ...ride.ease, kind: ride.kind, tss: ride.ease.tss ?? 0 }, false)}</p>
-          </div>
+        {:else}
+          <!-- A ride shorter than 80% of the plan leaves it open. -->
+          {#if ride.check}<p class="small ride-check">So far: {ride.check.line}</p>{/if}
+          {#if ride.ease}
+            <div class="ride-ease">
+              <p>{ride.ease.reason}</p>
+              <p class="mono small">Easier: {rideMeta({ ...ride.ease, kind: ride.kind, tss: ride.ease.tss ?? 0 }, false)}</p>
+            </div>
+          {/if}
         {/if}
         {#if ride.notes}<p class="ride-notes">{ride.notes}</p>{/if}
       </section>
@@ -372,6 +377,21 @@
 
       </div>
       <div class="col-side">
+
+    {#if today.goal}
+      {@const g = today.goal}
+      <section class="form goal" aria-labelledby="goal-h">
+        <div class="sec-h"><h2 id="goal-h">{g.name}</h2><a class="more" href="/settings" use:link aria-label={`Change the goal, ${g.name}`}>Change</a></div>
+        <p class="mono small goal-when">{day(dateMs(g.date))} · {goalWhen(g.days_out)}{#if phaseTag(g)}<span class="goal-tag">{phaseTag(g)}</span>{/if}</p>
+        {#if g.on_the_day}
+          <dl class="figs">
+            <div><dt class="label">{formCaption(g)}</dt><dd><span class="num">{signed(g.on_the_day.tsb)}</span><span class="unit">{formRange(g)} wanted</span></dd></div>
+            <div><dt class="label">Fitness</dt><dd><span class="num">{Math.round(g.on_the_day.ctl)}</span>{#if g.phase !== 'past' && g.phase !== 'day'}<span class="unit">on the day</span>{/if}</dd></div>
+          </dl>
+        {/if}
+        {#each g.lines as l (l)}<p class="small goal-line">{l}</p>{/each}
+      </section>
+    {/if}
 
     {#if hasLoad && ld}
       <section class="form" aria-labelledby="form-h">
@@ -682,6 +702,28 @@
   /* Load */
   .form {
     margin-top: var(--space-6);
+  }
+  .goal-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    color: var(--text-muted);
+  }
+  .goal-tag {
+    padding: 0 var(--space-2);
+    border: var(--rule-w) solid var(--line-strong);
+    border-radius: var(--radius-s);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .goal .figs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .goal-line {
+    margin: var(--space-3) 0 0;
+    text-wrap: pretty;
   }
   .sec-h {
     display: flex;

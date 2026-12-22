@@ -148,11 +148,15 @@ type Grouper struct {
 	Set   map[string]string // lower-case name → group key or GroupNone
 }
 
+// GroupKey is the key a name's chosen group is kept under: lower case, with
+// runs of spaces as one, as the exercise-groups routes store it.
+func GroupKey(name string) string { return strings.ToLower(strings.Join(strings.Fields(name), " ")) }
+
 // Of is name's group, or "" for none.
 func (g Grouper) Of(name string) string {
 	c := g.Canon.Of(name)
 	for _, n := range []string{c, name} {
-		if v, ok := g.Set[strings.ToLower(strings.TrimSpace(n))]; ok {
+		if v, ok := g.Set[GroupKey(n)]; ok {
 			if v == GroupNone {
 				return ""
 			}

@@ -3,12 +3,13 @@
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
   import ExportRange from '../components/ExportRange.svelte';
-  import { AuthError, HTTPError, getJSON, putJSON } from '../lib/api';
+  import { AuthError, HTTPError, deleteJSON, getJSON, localDate, putJSON } from '../lib/api';
   import { fetchConnections } from '../lib/data';
   import { restSound, theme } from '../lib/device.svelte';
   import { frame } from '../lib/outpost.svelte';
   import { relDay, time } from '../lib/format';
-  import type { NotificationSettings, ProviderStatus } from '../lib/types';
+  import type { GoalView, NotificationSettings, ProviderStatus } from '../lib/types';
+  import { formRange, goalWhen } from '../lib/goal';
   import { NUDGES, type NudgeKey } from '../lib/nudges';
   import ProviderCredentials from '../components/ProviderCredentials.svelte';
 
@@ -76,6 +77,66 @@
       hrInput = ath.max_hr_override ? String(ath.max_hr_override) : '';
     } catch {
       /* offline: section shows a note */
+    }
+  }
+
+  // Goal event: one date to be ready by, and the form wanted on the day.
+  let goal = $state<GoalView | null>(null);
+  let goalLoaded = $state(false);
+  let goalForm = $state({ date: '', name: '', min: '5', max: '15' });
+  let savingGoal = $state(false);
+  let goalMsg = $state('');
+  const goalToday = localDate();
+
+  function fillGoal(g: GoalView | null) {
+    goal = g;
+    goalForm = g ? { date: g.date, name: g.name, min: String(g.form_min), max: String(g.form_max) } : { date: '', name: '', min: '5', max: '15' };
+  }
+  async function loadGoal() {
+    try {
+      fillGoal((await getJSON<{ goal: GoalView | null }>(`/v1/goal?today=${goalToday}`)).goal);
+      goalLoaded = true;
+    } catch {
+      /* offline: section shows a note */
+    }
+  }
+  async function saveGoal(e: SubmitEvent) {
+    e.preventDefault();
+    if (savingGoal) return;
+    const min = Number(goalForm.min);
+    const max = Number(goalForm.max);
+    if (!goalForm.date || !goalForm.name.trim()) {
+      goalMsg = 'Give the event a name and a day.';
+      return;
+    }
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min >= max) {
+      goalMsg = 'Form wanted: two whole numbers, the first below the second.';
+      return;
+    }
+    savingGoal = true;
+    goalMsg = '';
+    try {
+      await putJSON(`/v1/goal?today=${goalToday}`, { date: goalForm.date, name: goalForm.name.trim(), form_min: min, form_max: max });
+      await loadGoal();
+      goalMsg = goal ? `Saved: ${goal.name}, ${goalWhen(goal.days_out)}. Today shows how the plan gets there.` : 'Saved.';
+    } catch (err) {
+      goalMsg = err instanceof AuthError ? 'Sign in again to save.' : err instanceof HTTPError ? `Couldn't save: ${err.message}` : "Couldn't save. Check the connection and try again.";
+    } finally {
+      savingGoal = false;
+    }
+  }
+  async function clearGoal() {
+    if (!goal || savingGoal) return;
+    savingGoal = true;
+    try {
+      await deleteJSON('/v1/goal');
+      const was = goal.name;
+      fillGoal(null);
+      goalMsg = `${was} is no longer the goal.`;
+    } catch {
+      goalMsg = "Couldn't remove it. Check the connection and try again.";
+    } finally {
+      savingGoal = false;
     }
   }
 
@@ -303,6 +364,7 @@
     void loadNudges();
     void loadConnections();
     void loadAthlete();
+    void loadGoal();
     void loadWake();
     void loadJobs();
     return () => poll && clearInterval(poll);
@@ -367,6 +429,42 @@
           <button class="btn" type="submit" disabled={savingAth}>{savingAth ? 'Rescoring…' : 'Save'}</button>
           {#if athMsg}<span class="small" role="status">{athMsg}</span>{/if}
         </div>
+      </form>
+    {:else}
+      <p class="muted small">Needs a connection to the Mac Mini.</p>
+    {/if}
+  </section>
+
+  <section class="block" aria-labelledby="goal-h">
+    <h2 id="goal-h">Goal event</h2>
+    <p class="muted small">The day to be ready for. The plan's rides and lifts are run forward to it, and inside two weeks Today's call turns to the taper.</p>
+    {#if goalLoaded}
+      <form class="thr" onsubmit={saveGoal} novalidate>
+        <label>
+          <span class="label">Event</span>
+          <span class="field"><input class="goal-name" maxlength="80" placeholder="Spring gran fondo" bind:value={goalForm.name} /></span>
+        </label>
+        <label>
+          <span class="label">Day</span>
+          <span class="field"><input class="mono goal-date" type="date" min={goalToday} bind:value={goalForm.date} /></span>
+        </label>
+        <div class="goal-form" role="group" aria-labelledby="goal-form-l" aria-describedby="goal-form-help">
+          <span id="goal-form-l" class="label">Form wanted on the day</span>
+          <span class="field">
+            <input class="mono" inputmode="numeric" aria-label="Lowest form" bind:value={goalForm.min} />
+            <span class="unit">to</span>
+            <input class="mono" inputmode="numeric" aria-label="Highest form" bind:value={goalForm.max} />
+          </span>
+          <span id="goal-form-help" class="muted small">Form is fitness minus fatigue (TSB). +5 to +15 is fresh without losing fitness; a long event can start lower.</span>
+        </div>
+        <div class="thr-act">
+          <button class="btn" type="submit" disabled={savingGoal}>{savingGoal ? 'Saving…' : 'Save'}</button>
+          {#if goal}<button class="btn" type="button" onclick={clearGoal} disabled={savingGoal}>Remove</button>{/if}
+          {#if goalMsg}<span class="small" role="status">{goalMsg}</span>{/if}
+        </div>
+        {#if goal && goal.on_the_day && !goalMsg}
+          <p class="muted small">{goal.lines[0] ?? `Wanted: ${formRange(goal)}.`}</p>
+        {/if}
       </form>
     {:else}
       <p class="muted small">Needs a connection to the Mac Mini.</p>
@@ -741,6 +839,19 @@
   }
   .wake .thr-act {
     grid-column: 1 / -1;
+  }
+  .field .goal-name {
+    width: min(100%, 20rem);
+  }
+  .field .goal-date {
+    width: 11rem;
+  }
+  .goal-form {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .goal-form .field input {
+    width: 5rem;
   }
   .thr-act {
     display: flex;
