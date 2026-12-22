@@ -23,7 +23,7 @@ One Outpost service with three importers, a normalization layer, a dedup engine,
 
 ### Whoop Importer
 
-- Official Whoop Developer API, OAuth 2.0
+- Official Whoop Developer API, OAuth 2.0, while the subscription lasts; the Band App replaces it after (see Band App)
 - Webhooks for new workouts, recovery, and sleep, plus a nightly backfill poll
 - Data: strain, heart rate zones, recovery, HRV, sleep (stages, need, naps; see Sleep)
 - Steps: the whole day's count, not only workouts, from `step_count` on Whoop's cycles (`read:cycles`, already granted). A cycle runs from one sleep onset to the next, so a day's steps are the cycle that started the night before (filed by start + 12 hours, which also catches falling asleep after midnight). There is no cycle webhook: today's count refreshes on each sync and is marked partial until the cycle ends, with the time Whoop last counted ("8,317 by 14:20"). A cycle with no count (strap off) stores nothing rather than zero. On Today it sits with training load, not with the recovery figures: steps are activity, not readiness. Also by day in `GET /v1/recovery` and MCP `get_recovery`
@@ -158,6 +158,51 @@ Sleep sits beside training, not under it: what Whoop measures overnight, what th
 - Nudges start in the app: the target and the evening card on Today. Under Outpost with push set up, the athlete can also turn on phone notifications for the bedtime target and the evening log, beside the day's call and a ride check-in (docs/outpost.md). Outpost holds the Web Push keys and the devices; Domestique only says what to send and when
 - Build order: keep all of Whoop's data and re-sync; the Sleep screen and its REST/MCP; the evening log; the bedtime target
 - Whoop is the only sleep source. Another source would go through the same table, with its own `source`
+
+## Band App
+
+A native iPhone app that reads the Whoop band itself, so the band keeps working when the Whoop subscription ends. Domestique replaces the Whoop app and Whoop's cloud: the app moves bytes, Domestique works out the numbers. Draft; not built.
+
+**Bands.** WHOOP 4.0 and 5.0, both owned and tested.
+
+- 4.0: the Bluetooth protocol is publicly documented under MIT (OpenStrap's `research` repo: framing, sync handshake, the 1 Hz record). Expected to work for as long as its firmware doesn't change, so it never reconnects to the Whoop app
+- 5.0: same commands in a different envelope (8-byte header, CRC-16) and different record layouts. Firmware 50.43 and later reportedly withholds all data unless the band holds a WHOOP-signed membership token, which no one else can make, so the 5.0 may stop once the subscription ends. Its record layouts are worked out from our own captures, checked against the 4.0 worn at the same time
+- OpenStrap is research, not a dependency. Its `protocol` and `analytics` code is AGPL and is never copied here; methods come from the published papers it cites
+
+**Split of work.**
+
+- The app holds the Bluetooth connection, runs the sync handshake and uploads raw frames. It decodes nothing beyond what the handshake needs, plus live heart rate
+- Domestique decodes, stores and derives. Raw frames are kept like other raw files, so a better decoder can re-read old nights
+- The app's screens are the PWA in a web view. Native screens only for pairing and band status (connected, battery, on wrist, last sync)
+
+**Sync.**
+
+- CoreBluetooth with background mode and state restoration: a pending connection to the paired band never times out, so iOS wakes the app when the band comes back in range, without the app being open
+- On connect: set the band's clock, then drain its history. Each batch is written to the app's local store before it's acknowledged to the band; an unacknowledged batch is sent again, and draining never erases the band
+- Uploads go to `POST /v1/band/frames` through Outpost with a personal access token kept in the Keychain (the phone must be on the tailnet). Frames wait on the phone until Domestique confirms them, and are kept 7 days after that
+- Never send the band's destructive commands (flash erase, firmware load, persistent optical)
+
+**Live heart rate.** While a strength session is open, the app streams live heart rate to the PWA through the web view bridge, so the logger can show it. This lifts the Web Bluetooth constraint under Visual Style inside the app; Safari stays as it is. Later: buzz the band when a rest ends.
+
+**What Domestique derives**, each stored with `source = band` beside Whoop's, from published methods only:
+
+- Heart rate every second, into the same stream as `POST /v1/hr`, so strength sets get heart rate straight from the band
+- Workout load from heart rate (TRIMP onto the TSS scale), replacing the Whoop strain mapping
+- Sleep: when asleep from wrist angle and motion, then stages from heart rate and motion. Time asleep, efficiency, bed and wake times
+- Resting heart rate and HRV (RMSSD from beat-to-beat intervals in deep sleep), and a recovery score from HRV against the athlete's own baseline
+- Not at first: steps (1 Hz motion can't count them), SpO2 and skin temperature (relative only), Whoop's sleep need
+
+**Changeover.**
+
+1. Now, while the subscription runs: wear the 5.0 on the Whoop app and the 4.0 on this app. Whoop's scores for the same nights and workouts are the reference for tuning Domestique's own
+2. Today, the Sleep screen and readiness read `band` once it has 14 nights of baseline; until then, Whoop
+3. When the subscription ends, the Whoop importer stops and its history stays. Move the 5.0 to this app if its firmware still sends data; otherwise keep the 4.0
+
+**Build order:** the upload endpoint and 4.0 decoding in Go (done: `POST /v1/band/frames`, docs/band.md); the protocol core in Swift (done: `ios/BandKit`); the app with background sync; heart rate into strength sets; sleep and recovery side by side with Whoop; 5.0 decoding.
+
+**Decided:** the app lives in this repo, under `ios/`. The 5.0 is the band on the Whoop subscription, so it's the reference during the side-by-side and the 4.0 runs on this app.
+
+**Open:** app name and bundle ID; whether the band is kept connected all day (live heart rate any time, more battery) or connected only to drain.
 
 ## Interfaces
 

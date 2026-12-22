@@ -113,6 +113,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	a.registerAI(mux)
 	a.registerWorlds(mux)
 	a.registerSleep(mux)
+	a.registerBand(mux)
 	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "no such endpoint")
 	})

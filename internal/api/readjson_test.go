@@ -31,6 +31,7 @@ func TestJSONBodiesMustSayTheyAreJSON(t *testing.T) {
 		{"multipart", "PUT", "/v1/goal", "multipart/form-data; boundary=x", `{}`, 415, "application/json", ""},
 		{"no content type", "PUT", "/v1/ride-plans/2026-12-02", "", ride, 415, "application/json", ""},
 		{"heart rate as text", "POST", "/v1/hr", "text/plain", `{"samples":[]}`, 415, "application/json", ""},
+		{"band frames as text", "POST", "/v1/band/frames", "text/plain", `{"gen":4,"frames":["AA=="]}`, 415, "application/json", ""},
 		{"json with charset", "PUT", "/v1/ride-plans/2026-12-02", "application/json; charset=utf-8", ride, 200, `"Spin"`, ""},
 		{"a +json type", "PUT", "/v1/ride-plans/2026-12-03", "application/merge-patch+json", ride, 200, `"Spin"`, ""},
 		{"broken JSON", "PUT", "/v1/ride-plans/2026-12-02", "application/json", `{"name":`, 400, "body is not valid JSON", "unexpected"},
