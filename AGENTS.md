@@ -29,7 +29,7 @@ The binary embeds the PWA, so run `make web` before `go build` after changing an
 - `internal/bus`, `internal/blocks`: event bus cards (see `docs/bus.md`)
 - `internal/store`: SQLite (modernc.org/sqlite, pure Go)
 - `web/`: Svelte + Vite PWA
-- `ios/`: the iPhone band app (spec.md, Band App)
+- `ios/`: Domestique for iPhone, which reads the Whoop band (spec.md, iPhone App)
 - `scripts/conformance.sh`: checks the built binary against `outpost-service-spec.md`
 
 ## Conventions

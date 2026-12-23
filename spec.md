@@ -23,7 +23,7 @@ One Outpost service with three importers, a normalization layer, a dedup engine,
 
 ### Whoop Importer
 
-- Official Whoop Developer API, OAuth 2.0, while the subscription lasts; the Band App replaces it after (see Band App)
+- Official Whoop Developer API, OAuth 2.0, while the subscription lasts; the iPhone app replaces it after (see iPhone App)
 - Webhooks for new workouts, recovery, and sleep, plus a nightly backfill poll
 - Data: strain, heart rate zones, recovery, HRV, sleep (stages, need, naps; see Sleep)
 - Steps: the whole day's count, not only workouts, from `step_count` on Whoop's cycles (`read:cycles`, already granted). A cycle runs from one sleep onset to the next, so a day's steps are the cycle that started the night before (filed by start + 12 hours, which also catches falling asleep after midnight). There is no cycle webhook: today's count refreshes on each sync and is marked partial until the cycle ends, with the time Whoop last counted ("8,317 by 14:20"). A cycle with no count (strap off) stores nothing rather than zero. On Today it sits with training load, not with the recovery figures: steps are activity, not readiness. Also by day in `GET /v1/recovery` and MCP `get_recovery`
@@ -159,9 +159,9 @@ Sleep sits beside training, not under it: what Whoop measures overnight, what th
 - Build order: keep all of Whoop's data and re-sync; the Sleep screen and its REST/MCP; the evening log; the bedtime target
 - Whoop is the only sleep source. Another source would go through the same table, with its own `source`
 
-## Band App
+## iPhone App
 
-A native iPhone app that reads the Whoop band itself, so the band keeps working when the Whoop subscription ends. Domestique replaces the Whoop app and Whoop's cloud: the app moves bytes, Domestique works out the numbers. Draft; not built.
+A native iPhone app, also called Domestique, that reads the Whoop band itself, so the band keeps working when the Whoop subscription ends. Domestique replaces the Whoop app and Whoop's cloud: the app moves bytes, Domestique works out the numbers. Its design is in docs/iphone-app.md.
 
 **Bands.** WHOOP 4.0 and 5.0, both owned and tested.
 
@@ -200,9 +200,7 @@ A native iPhone app that reads the Whoop band itself, so the band keeps working 
 
 **Build order:** the upload endpoint and 4.0 decoding in Go (done: `POST /v1/band/frames`, docs/band.md); the protocol core in Swift (done: `ios/BandKit`); the app with background sync; heart rate into strength sets; sleep and recovery side by side with Whoop; 5.0 decoding.
 
-**Decided:** the app lives in this repo, under `ios/`. The 5.0 is the band on the Whoop subscription, so it's the reference during the side-by-side and the 4.0 runs on this app.
-
-**Open:** app name and bundle ID; whether the band is kept connected all day (live heart rate any time, more battery) or connected only to drain.
+**Decided:** the app lives in this repo, under `ios/`. The 5.0 is the band on the Whoop subscription, so it's the reference during the side-by-side and the 4.0 runs on this app. The app is called Domestique (`net.domestique.app`). It keeps the band connected all day and drains it on every connect, whenever the app comes to the front, and on background refresh. If staying connected costs more than a day of band battery a week against the Whoop app, it connects only to drain.
 
 ## Interfaces
 

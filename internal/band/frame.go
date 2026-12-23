@@ -1,6 +1,6 @@
 // Package band reads the Whoop band's Bluetooth frames: the envelope, the
 // sync markers, events, and the 1 Hz history record. The iPhone app moves
-// frames; everything here runs in Domestique (spec.md, Band App).
+// frames; everything here runs in Domestique (spec.md, iPhone App).
 //
 // The byte layouts follow OpenStrap's protocol notes (github.com/OpenStrap/research,
 // MIT). No OpenStrap AGPL code is used.
