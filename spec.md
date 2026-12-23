@@ -252,8 +252,8 @@ Structured as a design context for impeccable. Direction: **Team Car**, the insi
 | surface | #1F2126 | #FFFFFF | Panels, sheets |
 | line | #2E3138 | #DDD8CC | Dividers, borders |
 | text | #ECE8DF | #1B1C1F | Primary text, numerals |
-| text-muted | #8A8F98 | #6B6F76 | Labels, metadata |
-| signal | #F2C230 | #A87D00 | Active set, primary action, PRs |
+| text-muted | #949AA3 | #63676E | Labels, metadata |
+| signal | #F2C230 | #E6AC00 (fill), #7F5F00 (ink) | Active set, primary action, PRs |
 | zone-1 | #7D8590 | #7D8590 | HR zone 1 |
 | zone-2 | #4F8FD9 | #2F6FB9 | HR zone 2 |
 | zone-3 | #45B07A | #2A8A57 | HR zone 3 |

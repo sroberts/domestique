@@ -1,0 +1,8 @@
+// Copy to Local.xcconfig (gitignored) and fill in your own values.
+DEVELOPMENT_TEAM = ABCDE12345
+// So the PWA opens offline: Domestique's host, and your Outpost portal's
+// host, where sign-in happens. Bare names, no https:// or path.
+// DOMESTIQUE_HOST = domestique.example.ts.net
+// OUTPOST_HOST = outpost.example.ts.net
+// For forks: use your own bundle ID.
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.domestique

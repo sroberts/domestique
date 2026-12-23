@@ -10,7 +10,12 @@ make build     # web, then go build into bin/domestique
 make run       # build and serve on :8099 with demo data (STORAGE defaults to ./.data)
 make test      # go test ./...
 make lint      # go vet + golangci-lint (pinned version)
-make check     # everything CI runs; green here means green CI
+make check     # the Go and web checks CI runs (CI's macOS `ios` job is separate)
+make ios-test  # BandKit tests (Swift; needs Xcode)
+make ios-project  # generate ios/Domestique.xcodeproj from ios/project.yml (needs xcodegen)
+make ios-build # build the iPhone app for the simulator, unsigned
+make ios-run   # install and launch on a simulator (SIM=<udid>, default: the booted one)
+make ios-open  # open the app in Xcode
 make eval SYSTEM1=<model>   # score models on internal/coach/eval/cases
 ```
 
