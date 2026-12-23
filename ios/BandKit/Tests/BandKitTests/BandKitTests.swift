@@ -132,8 +132,23 @@ func reassemblesAcrossNotifications(mtu: Int) {
     #expect(s.drainPending().isEmpty)
 }
 
+/// The allowlist is exactly these: adding one means changing this test.
+@Test func sendsOnlyTheAllowlist() {
+    let allowed: Set<UInt8> = [0x01, 0x03, 0x0A, 0x0B, 0x14, 0x16, 0x17, 0x1A, 0x22, 0x23, 0x43, 0x4C, 0x91]
+    #expect(Opcode.allowed == allowed)
+    for op in UInt8.min...UInt8.max {
+        for gen in [Gen.four, .five] {
+            #expect((Command.build(gen, seq: 0, opcode: op) != nil) == allowed.contains(op), "opcode \(op)")
+        }
+    }
+}
+
+/// The ones that can wipe, brick, power down or drain the band, by name.
 @Test func neverSendsDestructiveCommands() {
-    for op: UInt8 in [0x19, 0x1D, 0x8E, 0x99, 0x9A] {
+    // Flash trim, reboot, power cycle, read-pointer seek, firmware load and
+    // process (both kinds), DFU, ship mode on and off, high-frequency sync,
+    // forced optical, persistent optical (both kinds).
+    for op: UInt8 in [0x19, 0x1D, 0x20, 0x21, 0x24, 0x26, 0x8E, 0x2D, 0x37, 0xCC, 0x60, 0x6C, 0x99, 0x9A] {
         #expect(Command.build(.four, seq: 0, opcode: op) == nil)
     }
 }

@@ -58,7 +58,7 @@ func main() {
 }
 
 func run() error {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := newSplitLogger(os.Stdout, os.Stderr)
 	slog.SetDefault(log)
 
 	port := flag.Int("port", envInt("OUTPOST_PORT", 0), "TCP port to listen on (or OUTPOST_PORT)")

@@ -12,7 +12,8 @@ The byte layouts follow OpenStrap's protocol notes
 ## Upload
 
 `POST /v1/band/frames`, through Outpost with a personal access token
-(`Authorization: Bearer opat_…`), at most 16 MB per request:
+(`Authorization: Bearer opat_…`), with `Content-Type: application/json`
+(anything else gets a 415), at most 16 MB per request:
 
 ```json
 {
@@ -63,8 +64,12 @@ the strength sessions it covers are re-analysed.
 `internal/band` builds and checks these frames (`Ack`, `SetClock`, `Parse`,
 `Reassembler`); its tests are the reference for the Swift side.
 
-**Never send** flash erase (`0x19`), firmware loads, or persistent optical
-(`0x9A`, leaves the LED stuck on until a reboot).
+**Only an allowlist is sent:** reads, the clock, the drain and live heart rate
+(`Opcode.allowed` in BandKit). Everything else can't be built, including flash
+trim (`0x19`), reboot and power cycle, firmware loads, DFU, ship mode,
+high-frequency sync (`0x60`, drains the battery) and persistent optical
+(`0x9A`, leaves the LED stuck on until a reboot). A command joins the list only
+with a test.
 
 ## Envelopes
 
