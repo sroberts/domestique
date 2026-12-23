@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Outpost conformance: outpost-service-spec.md §13 checks 1-8, the §11 gateway
 # rules a probe can see (no cookies, nothing under /.outpost/), and the log
-# rules (every stdout line a JSON object, no ANSI, nothing on stderr).
+# rules (every log line a JSON object, no ANSI, WARN and ERROR on stderr only).
 # Runs the real binary with only the environment Outpost would give it.
 # Usage: bash scripts/conformance.sh   (bash 3.2 compatible; needs curl, lsof, jq, perl)
 set -euo pipefail
@@ -191,7 +191,8 @@ stop
 stray=$(find "$HOME" "$TMPDIR" -mindepth 1 2>/dev/null | head -5)
 if [ -z "$stray" ]; then ok "6 nothing written to HOME or TMPDIR"; else bad "6 wrote outside storage: $(echo "$stray" | tr '\n' ' ')"; fi
 
-# Logs: one JSON object per line on stdout, no ANSI, nothing on stderr.
+# Logs: one JSON object per line on both streams, no ANSI, and trouble on
+# stderr: every stderr line is WARN or ERROR, no stdout line is.
 lines=0
 badlines=0
 while IFS= read -r line; do
@@ -203,7 +204,18 @@ while IFS= read -r line; do
 done <"$out"
 if [ "$lines" -gt 0 ] && [ "$badlines" -eq 0 ]; then ok "logs: $lines stdout lines, all JSON objects"; else bad "logs: $badlines/$lines stdout lines are not JSON objects"; fi
 if grep -q "$(printf '\033')" "$out" "$err"; then bad "logs: ANSI escape found"; else ok "logs: no ANSI escapes"; fi
-if [ -s "$err" ]; then bad "logs: stderr not empty: $(head -3 "$err")"; else ok "logs: stderr empty"; fi
+errlines=0
+baderr=0
+while IFS= read -r line; do
+	errlines=$((errlines + 1))
+	printf '%s\n' "$line" | jq -e 'type == "object" and (.level == "WARN" or .level == "ERROR")' >/dev/null 2>&1 || {
+		baderr=$((baderr + 1))
+		echo "  stderr line not WARN/ERROR JSON: $line"
+	}
+done <"$err"
+if [ "$errlines" -gt 0 ] && [ "$baderr" -eq 0 ]; then ok "logs: $errlines stderr lines, all WARN or ERROR"; else bad "logs: $baderr/$errlines stderr lines are not WARN/ERROR JSON objects"; fi
+loud=$(jq -c 'select(.level == "WARN" or .level == "ERROR")' <"$out" 2>/dev/null | head -3)
+if [ -z "$loud" ]; then ok "logs: no WARN or ERROR on stdout"; else bad "logs: WARN/ERROR on stdout: $loud"; fi
 
 echo "conformance: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

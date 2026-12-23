@@ -34,7 +34,7 @@ build: web ## Build the binary into ./bin
 test: ## Run the Go test suite
 	go test ./...
 
-ios-test: ## Test the band app's protocol core (Swift; needs Xcode or the Command Line Tools)
+ios-test: ## Test the iPhone app's protocol core (Swift; needs Xcode or the Command Line Tools)
 	cd ios/BandKit && swift test
 
 ios-project: ## Generate ios/Domestique.xcodeproj from ios/project.yml (needs xcodegen)

@@ -3,7 +3,7 @@
 The iPhone app (`ios/`) reads the Whoop band over Bluetooth and uploads what it
 drains to Domestique. The app moves bytes; Domestique decodes them
 (`internal/band`) and works out the numbers. The product side is in spec.md,
-Band App.
+iPhone App, and the app in [docs/iphone-app.md](iphone-app.md).
 
 The byte layouts follow OpenStrap's protocol notes
 ([OpenStrap/research](https://github.com/OpenStrap/research), MIT). OpenStrap's
@@ -12,7 +12,8 @@ The byte layouts follow OpenStrap's protocol notes
 ## Upload
 
 `POST /v1/band/frames`, through Outpost with a personal access token
-(`Authorization: Bearer opat_…`), at most 16 MB per request:
+(`Authorization: Bearer opat_…`), with `Content-Type: application/json`
+(anything else gets a 415), at most 16 MB per request:
 
 ```json
 {
