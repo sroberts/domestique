@@ -1,8 +1,8 @@
-# The band app
+# Domestique for iPhone
 
-A native iPhone app that reads the Whoop band over Bluetooth, so the band keeps
+A native iPhone app, called Domestique, that reads the Whoop band over Bluetooth, so the band keeps
 working without the Whoop subscription. It moves bytes to Domestique, which
-decodes them and works out the numbers. Product: spec.md, Band App. Wire
+decodes them and works out the numbers. Product: spec.md, iPhone App. Wire
 contract: [docs/band.md](../docs/band.md).
 
 ## Layout
@@ -14,7 +14,7 @@ contract: [docs/band.md](../docs/band.md).
   sides can't drift apart.
 - The app itself (CoreBluetooth with background restoration, the local frame
   store, uploads, the PWA in a web view) is next, and needs Xcode. Its design:
-  [docs/band-app.md](../docs/band-app.md).
+  [docs/iphone-app.md](../docs/iphone-app.md).
 
 ## Rules
 

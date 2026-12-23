@@ -1,7 +1,7 @@
 // swift-tools-version:6.0
 import PackageDescription
 
-// BandKit is the band app's Bluetooth protocol core, kept free of
+// BandKit is the iPhone app's Bluetooth protocol core, kept free of
 // CoreBluetooth and UIKit so `swift test` runs it on a Mac.
 let package = Package(
     name: "BandKit",
