@@ -50,9 +50,6 @@ targets:
           - Info.plist
           - DomestiqueMac.entitlements
       - path: Shared
-        excludes:
-          # Still UIKit and BandModel; U5 makes it build for the Mac.
-          - Settings/**
     dependencies:
       - package: DomestiqueKit
         product: DomestiqueCore

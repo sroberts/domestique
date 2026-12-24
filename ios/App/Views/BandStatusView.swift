@@ -1,3 +1,4 @@
+import DomestiqueDesign
 import SwiftUI
 import UIKit
 
@@ -92,7 +93,7 @@ struct BandStatusView: View {
             }
 
             Section {
-                NavigationLink("Server") { SettingsView() }
+                NavigationLink("Server") { ServerView() }
             }
             .listRowBackground(Color.surface)
         }

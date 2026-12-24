@@ -1,40 +1,40 @@
+import DomestiqueCore
 import Foundation
-import Observation
 
-/// The Domestique server this phone talks to. Kept in UserDefaults; the
-/// token lives in the Keychain (`TokenStore`).
-@MainActor
-@Observable
-final class AppSettings {
-    nonisolated static let serverKey = "serverURL"
+/// The Domestique server this device talks to. Kept in the App Group's
+/// defaults, so widgets and intents see the same server as the app; the
+/// token lives in the Keychain (`TokenStore`). `AppModel` holds the live copy.
+enum AppSettings {
+    static let serverKey = "serverURL"
 
-    /// The saved server, or nil until one is set.
-    private(set) var serverURL: URL?
-
-    init() {
-        serverURL = Self.currentServer()
-    }
-
-    /// Normalizes `text` and saves it. Returns false, saving nothing, if it
-    /// isn't a usable address.
-    @discardableResult
-    func save(_ text: String) -> Bool {
-        guard let url = Self.normalize(text) else { return false }
-        UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
-        serverURL = url
-        return true
-    }
-
-    /// Reads the saved server from UserDefaults, for code off the main actor.
-    nonisolated static func currentServer() -> URL? {
-        guard let s = UserDefaults.standard.string(forKey: serverKey) else { return nil }
+    /// The saved server, or nil until one is set. Safe off the main actor.
+    static func currentServer() -> URL? {
+        migrate()
+        guard let s = AppGroup.defaults.string(forKey: serverKey) else { return nil }
         return normalize(s)
+    }
+
+    static func save(_ url: URL) {
+        AppGroup.defaults.set(url.absoluteString, forKey: serverKey)
+    }
+
+    /// Earlier builds kept the server in `.standard`; it moves to the group
+    /// once, the first time it's read.
+    private static func migrate() {
+        let group = AppGroup.defaults
+        let standard = UserDefaults.standard
+        guard group != standard,
+              group.string(forKey: serverKey) == nil,
+              let old = standard.string(forKey: serverKey)
+        else { return }
+        group.set(old, forKey: serverKey)
+        standard.removeObject(forKey: serverKey)
     }
 
     /// Turns what was typed into a server root. Adds `https://` when there is
     /// no scheme. Only https is accepted, except http for localhost and
     /// 127.0.0.1 (`make run` on the simulator). Nil if there is no host.
-    nonisolated static func normalize(_ text: String) -> URL? {
+    static func normalize(_ text: String) -> URL? {
         var s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return nil }
         if !s.contains("://") { s = "https://" + s }

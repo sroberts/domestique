@@ -1,9 +1,12 @@
+import DomestiqueDesign
 import SwiftUI
 
 /// The band's state as one glyph on a 44 pt plate. The words live in the
 /// accessibility label and the Band sheet.
 struct BandPlate: View {
     @Environment(BandModel.self) private var band
+    /// Off in a toolbar, where the bar's own material is the plate.
+    var framed = true
     let action: () -> Void
 
     var body: some View {
@@ -15,8 +18,8 @@ struct BandPlate: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(s.tone)
                     .frame(width: 44, height: 44)
-                    .background(Color.surface, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.line))
+                    .background(framed ? Color.surface : .clear, in: RoundedRectangle(cornerRadius: Radius.m))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.m).strokeBorder(framed ? Color.line : .clear))
                     .contentShape(Rectangle())
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Band: \(headline)")

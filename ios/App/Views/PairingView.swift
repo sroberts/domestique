@@ -1,4 +1,5 @@
 import BandKit
+import DomestiqueDesign
 import SwiftUI
 
 /// Bands nearby. Tap one to pair it.

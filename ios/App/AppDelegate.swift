@@ -1,37 +1,45 @@
 @preconcurrency import BackgroundTasks
 import BandSync
+import DomestiqueCore
 import Foundation
 import os
 import UIKit
 
-/// Builds the band's store, uploader and central at launch, and runs the
-/// background refresh that drains and uploads when iOS chooses.
+/// Builds the app's model at launch (and, on an iPhone, the band's store,
+/// uploader and central), and runs the background refresh: drain the band,
+/// upload the queue, refresh Today for the widgets.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     nonisolated static let refreshTask = "net.domestique.app.drain"
 
-    let band: BandCentral
-    let model: BandModel
+    /// The band is the iPhone's job; an iPad builds none.
+    let band: BandCentral?
+    let app: AppModel
 
     override init() {
-        let store = FrameStore(root: Self.storeRoot())
-        let uploader = Uploader(store: store, config: {
-            guard let server = AppSettings.currentServer(), let token = TokenStore.read() else { return nil }
-            return UploadConfig(server: server, token: token)
-        }, transport: URLSessionTransport(session: NoRedirectSession.shared))
-        band = BandCentral(store: store, uploader: uploader)
-        model = BandModel(band: band)
+        band = UIDevice.current.userInterfaceIdiom == .phone ? Self.makeCentral() : nil
+        app = AppModel(band: band.map(BandModel.init(band:)))
         super.init()
     }
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Before launch returns, so a connection iOS restores has a central to go to.
-        band.startNow()
-        let band = band
+        band?.startNow()
+        app.start()
+        let app = app
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
-            Self.refresh(task, band: band)
+            Self.refresh(task, app: app)
         }
         return true
+    }
+
+    private static func makeCentral() -> BandCentral {
+        let store = FrameStore(root: Self.storeRoot())
+        let uploader = Uploader(store: store, config: {
+            guard let server = AppSettings.currentServer(), let token = TokenStore.read() else { return nil }
+            return UploadConfig(server: server, token: token)
+        }, transport: URLSessionTransport(session: NoRedirectSession.shared))
+        return BandCentral(store: store, uploader: uploader)
     }
 
     /// Asks iOS for a refresh in about 30 minutes. Call on going to the
@@ -45,7 +53,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         }
     }
 
-    private nonisolated static func refresh(_ task: BGTask, band: BandCentral) {
+    private nonisolated static func refresh(_ task: BGTask, app: AppModel) {
         scheduleRefresh()
         let finished = OSAllocatedUnfairLock(initialState: false)
         let finish: @Sendable (Bool) -> Void = { ok in
@@ -54,7 +62,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         }
         task.expirationHandler = { finish(false) }
         Task {
-            await band.sync(.refresh)
+            await app.backgroundRefresh()
             finish(true)
         }
     }

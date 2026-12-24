@@ -1,20 +1,23 @@
+import DomestiqueDesign
 import SwiftUI
 
 @main
 struct DomestiqueApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
-    @State private var settings = AppSettings()
+
+    init() {
+        DomestiqueDesign.registerFonts()
+    }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(settings)
-                .environment(delegate.model)
+            AppRoot()
+                .environment(delegate.app)
         }
         .onChange(of: phase) { _, phase in
             switch phase {
-            case .active: Task { await delegate.model.sync(.foreground) }
+            case .active: delegate.app.becameActive()
             case .background: AppDelegate.scheduleRefresh()
             default: break
             }

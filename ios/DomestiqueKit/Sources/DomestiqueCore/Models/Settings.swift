@@ -43,7 +43,7 @@ public struct AthleteSettings: Codable, Hashable, Sendable {
     }
 }
 
-/// PUT /v1/athlete: both overrides, nil to clear one back to detected.
+/// PUT /v1/athlete: nil leaves an override as it is; 0 clears it back to detected.
 public struct AthleteOverrides: Codable, Hashable, Sendable {
     public var ftpOverride: Int?
     public var maxHROverride: Int?
