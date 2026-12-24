@@ -6,8 +6,11 @@ drains to Domestique. The app moves bytes; Domestique decodes them
 Band App.
 
 The byte layouts follow OpenStrap's protocol notes
-([OpenStrap/research](https://github.com/OpenStrap/research), MIT). OpenStrap's
-`protocol` and `analytics` repos are AGPL: don't copy from them.
+([OpenStrap/research](https://github.com/OpenStrap/research), MIT), and live
+heart rate also follows the packets published in
+[bWanShiTong/reverse-engineering-whoop-post](https://github.com/bWanShiTong/reverse-engineering-whoop-post)
+(no licence: facts only, no code). OpenStrap's `protocol` and `analytics` repos
+are AGPL: don't copy from them.
 
 ## Upload
 
@@ -73,6 +76,52 @@ trim (`0x19`), reboot and power cycle, firmware loads, DFU, ship mode,
 high-frequency sync (`0x60`, drains the battery) and persistent optical
 (`0x9A`, leaves the LED stuck on until a reboot). A command joins the list only
 with a test.
+
+## Live heart rate
+
+While a live session is open the phone asks the band for heart rate once a
+second. It isn't uploaded on its own: Domestique gets the same seconds from
+the next drain's history records.
+
+- **Toggle:** `TOGGLE_REALTIME_HR`, opcode `0x03`, one byte: `0x01` on,
+  `0x00` off. An ordinary command, so `[0x23][seq][0x03][on]`.
+- **Packet:** type `0x28` on the data characteristic (`…0005`), about 1 Hz.
+  Offsets into the payload:
+
+| Bytes | Field |
+|---|---|
+| `[0]` | `0x28` |
+| `[1]` | `0x02` in every published packet; the app reads no other value |
+| `[2:6]` | u32 Unix seconds |
+| `[6:8]` | not known |
+| `[8]` | heart rate, bpm; 0 means no reading |
+| `[9]`, `[10:18]` | count of beat-to-beat intervals (0–4), then u16 each |
+| `[18:20]` | not known (`01 01` in every published packet) |
+
+The intervals follow the history record's shape, but their unit isn't
+published: the app reads them as ms and nothing uses them yet.
+
+**Status: confirmed for the 4.0, off for the 5.0.** The 4.0's toggle bytes
+and a run of 0x28 packets, captured from the Whoop app, are published in
+[bWanShiTong/reverse-engineering-whoop-post](https://github.com/bWanShiTong/reverse-engineering-whoop-post)
+("Health Monitor"); their CRCs check against this envelope, and BandKit's
+tests rebuild the toggles byte for byte.
+[OpenStrap/research](https://github.com/OpenStrap/research) (`PROTOCOL.md`)
+agrees that type `0x28` is the small live record and carries heart rate.
+Nothing published covers the 5.0's, so `Realtime.layoutConfirmed(.five)` is
+false and the app never turns it on there.
+
+Live heart rate and drains take turns. History frames and live packets share
+the data characteristic, and a drain's stall check counts any frame, so the
+band streams only between drains. While live heart rate is wanted, drains
+the app would start on its own wait; "Sync now" turns it off, drains, then
+turns it back on. A live packet that does land in a drain is uploaded with
+it and skipped by Domestique, like any frame that isn't a history record.
+
+The 4.0 also has a "broadcast heart rate" setting (opcode `0x0E`) that
+exposes the standard Heart Rate service (`0x180D`, measurement `0x2A37`) to
+other devices. The app doesn't use it: `0x0E` isn't on the allowlist, and it
+changes a band setting rather than streaming to this connection.
 
 ## Envelopes
 

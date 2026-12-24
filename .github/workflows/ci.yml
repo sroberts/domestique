@@ -104,7 +104,7 @@ jobs:
       - name: Install, type-check and build
         run: make web
 
-  # The iPhone app (ios/). macOS only; `make check` doesn't cover it.
+  # The native apps (ios/). macOS only; `make check` doesn't cover it.
   ios:
     runs-on: macos-latest
     steps:
@@ -121,8 +121,11 @@ jobs:
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
 
-      - name: Test (BandKit)
+      - name: Test (BandKit, DomestiqueKit)
         run: make ios-test
 
       - name: Build (simulator, unsigned)
         run: make ios-build
+
+      - name: Build (Mac, ad-hoc signed)
+        run: make mac-build

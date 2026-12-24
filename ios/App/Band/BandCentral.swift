@@ -17,6 +17,12 @@ enum DrainReason: String, Sendable {
 /// A drain's batches are saved on this queue, synchronously, before their
 /// acknowledgement is written (`SyncDriver` holds the order). Uploads run
 /// beside it and never block a drain.
+///
+/// Live heart rate and drains take turns: the band streams only between
+/// drains. While it's wanted, drains of its own (connect, wake, retry) wait
+/// until it's let go; a manual one turns it off, drains, and turns it back
+/// on. A drain's stall check counts every frame, so a band streaming live
+/// packets would hide a drain that stopped.
 actor BandCentral {
     nonisolated let queue = DispatchSerialQueue(label: "net.domestique.band")
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
@@ -24,6 +30,10 @@ actor BandCentral {
     /// Every change, for `BandModel`. Only the newest is kept.
     nonisolated let snapshots: AsyncStream<BandSnapshot>
     private nonisolated let sink: AsyncStream<BandSnapshot>.Continuation
+    /// Live heart rate, about once a second while `setLiveHR(true)` holds
+    /// and the band is between drains. Only the newest is kept.
+    nonisolated let liveHR: AsyncStream<RealtimeHR>
+    private nonisolated let liveSink: AsyncStream<RealtimeHR>.Continuation
 
     let store: FrameStore
     let uploader: Uploader
@@ -58,9 +68,32 @@ actor BandCentral {
     private var uploads = 0
     private var snap = BandSnapshot()
 
+    /// The session screen wants live heart rate.
+    private var liveWanted = false
+    /// The band streams it, as far as we know: the last toggle it answered.
+    private var liveOn = false
+    /// A toggle written and not yet answered.
+    private var liveSending: Bool?
+    /// A toggle failed on this connection: don't try again until the next.
+    private var liveFailed = false
+    private var liveSeq: UInt8 = 0
+    private var liveReassembler: Reassembler?
+    /// A drain waiting for live heart rate to stop. A manual one turns it
+    /// off; the others wait for it to be let go.
+    private var heldDrain: DrainReason?
+    /// Whose each write in flight is, oldest first. Responses to writes on
+    /// one characteristic come back in the order they were sent.
+    private var writeOwners: [WriteOwner] = []
+
+    private enum WriteOwner { case sync, live(Bool) }
+
     private static let log = Logger(subsystem: "net.domestique.app", category: "band")
     private static let lastSyncKey = "band.lastSync"
     private static let lastDrainKey = "band.lastDrain"
+    /// Set when the band is told to stream, cleared when it answers "off":
+    /// a band left streaming by a crash or a dropped link is turned off at
+    /// the next connect.
+    private static let liveMaybeOnKey = "band.liveMaybeOn"
     /// A background wake drains only if the last drain began longer ago than this.
     private static let wakeInterval: TimeInterval = 30 * 60
     private static let stallCheck: TimeInterval = 10
@@ -70,6 +103,7 @@ actor BandCentral {
         self.store = store
         self.uploader = uploader
         (snapshots, sink) = AsyncStream.makeStream(of: BandSnapshot.self, bufferingPolicy: .bufferingNewest(1))
+        (liveHR, liveSink) = AsyncStream.makeStream(of: RealtimeHR.self, bufferingPolicy: .bufferingNewest(1))
         snap.paired = PairedBand.load()
         snap.lastSync = UserDefaults.standard.object(forKey: Self.lastSyncKey) as? Date
     }
@@ -211,6 +245,9 @@ actor BandCentral {
             Self.log.info("drain held off: \(reason.rawValue, privacy: .public)")
             return false
         }
+        if liveOn || liveSending != nil || (liveUsable && reason != .manual) {
+            return holdForLive(reason)
+        }
         guard let first = driver?.begin(now: Date()) else { return false }
         Self.log.info("drain: \(reason.rawValue, privacy: .public)")
         UserDefaults.standard.set(Date(), forKey: Self.lastDrainKey)
@@ -326,6 +363,7 @@ actor BandCentral {
         waiters = []
         for c in w { c.resume() }
         publish()
+        syncLive()
     }
 
     private func scheduleStallCheck(_ id: Int) {
@@ -344,9 +382,91 @@ actor BandCentral {
         }
     }
 
-    private func write(_ d: Data) {
+    private func write(_ d: Data, for owner: WriteOwner = .sync) {
         guard let peripheral, let command else { return }
+        writeOwners.append(owner)
         peripheral.writeValue(d, for: command, type: .withResponse)
+    }
+
+    // MARK: Live heart rate
+
+    /// Streams live heart rate into `liveHR` while `on`, from now and after
+    /// every reconnect; off stops it. Only for a band whose live packets are
+    /// known (`Realtime.layoutConfirmed`): for any other, nothing is sent.
+    func setLiveHR(_ on: Bool) {
+        guard liveWanted != on else { return }
+        liveWanted = on
+        if !on { liveReassembler = nil }
+        syncLive()
+    }
+
+    /// Brings the band's streaming in line with what's wanted, one toggle at
+    /// a time and only between drains, then runs a drain that was waiting.
+    private func syncLive() {
+        guard snap.connection == .ready, command != nil, liveSending == nil, let gen = driver?.gen else { return }
+        let want = liveUsable && heldDrain != .manual
+        if want != liveOn {
+            if want { UserDefaults.standard.set(true, forKey: Self.liveMaybeOnKey) }
+            liveSending = want
+            write(Realtime.toggle(gen, seq: liveSeq, on: want), for: .live(want))
+            liveSeq &+= 1
+            return
+        }
+        if !liveOn, let r = heldDrain, r == .manual || !liveUsable {
+            heldDrain = nil
+            if r == .manual || backoff.allows(Date()) {
+                beginDrain(r)
+            } else {
+                drainAfterBackoff()
+            }
+        }
+    }
+
+    /// Live heart rate is wanted and this band can give it: a band it can't
+    /// (a 5.0, or a toggle that failed) holds no drains.
+    private var liveUsable: Bool {
+        guard liveWanted, !liveFailed, let gen = driver?.gen else { return false }
+        return Realtime.layoutConfirmed(gen)
+    }
+
+    /// Keeps a drain for when live heart rate stops. A manual drain waits
+    /// for its own end; the others return at once, as a held-off drain does.
+    private func holdForLive(_ reason: DrainReason) -> Bool {
+        if heldDrain != .manual, heldDrain != reason {
+            Self.log.info("drain waits for live heart rate: \(reason.rawValue, privacy: .public)")
+            heldDrain = reason
+        }
+        syncLive()
+        return reason == .manual
+    }
+
+    /// The band answered a toggle. A failed "on" isn't tried again on this
+    /// connection; a failed "off" counts as off, so a waiting drain still
+    /// runs (live packets in a drain are only kept with it).
+    private func liveAnswered(_ on: Bool, error: (any Error)?) {
+        liveSending = nil
+        if let error {
+            Self.log.error("live heart rate \(on ? "on" : "off", privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            if on { liveFailed = true }
+            liveOn = false
+        } else {
+            liveOn = on
+            if !on { UserDefaults.standard.set(false, forKey: Self.liveMaybeOnKey) }
+        }
+        if snap.liveHR != liveOn {
+            snap.liveHR = liveOn
+            publish()
+        }
+        syncLive()
+    }
+
+    /// One notification on the data characteristic, while live heart rate
+    /// is wanted.
+    private func feedLive(_ value: Data, gen: Gen) {
+        if liveReassembler?.gen != gen { liveReassembler = Reassembler(gen: gen) }
+        for f in liveReassembler!.feed(value) {
+            if let hr = Realtime.parse(f) { liveSink.yield(hr) }
+        }
     }
 
     // MARK: Connection
@@ -383,6 +503,12 @@ actor BandCentral {
         command = nil
         notifying = []
         wake = false
+        writeOwners = []
+        liveOn = false
+        liveSending = nil
+        liveFailed = false
+        liveReassembler = nil
+        snap.liveHR = false
         snap.connection = .none
         endDrain()
     }
@@ -393,6 +519,11 @@ actor BandCentral {
         publish()
         let restored = wake
         wake = false
+        // A band may still stream from before (a crash, a dropped link):
+        // counting it as on gets it turned off if it isn't wanted. If it is,
+        // "on" goes again, since the band may have forgotten.
+        liveOn = !liveWanted && UserDefaults.standard.bool(forKey: Self.liveMaybeOnKey)
+        defer { syncLive() }
         if manualWanted {
             manualWanted = false
             beginDrain(.manual)
@@ -537,6 +668,7 @@ extension BandCentral {
     func didUpdateValue(_ p: CBPeripheral, characteristic c: CBCharacteristic, error: (any Error)?) {
         guard p === peripheral, error == nil, let value = c.value, let gen = driver?.gen,
               let ch = Channel(gen: gen, characteristicUUID: c.uuid.uuidString) else { return }
+        if ch == .data, liveWanted { feedLive(value, gen: gen) }
         guard snap.connection == .draining else {
             if snap.connection == .ready { drainIfDue() }
             return
@@ -557,7 +689,12 @@ extension BandCentral {
     }
 
     func didWriteValue(_ p: CBPeripheral, error: (any Error)?) {
-        guard p === peripheral, driver != nil else { return }
+        guard p === peripheral else { return }
+        if !writeOwners.isEmpty, case let .live(on) = writeOwners.removeFirst() {
+            liveAnswered(on, error: error)
+            return
+        }
+        guard driver != nil else { return }
         let draining = driver?.phase == .draining
         if let next = driver?.didWrite(error: error) {
             write(next)

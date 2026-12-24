@@ -1,0 +1,84 @@
+{
+  "id": "circuit-a",
+  "name": "Circuit A",
+  "exercises": [
+    {
+      "name": "Kettlebell swing",
+      "sets": [
+        {
+          "reps": 15,
+          "weight_kg": 24
+        },
+        {
+          "reps": 15,
+          "weight_kg": 24
+        },
+        {
+          "reps": 15,
+          "weight_kg": 24
+        }
+      ],
+      "rest_seconds": 0,
+      "circuit": "a"
+    },
+    {
+      "name": "Push-up",
+      "sets": [
+        {
+          "reps": 12,
+          "weight_kg": 0
+        },
+        {
+          "reps": 12,
+          "weight_kg": 0
+        },
+        {
+          "reps": 12,
+          "weight_kg": 0
+        }
+      ],
+      "rest_seconds": 90,
+      "circuit": "a"
+    },
+    {
+      "name": "Goblet squat",
+      "sets": [
+        {
+          "reps": 10,
+          "weight_kg": 20
+        }
+      ],
+      "rest_seconds": 0,
+      "circuit": "b",
+      "amrap": true,
+      "cap_seconds": 600
+    },
+    {
+      "name": "Plank",
+      "sets": [
+        {
+          "reps": 1,
+          "weight_kg": 0
+        }
+      ],
+      "rest_seconds": 30,
+      "circuit": "b",
+      "amrap": true,
+      "cap_seconds": 600
+    }
+  ],
+  "circuits": [
+    {
+      "key": "a",
+      "rounds": 3,
+      "round_rest_seconds": 90
+    },
+    {
+      "key": "b",
+      "amrap": true,
+      "round_rest_seconds": 30,
+      "cap_seconds": 600
+    }
+  ],
+  "updated_at": 1798078405458
+}

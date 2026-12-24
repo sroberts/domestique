@@ -1,0 +1,11 @@
+{
+  "id": "ride-e6c9baac6e5b157d",
+  "date": "2026-12-23",
+  "name": "Tempo",
+  "kind": "indoor",
+  "duration_min": 60,
+  "tss": 70,
+  "intensity": "tempo",
+  "notes": "",
+  "updated_at": 1798078405338
+}

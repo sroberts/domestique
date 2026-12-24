@@ -1,0 +1,103 @@
+{
+  "finished_at": 1797984780000,
+  "id": "sess-demo-a",
+  "merged": "sess-demo-b",
+  "name": "Lower A",
+  "plan": [
+    {
+      "name": "Back squat",
+      "sets": [
+        {
+          "reps": 6,
+          "weight_kg": 100
+        },
+        {
+          "reps": 6,
+          "weight_kg": 100
+        },
+        {
+          "reps": 6,
+          "weight_kg": 100
+        },
+        {
+          "reps": 6,
+          "weight_kg": 100
+        },
+        {
+          "reps": 6,
+          "weight_kg": 100
+        },
+        {
+          "reps": 6,
+          "weight_kg": 100
+        },
+        {
+          "reps": 6,
+          "weight_kg": 100
+        },
+        {
+          "reps": 6,
+          "weight_kg": 100
+        }
+      ],
+      "rest_seconds": 180
+    },
+    {
+      "name": "Romanian deadlift",
+      "sets": [
+        {
+          "reps": 8,
+          "weight_kg": 80
+        },
+        {
+          "reps": 8,
+          "weight_kg": 80
+        },
+        {
+          "reps": 8,
+          "weight_kg": 80
+        }
+      ],
+      "rest_seconds": 120
+    },
+    {
+      "name": "Bulgarian split squat",
+      "sets": [
+        {
+          "reps": 8,
+          "weight_kg": 20
+        },
+        {
+          "reps": 8,
+          "weight_kg": 20
+        },
+        {
+          "reps": 8,
+          "weight_kg": 20
+        }
+      ],
+      "rest_seconds": 90,
+      "notes": "Weight per hand. Reps per leg."
+    },
+    {
+      "name": "Standing calf raise",
+      "sets": [
+        {
+          "reps": 12,
+          "weight_kg": 60
+        },
+        {
+          "reps": 12,
+          "weight_kg": 60
+        },
+        {
+          "reps": 12,
+          "weight_kg": 60
+        }
+      ],
+      "rest_seconds": 60
+    }
+  ],
+  "sets": 14,
+  "started_at": 1797976800000
+}

@@ -1,0 +1,320 @@
+{
+  "weeks": 4,
+  "last": {
+    "id": "whoop:night-1",
+    "date": "2026-12-23",
+    "start_at": 1797993900000,
+    "end_at": 1798023600000,
+    "asleep_s": 24000,
+    "performance": 71,
+    "source": "whoop",
+    "nap": false,
+    "in_bed_s": 29700,
+    "awake_s": 5700,
+    "light_s": 12000,
+    "deep_s": 4800,
+    "rem_s": 7200,
+    "no_data_s": 0,
+    "disturbances": 9,
+    "cycles": 4,
+    "respiratory_rate": 14.6,
+    "efficiency": 89,
+    "consistency": 71,
+    "need": {
+      "baseline_s": 27000,
+      "debt_s": 1200,
+      "strain_s": 600,
+      "nap_s": 0
+    }
+  },
+  "last_naps": [],
+  "norms": {
+    "nights": 13,
+    "respiratory_rate": 14.6,
+    "deep_s": 4560,
+    "rem_s": 6840,
+    "efficiency": 90
+  },
+  "nights": [
+    {
+      "date": "2026-12-10",
+      "asleep_s": 22800,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:30",
+      "wake": "06:00",
+      "efficiency": 90
+    },
+    {
+      "date": "2026-12-11",
+      "asleep_s": 24000,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:45",
+      "wake": "06:00",
+      "efficiency": 89
+    },
+    {
+      "date": "2026-12-12",
+      "asleep_s": 25200,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "22:00",
+      "wake": "06:00",
+      "efficiency": 88
+    },
+    {
+      "date": "2026-12-13",
+      "asleep_s": 21600,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:30",
+      "wake": "06:00",
+      "efficiency": 93
+    },
+    {
+      "date": "2026-12-14",
+      "asleep_s": 22800,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:45",
+      "wake": "06:00",
+      "efficiency": 92
+    },
+    {
+      "date": "2026-12-15",
+      "asleep_s": 24000,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "22:00",
+      "wake": "06:00",
+      "efficiency": 91
+    },
+    {
+      "date": "2026-12-16",
+      "asleep_s": 25200,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:30",
+      "wake": "06:00",
+      "efficiency": 90
+    },
+    {
+      "date": "2026-12-17",
+      "asleep_s": 21600,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:45",
+      "wake": "06:00",
+      "efficiency": 89
+    },
+    {
+      "date": "2026-12-18",
+      "asleep_s": 22800,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "22:00",
+      "wake": "06:00",
+      "efficiency": 88
+    },
+    {
+      "date": "2026-12-19",
+      "asleep_s": 24000,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:30",
+      "wake": "06:00",
+      "efficiency": 93
+    },
+    {
+      "date": "2026-12-20",
+      "asleep_s": 25200,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:45",
+      "wake": "06:00",
+      "efficiency": 92
+    },
+    {
+      "date": "2026-12-21",
+      "asleep_s": 21600,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "22:00",
+      "wake": "06:00",
+      "efficiency": 91
+    },
+    {
+      "date": "2026-12-22",
+      "asleep_s": 22800,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:30",
+      "wake": "06:00",
+      "efficiency": 90
+    },
+    {
+      "date": "2026-12-23",
+      "asleep_s": 24000,
+      "need_s": 28800,
+      "baseline_s": 27000,
+      "bed": "21:45",
+      "wake": "06:00",
+      "efficiency": 89
+    }
+  ],
+  "avg_asleep_s": 23400,
+  "avg_need_s": 28800,
+  "avg_baseline_s": 27000,
+  "bed": {
+    "median": "21:45",
+    "spread_min": 15,
+    "nights": 14
+  },
+  "wake": {
+    "median": "06:00",
+    "spread_min": 0,
+    "nights": 14
+  },
+  "debt": {
+    "s": 27000,
+    "nights": 7
+  },
+  "short_nights": {
+    "with": {
+      "nights": 0,
+      "median": 0
+    },
+    "without": {
+      "nights": 1,
+      "median": 35
+    },
+    "ready": false
+  },
+  "heavy_days": {
+    "with": {
+      "nights": 0,
+      "median": 0
+    },
+    "without": {
+      "nights": 0,
+      "median": 0
+    },
+    "ready": false
+  },
+  "short_night_s": 3600,
+  "heavy_day_load": 1.5,
+  "evenings": [
+    {
+      "key": "caffeine",
+      "label": "Caffeine after 2 pm",
+      "with": {
+        "nights": 1,
+        "asleep_h": 6.7,
+        "efficiency": 89,
+        "recovery": 35
+      },
+      "without": {
+        "nights": 0,
+        "asleep_h": 0
+      },
+      "ready": false
+    },
+    {
+      "key": "alcohol",
+      "label": "Alcohol",
+      "with": {
+        "nights": 0,
+        "asleep_h": 0
+      },
+      "without": {
+        "nights": 1,
+        "asleep_h": 6.7,
+        "efficiency": 89,
+        "recovery": 35
+      },
+      "ready": false
+    },
+    {
+      "key": "late_meal",
+      "label": "Late meal",
+      "with": {
+        "nights": 0,
+        "asleep_h": 0
+      },
+      "without": {
+        "nights": 1,
+        "asleep_h": 6.7,
+        "efficiency": 89,
+        "recovery": 35
+      },
+      "ready": false
+    },
+    {
+      "key": "screens",
+      "label": "Screens in bed",
+      "with": {
+        "nights": 1,
+        "asleep_h": 6.7,
+        "efficiency": 89,
+        "recovery": 35
+      },
+      "without": {
+        "nights": 0,
+        "asleep_h": 0
+      },
+      "ready": false
+    },
+    {
+      "key": "stressed",
+      "label": "Stressed",
+      "with": {
+        "nights": 0,
+        "asleep_h": 0
+      },
+      "without": {
+        "nights": 1,
+        "asleep_h": 6.7,
+        "efficiency": 89,
+        "recovery": 35
+      },
+      "ready": false
+    },
+    {
+      "key": "ill",
+      "label": "Ill",
+      "with": {
+        "nights": 0,
+        "asleep_h": 0
+      },
+      "without": {
+        "nights": 1,
+        "asleep_h": 6.7,
+        "efficiency": 89,
+        "recovery": 35
+      },
+      "ready": false
+    },
+    {
+      "key": "late_training",
+      "label": "Trained late",
+      "with": {
+        "nights": 1,
+        "asleep_h": 6.7,
+        "efficiency": 89,
+        "recovery": 35
+      },
+      "without": {
+        "nights": 0,
+        "asleep_h": 0
+      },
+      "ready": false
+    }
+  ],
+  "evenings_logged": 2,
+  "min_evening": 8,
+  "estimates": {
+    "nights": 0,
+    "off_s": 0
+  }
+}

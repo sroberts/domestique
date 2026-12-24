@@ -53,6 +53,8 @@ struct BandSnapshot: Sendable, Equatable {
     var error: String?
     /// After failures in a row, when the next drain or reconnect is tried.
     var retryAt: Date?
+    /// The band is streaming live heart rate (`BandModel.liveBPM`).
+    var liveHR = false
 }
 
 extension UploadFailure {

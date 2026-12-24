@@ -1,0 +1,24 @@
+[
+  {
+    "id": "ride-1fb2b5781fcb2f67",
+    "date": "2026-12-22",
+    "name": "Endurance spin",
+    "kind": "outdoor",
+    "duration_min": 75,
+    "tss": 60,
+    "intensity": "endurance",
+    "notes": "Keep it steady.",
+    "updated_at": 1798078405331
+  },
+  {
+    "id": "ride-e6c9baac6e5b157d",
+    "date": "2026-12-23",
+    "name": "Tempo",
+    "kind": "indoor",
+    "duration_min": 60,
+    "tss": 70,
+    "intensity": "tempo",
+    "notes": "",
+    "updated_at": 1798078405338
+  }
+]

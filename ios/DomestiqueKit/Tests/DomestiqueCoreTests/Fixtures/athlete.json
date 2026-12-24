@@ -1,0 +1,16 @@
+{
+  "current": {
+    "ftp": 183,
+    "ftp_source": "detected",
+    "max_hr": 156,
+    "max_hr_source": "detected",
+    "rest_hr": 55,
+    "lthr": 140
+  },
+  "ftp_detected": 183,
+  "ftp_override": null,
+  "max_hr_detected": 156,
+  "max_hr_override": null,
+  "max_hr_whoop": null,
+  "rest_hr_detected": null
+}

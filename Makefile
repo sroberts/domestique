@@ -15,7 +15,7 @@ GOLANGCI ?= $(shell command -v golangci-lint 2>/dev/null || echo "go run github.
 # coverage grows, never lower it to make a change pass.
 COVER_MIN := 61
 
-.PHONY: help all web web-check build test ios-test ios-project ios-build ios-run ios-open test-race cover vet lint fmt fmt-check tidy conformance check eval run dev release clean
+.PHONY: help all web web-check build test ios-test ios-project ios-build mac-build ios-run ios-open test-race cover vet lint fmt fmt-check tidy conformance check eval run dev release clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -34,15 +34,19 @@ build: web ## Build the binary into ./bin
 test: ## Run the Go test suite
 	go test ./...
 
-ios-test: ## Test the band app's protocol core (Swift; needs Xcode or the Command Line Tools)
+ios-test: ## Test BandKit and DomestiqueKit (Swift; needs Xcode or the Command Line Tools)
 	cd ios/BandKit && swift test
+	cd ios/DomestiqueKit && swift test
 
 ios-project: ## Generate ios/Domestique.xcodeproj from ios/project.yml (needs xcodegen)
 	@command -v xcodegen >/dev/null 2>&1 || { echo "xcodegen not found: brew install xcodegen"; exit 1; }
 	cd ios && xcodegen generate --quiet
 
-ios-build: ios-project ## Build the iPhone app for the simulator (ad-hoc signed, so the Keychain works)
+ios-build: ios-project ## Build the iPhone/iPad app and its widgets for the simulator (ad-hoc signed, so the Keychain works)
 	xcodebuild -project ios/Domestique.xcodeproj -scheme Domestique -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/.build/DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES -quiet build
+
+mac-build: ios-project ## Build the Mac app (ad-hoc signed, no team needed)
+	xcodebuild -project ios/Domestique.xcodeproj -scheme DomestiqueMac -destination 'generic/platform=macOS' -derivedDataPath ios/.build/DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= -quiet build
 
 ios-run: ios-build ## Install and launch the app on a simulator (SIM=<udid>; default: the booted one)
 	xcrun simctl install $(SIM) ios/.build/DerivedData/Build/Products/Debug-iphonesimulator/Domestique.app

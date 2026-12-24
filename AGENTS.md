@@ -11,9 +11,10 @@ make run       # build and serve on :8099 with demo data (STORAGE defaults to ./
 make test      # go test ./...
 make lint      # go vet + golangci-lint (pinned version)
 make check     # the Go and web checks CI runs (CI's macOS `ios` job is separate)
-make ios-test  # BandKit tests (Swift; needs Xcode)
+make ios-test  # BandKit and DomestiqueKit tests (Swift; needs Xcode)
 make ios-project  # generate ios/Domestique.xcodeproj from ios/project.yml (needs xcodegen)
-make ios-build # build the iPhone app for the simulator, unsigned
+make ios-build # build the iPhone/iPad app and widgets for the simulator, unsigned
+make mac-build # build the Mac app, ad-hoc signed
 make ios-run   # install and launch on a simulator (SIM=<udid>, default: the booted one)
 make ios-open  # open the app in Xcode
 make eval SYSTEM1=<model>   # score models on internal/coach/eval/cases
@@ -34,7 +35,7 @@ The binary embeds the PWA, so run `make web` before `go build` after changing an
 - `internal/bus`, `internal/blocks`: event bus cards (see `docs/bus.md`)
 - `internal/store`: SQLite (modernc.org/sqlite, pure Go)
 - `web/`: Svelte + Vite PWA
-- `ios/`: the iPhone band app (spec.md, Band App)
+- `ios/`: the native apps: iPhone/iPad (with the band), widgets, Mac; `DomestiqueKit` shared package (spec.md, Band App)
 - `scripts/conformance.sh`: checks the built binary against `outpost-service-spec.md`
 
 ## Conventions

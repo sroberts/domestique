@@ -1,0 +1,641 @@
+{
+  "date": "2026-12-23",
+  "recovery": {
+    "date": "2026-12-23",
+    "score": 35,
+    "hrv_ms": 60.9,
+    "resting_hr": 59,
+    "source": "demo-whoop"
+  },
+  "sleep": {
+    "id": "whoop:night-1",
+    "date": "2026-12-23",
+    "start_at": 1797993900000,
+    "end_at": 1798023600000,
+    "asleep_s": 24000,
+    "performance": 71,
+    "source": "whoop",
+    "nap": false,
+    "in_bed_s": 29700,
+    "awake_s": 5700,
+    "light_s": 12000,
+    "deep_s": 4800,
+    "rem_s": 7200,
+    "no_data_s": 0,
+    "disturbances": 9,
+    "cycles": 4,
+    "respiratory_rate": 14.6,
+    "efficiency": 89,
+    "consistency": 71,
+    "need": {
+      "baseline_s": 27000,
+      "debt_s": 1200,
+      "strain_s": 600,
+      "nap_s": 0
+    }
+  },
+  "steps": {
+    "date": "2026-12-23",
+    "steps": 6420,
+    "partial": true,
+    "as_of": 1798078405000
+  },
+  "plan": {
+    "id": "circuit-a",
+    "name": "Circuit A",
+    "exercises": [
+      {
+        "name": "Kettlebell swing",
+        "sets": [
+          {
+            "reps": 15,
+            "weight_kg": 24
+          },
+          {
+            "reps": 15,
+            "weight_kg": 24
+          },
+          {
+            "reps": 15,
+            "weight_kg": 24
+          }
+        ],
+        "rest_seconds": 0,
+        "circuit": "a"
+      },
+      {
+        "name": "Push-up",
+        "sets": [
+          {
+            "reps": 12,
+            "weight_kg": 0
+          },
+          {
+            "reps": 12,
+            "weight_kg": 0
+          },
+          {
+            "reps": 12,
+            "weight_kg": 0
+          }
+        ],
+        "rest_seconds": 90,
+        "circuit": "a"
+      },
+      {
+        "name": "Goblet squat",
+        "sets": [
+          {
+            "reps": 10,
+            "weight_kg": 20
+          }
+        ],
+        "rest_seconds": 0,
+        "circuit": "b",
+        "amrap": true,
+        "cap_seconds": 600
+      },
+      {
+        "name": "Plank",
+        "sets": [
+          {
+            "reps": 1,
+            "weight_kg": 0
+          }
+        ],
+        "rest_seconds": 30,
+        "circuit": "b",
+        "amrap": true,
+        "cap_seconds": 600
+      }
+    ],
+    "circuits": [
+      {
+        "key": "a",
+        "rounds": 3,
+        "round_rest_seconds": 90
+      },
+      {
+        "key": "b",
+        "amrap": true,
+        "round_rest_seconds": 30,
+        "cap_seconds": 600
+      }
+    ],
+    "updated_at": 1798078405458
+  },
+  "ride": {
+    "id": "ride-e6c9baac6e5b157d",
+    "date": "2026-12-23",
+    "name": "Tempo",
+    "kind": "indoor",
+    "duration_min": 60,
+    "tss": 70,
+    "intensity": "tempo",
+    "notes": "",
+    "updated_at": 1798078405338
+  },
+  "checkin": {
+    "activity": {
+      "id": "s_sess-demo-b",
+      "sport": "strength",
+      "name": "Lower A",
+      "start_at": 1797984000120,
+      "elapsed_s": 780,
+      "moving_s": 780,
+      "distance_m": 0,
+      "metrics": null,
+      "route": "",
+      "strain": 2.8,
+      "session_id": "sess-demo-b",
+      "ftp": 183,
+      "tss": 4,
+      "intensity": 0,
+      "load_method": "strain",
+      "updated_at": 1798078405935,
+      "sources": [
+        {
+          "source": "app",
+          "has_power": false,
+          "has_hr": true,
+          "has_gps": false
+        }
+      ],
+      "summary": {
+        "avg_power": 0,
+        "np": 0,
+        "avg_hr": 119,
+        "max_hr": 156,
+        "ascent_m": 0,
+        "kj": 0
+      },
+      "progress": {
+        "done": 4,
+        "short": 0,
+        "planned": 13
+      }
+    },
+    "questions": [
+      "effort",
+      "legs",
+      "plan",
+      "pain"
+    ]
+  },
+  "template": {
+    "id": "circuit-a",
+    "name": "Circuit A",
+    "exercises": [
+      {
+        "name": "Kettlebell swing",
+        "sets": [
+          {
+            "reps": 15,
+            "weight_kg": 24
+          },
+          {
+            "reps": 15,
+            "weight_kg": 24
+          },
+          {
+            "reps": 15,
+            "weight_kg": 24
+          }
+        ],
+        "rest_seconds": 0,
+        "circuit": "a"
+      },
+      {
+        "name": "Push-up",
+        "sets": [
+          {
+            "reps": 12,
+            "weight_kg": 0
+          },
+          {
+            "reps": 12,
+            "weight_kg": 0
+          },
+          {
+            "reps": 12,
+            "weight_kg": 0
+          }
+        ],
+        "rest_seconds": 90,
+        "circuit": "a"
+      },
+      {
+        "name": "Goblet squat",
+        "sets": [
+          {
+            "reps": 10,
+            "weight_kg": 20
+          }
+        ],
+        "rest_seconds": 0,
+        "circuit": "b",
+        "amrap": true,
+        "cap_seconds": 600
+      },
+      {
+        "name": "Plank",
+        "sets": [
+          {
+            "reps": 1,
+            "weight_kg": 0
+          }
+        ],
+        "rest_seconds": 30,
+        "circuit": "b",
+        "amrap": true,
+        "cap_seconds": 600
+      }
+    ],
+    "circuits": [
+      {
+        "key": "a",
+        "rounds": 3,
+        "round_rest_seconds": 90
+      },
+      {
+        "key": "b",
+        "amrap": true,
+        "round_rest_seconds": 30,
+        "cap_seconds": 600
+      }
+    ],
+    "updated_at": 1798078405458
+  },
+  "readiness": {
+    "level": "hold",
+    "title": "Train, but hold the weights",
+    "detail": "Recovery is 35%. Train as planned, but hold the weights rather than adding load. Keep an eye on the knee niggle."
+  },
+  "load": {
+    "date": "2026-12-23",
+    "tss": 0,
+    "ride_tss": 0,
+    "strength_tss": 0,
+    "other_tss": 0,
+    "ctl": 3.9,
+    "atl": 20.5,
+    "tsb": -20,
+    "hours": 0
+  },
+  "ramp_ctl": 3.9,
+  "week": [
+    {
+      "date": "2026-12-21",
+      "tss": 0,
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "ctl": 0,
+      "atl": 0,
+      "tsb": 0,
+      "hours": 0
+    },
+    {
+      "date": "2026-12-22",
+      "tss": 167.8,
+      "ride_tss": 144.8,
+      "strength_tss": 23,
+      "other_tss": 0,
+      "ctl": 4,
+      "atl": 24,
+      "tsb": 0,
+      "hours": 1.98
+    },
+    {
+      "date": "2026-12-23",
+      "tss": 0,
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "ctl": 3.9,
+      "atl": 20.5,
+      "tsb": -20,
+      "hours": 0
+    }
+  ],
+  "recent": [
+    {
+      "id": "sess-demo-b",
+      "template_id": "lower-a",
+      "name": "Lower A",
+      "plan": [
+        {
+          "name": "Back squat",
+          "sets": [
+            {
+              "reps": 6,
+              "weight_kg": 100
+            },
+            {
+              "reps": 6,
+              "weight_kg": 100
+            },
+            {
+              "reps": 6,
+              "weight_kg": 100
+            },
+            {
+              "reps": 6,
+              "weight_kg": 100
+            }
+          ],
+          "rest_seconds": 180
+        },
+        {
+          "name": "Romanian deadlift",
+          "sets": [
+            {
+              "reps": 8,
+              "weight_kg": 80
+            },
+            {
+              "reps": 8,
+              "weight_kg": 80
+            },
+            {
+              "reps": 8,
+              "weight_kg": 80
+            }
+          ],
+          "rest_seconds": 120
+        },
+        {
+          "name": "Bulgarian split squat",
+          "sets": [
+            {
+              "reps": 8,
+              "weight_kg": 20
+            },
+            {
+              "reps": 8,
+              "weight_kg": 20
+            },
+            {
+              "reps": 8,
+              "weight_kg": 20
+            }
+          ],
+          "rest_seconds": 90,
+          "notes": "Weight per hand. Reps per leg."
+        },
+        {
+          "name": "Standing calf raise",
+          "sets": [
+            {
+              "reps": 12,
+              "weight_kg": 60
+            },
+            {
+              "reps": 12,
+              "weight_kg": 60
+            },
+            {
+              "reps": 12,
+              "weight_kg": 60
+            }
+          ],
+          "rest_seconds": 60
+        }
+      ],
+      "started_at": 1797984000000,
+      "finished_at": 1797984780000,
+      "strain": 2.8,
+      "updated_at": 1797984780000,
+      "clock_offset_ms": 120,
+      "hr_shift_ms": null,
+      "progress": {
+        "done": 4,
+        "short": 0,
+        "planned": 13
+      }
+    },
+    {
+      "id": "sess-demo-a",
+      "template_id": "lower-a",
+      "name": "Lower A",
+      "plan": [
+        {
+          "name": "Back squat",
+          "sets": [
+            {
+              "reps": 6,
+              "weight_kg": 100
+            },
+            {
+              "reps": 6,
+              "weight_kg": 100
+            },
+            {
+              "reps": 6,
+              "weight_kg": 100
+            },
+            {
+              "reps": 6,
+              "weight_kg": 100
+            }
+          ],
+          "rest_seconds": 180
+        },
+        {
+          "name": "Romanian deadlift",
+          "sets": [
+            {
+              "reps": 8,
+              "weight_kg": 80
+            },
+            {
+              "reps": 8,
+              "weight_kg": 80
+            },
+            {
+              "reps": 8,
+              "weight_kg": 80
+            }
+          ],
+          "rest_seconds": 120
+        },
+        {
+          "name": "Bulgarian split squat",
+          "sets": [
+            {
+              "reps": 8,
+              "weight_kg": 20
+            },
+            {
+              "reps": 8,
+              "weight_kg": 20
+            },
+            {
+              "reps": 8,
+              "weight_kg": 20
+            }
+          ],
+          "rest_seconds": 90,
+          "notes": "Weight per hand. Reps per leg."
+        },
+        {
+          "name": "Standing calf raise",
+          "sets": [
+            {
+              "reps": 12,
+              "weight_kg": 60
+            },
+            {
+              "reps": 12,
+              "weight_kg": 60
+            },
+            {
+              "reps": 12,
+              "weight_kg": 60
+            }
+          ],
+          "rest_seconds": 60
+        }
+      ],
+      "started_at": 1797976800000,
+      "finished_at": 1797978660000,
+      "strain": 6.1,
+      "updated_at": 1797978660000,
+      "clock_offset_ms": 120,
+      "hr_shift_ms": null,
+      "progress": {
+        "done": 10,
+        "short": 0,
+        "planned": 13
+      }
+    }
+  ],
+  "latest": [
+    {
+      "id": "s_sess-demo-b",
+      "sport": "strength",
+      "name": "Lower A",
+      "start_at": 1797984000120,
+      "elapsed_s": 780,
+      "moving_s": 780,
+      "distance_m": 0,
+      "metrics": null,
+      "route": "",
+      "strain": 2.8,
+      "session_id": "sess-demo-b",
+      "ftp": 183,
+      "tss": 4,
+      "intensity": 0,
+      "load_method": "strain",
+      "updated_at": 1798078405935,
+      "sources": [
+        {
+          "source": "app",
+          "has_power": false,
+          "has_hr": true,
+          "has_gps": false
+        }
+      ],
+      "summary": {
+        "avg_power": 0,
+        "np": 0,
+        "avg_hr": 119,
+        "max_hr": 156,
+        "ascent_m": 0,
+        "kj": 0
+      },
+      "progress": {
+        "done": 4,
+        "short": 0,
+        "planned": 13
+      }
+    },
+    {
+      "id": "s_sess-demo-a",
+      "sport": "strength",
+      "name": "Lower A",
+      "start_at": 1797976800120,
+      "elapsed_s": 1860,
+      "moving_s": 1860,
+      "distance_m": 0,
+      "metrics": null,
+      "route": "",
+      "strain": 6.1,
+      "session_id": "sess-demo-a",
+      "ftp": 183,
+      "tss": 19,
+      "intensity": 0,
+      "load_method": "strain",
+      "updated_at": 1798078405919,
+      "sources": [
+        {
+          "source": "app",
+          "has_power": false,
+          "has_hr": true,
+          "has_gps": false
+        }
+      ],
+      "summary": {
+        "avg_power": 0,
+        "np": 0,
+        "avg_hr": 119,
+        "max_hr": 159,
+        "ascent_m": 0,
+        "kj": 0
+      },
+      "progress": {
+        "done": 10,
+        "short": 0,
+        "planned": 13
+      }
+    },
+    {
+      "id": "a_346aba6e839ce72085",
+      "sport": "ride",
+      "name": "Morning Ride",
+      "start_at": 1797940804000,
+      "elapsed_s": 4499,
+      "moving_s": 4499,
+      "distance_m": 36000,
+      "metrics": null,
+      "route": "",
+      "strain": null,
+      "session_id": null,
+      "ftp": 183,
+      "tss": 144.8,
+      "intensity": 1.08,
+      "load_method": "power",
+      "updated_at": 1798078405448,
+      "sources": [
+        {
+          "source": "garmin",
+          "has_power": true,
+          "has_hr": true,
+          "has_gps": true
+        },
+        {
+          "source": "wahoo",
+          "has_power": true,
+          "has_hr": true,
+          "has_gps": true
+        }
+      ],
+      "summary": {
+        "avg_power": 188,
+        "np": 197,
+        "avg_hr": 134,
+        "max_hr": 149,
+        "ascent_m": 236,
+        "kj": 843.8
+      }
+    }
+  ],
+  "athlete": {
+    "ftp": 183,
+    "ftp_source": "detected",
+    "max_hr": 156,
+    "max_hr_source": "detected",
+    "rest_hr": 55,
+    "lthr": 140
+  }
+}

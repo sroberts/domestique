@@ -1,0 +1,47 @@
+{
+  "activity": {
+    "id": "s_sess-demo-b",
+    "sport": "strength",
+    "name": "Lower A",
+    "start_at": 1797984000120,
+    "elapsed_s": 780,
+    "moving_s": 780,
+    "distance_m": 0,
+    "metrics": null,
+    "route": "",
+    "strain": 2.8,
+    "session_id": "sess-demo-b",
+    "ftp": 183,
+    "tss": 4,
+    "intensity": 0,
+    "load_method": "strain",
+    "updated_at": 1798078405935,
+    "sources": [
+      {
+        "source": "app",
+        "has_power": false,
+        "has_hr": true,
+        "has_gps": false
+      }
+    ],
+    "summary": {
+      "avg_power": 0,
+      "np": 0,
+      "avg_hr": 119,
+      "max_hr": 156,
+      "ascent_m": 0,
+      "kj": 0
+    },
+    "progress": {
+      "done": 4,
+      "short": 0,
+      "planned": 13
+    }
+  },
+  "questions": [
+    "effort",
+    "legs",
+    "plan",
+    "pain"
+  ]
+}

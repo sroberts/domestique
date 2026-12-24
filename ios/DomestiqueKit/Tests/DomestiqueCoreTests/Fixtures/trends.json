@@ -1,0 +1,626 @@
+{
+  "athlete": {
+    "ftp": 183,
+    "ftp_source": "detected",
+    "max_hr": 156,
+    "max_hr_source": "detected",
+    "rest_hr": 55,
+    "lthr": 140
+  },
+  "curve_90d": [
+    {
+      "duration": 1,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 5,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 10,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 15,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 30,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 60,
+      "watts": 251,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 120,
+      "watts": 246,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 180,
+      "watts": 239,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 300,
+      "watts": 221,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 480,
+      "watts": 210,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 600,
+      "watts": 212,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 1200,
+      "watts": 193,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 1800,
+      "watts": 194,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 2700,
+      "watts": 192,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 3600,
+      "watts": 190,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 5400,
+      "watts": 0
+    },
+    {
+      "duration": 7200,
+      "watts": 0
+    }
+  ],
+  "curve_all_time": [
+    {
+      "duration": 1,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 5,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 10,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 15,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 30,
+      "watts": 252,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 60,
+      "watts": 251,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 120,
+      "watts": 246,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 180,
+      "watts": 239,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 300,
+      "watts": 221,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 480,
+      "watts": 210,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 600,
+      "watts": 212,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 1200,
+      "watts": 193,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 1800,
+      "watts": 194,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 2700,
+      "watts": 192,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 3600,
+      "watts": 190,
+      "activity_id": "a_346aba6e839ce72085",
+      "at": 1797940804000
+    },
+    {
+      "duration": 5400,
+      "watts": 0
+    },
+    {
+      "duration": 7200,
+      "watts": 0
+    }
+  ],
+  "durability": {
+    "rides": [],
+    "last_4_weeks": {
+      "rides": 0
+    },
+    "weeks_5_to_12": {
+      "rides": 0
+    }
+  },
+  "ftp_history": [
+    {
+      "month": "2026-12",
+      "ftp": 183
+    }
+  ],
+  "lifts": [
+    {
+      "exercise": "Back squat",
+      "best_e1rm": 120,
+      "best_set": "6 × 100 kg",
+      "best_at": 1797976860000,
+      "latest_e1rm": 120,
+      "latest_at": 1797984060000,
+      "sessions": 2,
+      "history": [
+        [
+          1797976860000,
+          120
+        ],
+        [
+          1797984060000,
+          120
+        ]
+      ]
+    },
+    {
+      "exercise": "Romanian deadlift",
+      "best_e1rm": 101.3,
+      "best_set": "8 × 80 kg",
+      "best_at": 1797977580000,
+      "latest_e1rm": 101.3,
+      "latest_at": 1797977580000,
+      "sessions": 1,
+      "history": [
+        [
+          1797977580000,
+          101.3
+        ]
+      ]
+    },
+    {
+      "exercise": "Bulgarian split squat",
+      "best_e1rm": 25.3,
+      "best_set": "8 × 20 kg",
+      "best_at": 1797978120000,
+      "latest_e1rm": 25.3,
+      "latest_at": 1797978120000,
+      "sessions": 1,
+      "history": [
+        [
+          1797978120000,
+          25.3
+        ]
+      ]
+    }
+  ],
+  "muscle_groups": {
+    "groups": [
+      {
+        "key": "legs",
+        "label": "Legs"
+      },
+      {
+        "key": "posterior",
+        "label": "Posterior chain"
+      },
+      {
+        "key": "push",
+        "label": "Push"
+      },
+      {
+        "key": "pull",
+        "label": "Pull"
+      },
+      {
+        "key": "core",
+        "label": "Core"
+      }
+    ],
+    "weeks": [
+      {
+        "start": "2026-10-05",
+        "sets": {}
+      },
+      {
+        "start": "2026-10-12",
+        "sets": {}
+      },
+      {
+        "start": "2026-10-19",
+        "sets": {}
+      },
+      {
+        "start": "2026-10-26",
+        "sets": {}
+      },
+      {
+        "start": "2026-11-02",
+        "sets": {}
+      },
+      {
+        "start": "2026-11-09",
+        "sets": {}
+      },
+      {
+        "start": "2026-11-16",
+        "sets": {}
+      },
+      {
+        "start": "2026-11-23",
+        "sets": {}
+      },
+      {
+        "start": "2026-11-30",
+        "sets": {}
+      },
+      {
+        "start": "2026-12-07",
+        "sets": {}
+      },
+      {
+        "start": "2026-12-14",
+        "sets": {}
+      },
+      {
+        "start": "2026-12-21",
+        "sets": {
+          "legs": 11,
+          "posterior": 3
+        }
+      }
+    ],
+    "key_rides": {
+      "after_leg_day": {
+        "rides": 0
+      },
+      "other": {
+        "rides": 0
+      }
+    }
+  },
+  "plans": {
+    "last_4_weeks": {
+      "planned": 1,
+      "ridden": 1,
+      "as_planned": 0,
+      "harder": 1,
+      "easier": 0,
+      "short": 0,
+      "unknown": 0
+    },
+    "last_12_weeks": {
+      "planned": 1,
+      "ridden": 1,
+      "as_planned": 0,
+      "harder": 1,
+      "easier": 0,
+      "short": 0,
+      "unknown": 0
+    },
+    "rides": [
+      {
+        "date": "2026-12-22",
+        "intensity": "endurance",
+        "activity_id": "a_346aba6e839ce72085",
+        "ridden_as": "threshold",
+        "as_planned": false
+      }
+    ]
+  },
+  "weeks": [
+    {
+      "start": "2026-06-29",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-07-06",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-07-13",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-07-20",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-07-27",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-08-03",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-08-10",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-08-17",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-08-24",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-08-31",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-09-07",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-09-14",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-09-21",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-09-28",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-10-05",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-10-12",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-10-19",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-10-26",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-11-02",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-11-09",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-11-16",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-11-23",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-11-30",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-12-07",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-12-14",
+      "ride_tss": 0,
+      "strength_tss": 0,
+      "other_tss": 0,
+      "hours": 0,
+      "ride_km": 0,
+      "count": 0
+    },
+    {
+      "start": "2026-12-21",
+      "ride_tss": 145,
+      "strength_tss": 23,
+      "other_tss": 0,
+      "hours": 2,
+      "ride_km": 36,
+      "count": 3
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+// The widget extension, embedded in the iPhone app.
+#include "Common.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_ID).widgets
+TARGETED_DEVICE_FAMILY = 1,2
+IPHONEOS_DEPLOYMENT_TARGET = 18.0
+
+#include? "../Local.xcconfig"

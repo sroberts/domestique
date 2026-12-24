@@ -1,14 +1,10 @@
 import SwiftUI
 
-/// The band's state as one glyph on a 44 pt plate over the web view. The
-/// words live in the accessibility label and the Band sheet. The PWA leaves
-/// room for it (`data-shell="ios"`, web/src/styles/base.css).
+/// The band's state as one glyph on a 44 pt plate. The words live in the
+/// accessibility label and the Band sheet.
 struct BandPlate: View {
     @Environment(BandModel.self) private var band
     let action: () -> Void
-
-    /// Width the PWA keeps clear: the plate and its trailing margin.
-    static let footprint: CGFloat = 56
 
     var body: some View {
         let s = band.snapshot

@@ -1,0 +1,24 @@
+{
+  "questions": [
+    "effort",
+    "legs",
+    "plan",
+    "pain",
+    "fuel"
+  ],
+  "checkin": {
+    "effort": "moderate",
+    "legs": "normal",
+    "plan": "as_planned",
+    "pain": "niggle",
+    "where": [
+      "knee"
+    ],
+    "fuel": "good",
+    "notes": "Felt fine.",
+    "workout_at": 1797940804000,
+    "updated_at": 1798078405715
+  },
+  "minutes": 75,
+  "srpe": 300
+}

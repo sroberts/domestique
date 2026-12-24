@@ -350,7 +350,7 @@ Used for picking one of a few ranges or filters: the spans on Sleep (weeks) and 
 ### Don't:
 - **Don't** use Strava's orange, social feeds, kudos or segment leaderboards.
 - **Don't** use neon-gradient fitness-app styling or purple-blue gradients, and don't use gradient text anywhere.
-- **Don't** use glassmorphism: no blurred translucent panels.
+- **Don't** use glassmorphism: no blurred translucent panels. In the native apps, system chrome (tab bar, toolbars, sidebars) keeps the platform's own material; content never does.
 - **Don't** build identical icon card grids; lists are ruled rows.
 - **Don't** add badges, streak flames, confetti, or gamification of any kind. Nothing celebrates for its own sake.
 - **Don't** use signal yellow for decoration, headers, chart series or more than one element on a screen.

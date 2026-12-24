@@ -1,0 +1,86 @@
+{
+  "exercises": [
+    {
+      "name": "Back squat",
+      "group": "legs",
+      "chosen": true
+    },
+    {
+      "name": "Bench press",
+      "group": "push",
+      "chosen": false
+    },
+    {
+      "name": "Bulgarian split squat",
+      "group": "legs",
+      "chosen": false
+    },
+    {
+      "name": "Chest-supported row",
+      "group": "pull",
+      "chosen": false
+    },
+    {
+      "name": "Goblet squat",
+      "group": "legs",
+      "chosen": false
+    },
+    {
+      "name": "Kettlebell swing",
+      "group": "posterior",
+      "chosen": false
+    },
+    {
+      "name": "Overhead press",
+      "group": "push",
+      "chosen": false
+    },
+    {
+      "name": "Plank",
+      "group": "core",
+      "chosen": false
+    },
+    {
+      "name": "Pull-up",
+      "group": "pull",
+      "chosen": false
+    },
+    {
+      "name": "Push-up",
+      "group": "push",
+      "chosen": false
+    },
+    {
+      "name": "Romanian deadlift",
+      "group": "posterior",
+      "chosen": false
+    },
+    {
+      "name": "Standing calf raise",
+      "group": "legs",
+      "chosen": false
+    }
+  ],
+  "groups": [
+    {
+      "key": "legs",
+      "label": "Legs"
+    },
+    {
+      "key": "posterior",
+      "label": "Posterior chain"
+    },
+    {
+      "key": "push",
+      "label": "Push"
+    },
+    {
+      "key": "pull",
+      "label": "Pull"
+    },
+    {
+      "key": "core",
+      "label": "Core"
+    }
+  ]
+}

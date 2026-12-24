@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-23",
+  "bed_by": "21:15",
+  "wake": "06:30",
+  "wake_from": "set",
+  "need_s": 30600,
+  "in_bed_s": 34000,
+  "baseline_s": 27000,
+  "debt_s": 3600,
+  "heavy_s": 0,
+  "why": "7h 30 short this week.",
+  "full_bed_by": "21:05",
+  "usual_bed": "21:45",
+  "stepped": true,
+  "step_week": 1
+}

@@ -1,0 +1,16 @@
+// Settings every target shares: the iPhone app, its widgets and the Mac app.
+// Each target's own xcconfig includes this first and Local.xcconfig last.
+
+// For forks: set your own APP_BUNDLE_ID in Local.xcconfig. The widgets and
+// the App Group follow from it.
+APP_BUNDLE_ID = net.domestique.app
+PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_ID)
+// Shared by the iPhone app and its widgets (widget.json, a defaults suite).
+APP_GROUP = group.$(APP_BUNDLE_ID)
+
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
