@@ -16,6 +16,7 @@ struct AppRoot: View {
         #if os(iOS)
         .environment(app.band)
         #endif
+        .appTheme()
         .task { app.start() }
     }
 }
