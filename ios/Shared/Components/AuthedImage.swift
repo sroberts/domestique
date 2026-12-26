@@ -21,18 +21,7 @@ struct AuthedImage<Content: View>: View {
     private let failure: String
     private let content: (Image, CGSize) -> Content
 
-    @State private var phase: Phase = .loading
-
-    private enum Phase {
-        case loading
-        case loaded(Image, CGSize)
-        case failed
-
-        var isLoading: Bool {
-            if case .loading = self { return true }
-            return false
-        }
-    }
+    @State private var state: PathLoad<ImageCache.Entry>
 
     /// - Parameters:
     ///   - path: a /v1 path answering with image bytes.
@@ -45,20 +34,18 @@ struct AuthedImage<Content: View>: View {
         self.api = api
         self.failure = failure
         self.content = content
-        if let cached = ImageCache.shared.image(for: path) {
-            _phase = State(initialValue: .loaded(cached.image, cached.size))
-        }
+        _state = State(initialValue: PathLoad(path, cached: ImageCache.shared.image(for: path)))
     }
 
     var body: some View {
         Group {
-            switch phase {
+            switch state.phase {
             case .loading:
                 placeholder
                     .overlay { ProgressView().controlSize(.small) }
                     .accessibilityLabel("Loading")
-            case .loaded(let image, let size):
-                content(image, size)
+            case .loaded(let entry):
+                content(entry.image, entry.size)
             case .failed:
                 placeholder
                     .overlay {
@@ -67,7 +54,7 @@ struct AuthedImage<Content: View>: View {
                                 .font(.smallText)
                                 .foregroundStyle(.inkMuted)
                                 .multilineTextAlignment(.center)
-                            Button("Try again") { phase = .loading }
+                            Button("Try again") { state.retry() }
                                 .buttonStyle(.standard)
                         }
                         .padding(Space.s4)
@@ -76,14 +63,10 @@ struct AuthedImage<Content: View>: View {
         }
         .onChange(of: path) { _, new in
             // A new image: what was shown (or failed) belongs to the old path.
-            if let cached = ImageCache.shared.image(for: new) {
-                phase = .loaded(cached.image, cached.size)
-            } else {
-                phase = .loading
-            }
+            state.show(new, cached: ImageCache.shared.image(for: new))
         }
-        .task(id: TaskKey(path: path, loading: phase.isLoading)) {
-            guard phase.isLoading else { return }
+        .task(id: TaskKey(path: path, loading: state.isLoading)) {
+            guard state.isLoading else { return }
             await load()
         }
     }
@@ -97,21 +80,21 @@ struct AuthedImage<Content: View>: View {
 
     private func load() async {
         if let cached = ImageCache.shared.image(for: path) {
-            phase = .loaded(cached.image, cached.size)
+            state.loaded(cached)
             return
         }
         do {
             let data = try await api.data(path)
             guard let decoded = ImageCache.Entry(data: data) else {
-                phase = .failed
+                state.failed()
                 return
             }
             ImageCache.shared.insert(decoded, for: path, cost: data.count)
-            phase = .loaded(decoded.image, decoded.size)
+            state.loaded(decoded)
         } catch is CancellationError {
             // The view went away or the path changed; the next task loads.
         } catch {
-            phase = .failed
+            state.failed()
         }
     }
 

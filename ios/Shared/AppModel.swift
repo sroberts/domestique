@@ -148,15 +148,21 @@ final class AppModel {
     /// The app came to the front: drain, look for merges, and on a phone
     /// sync the band.
     func becameActive() {
-        // The band drains to the phone whether or not a server is saved.
         #if os(iOS)
-        if let band { Task { await band.sync(.foreground) } }
+        let hasBand = band != nil
+        #else
+        let hasBand = false
         #endif
-        guard isConfigured else { return }
-        engine.kick()
-        let engine = engine
-        Task { await engine.followMerges() }
-        if me == nil { Task { await refreshMe() } }
+        let work = ForegroundWork.becameActive(hasBand: hasBand, configured: isConfigured, haveMe: me != nil)
+        #if os(iOS)
+        if work.syncBand, let band { Task { await band.sync(.foreground) } }
+        #endif
+        if work.drainQueue {
+            engine.kick()
+            let engine = engine
+            Task { await engine.followMerges() }
+        }
+        if work.loadMe { Task { await refreshMe() } }
     }
 
     /// A background refresh: the band, the queue, then Today for the widgets.

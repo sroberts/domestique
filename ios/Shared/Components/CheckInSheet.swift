@@ -451,7 +451,8 @@ final class CheckInModel {
     private let api: APIClient
     private let onDone: (() -> Void)?
     private let startEditing: Bool
-    private var pending: Task<Void, Never>?
+    /// The autosave, 400 ms after the last change, so a run of taps is one PUT.
+    private let autosave = Debouncer(delay: .milliseconds(400))
 
     init(target: CheckInTarget, api: APIClient, loaded: Loaded?, onDone: (() -> Void)?, editing: Bool = false) {
         self.target = target
@@ -546,14 +547,9 @@ final class CheckInModel {
 
     /// Saves 400 ms after the last change, so a run of taps is one PUT.
     private func soon() {
-        pending?.cancel()
         status = .saving
-        pending = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled, let self else { return }
-            // This task is `pending`: let it go first, or save()'s cancel
-            // would cancel this very request.
-            self.pending = nil
+        autosave.schedule { [weak self] in
+            guard let self else { return }
             _ = await self.save(self.body())
         }
     }
@@ -567,7 +563,7 @@ final class CheckInModel {
     }
 
     private func save(_ c: CheckIn) async -> Bool {
-        pending?.cancel()
+        autosave.cancel()
         status = .saving
         do {
             let r = try await api.saveCheckIn(target, c)

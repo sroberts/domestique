@@ -6,7 +6,8 @@ import Network
 public final class ConnectivityTrigger: Sendable {
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "net.domestique.connectivity")
-    private let onChange: @Sendable (Bool) -> Void
+    /// Internal for tests, which feed it path changes.
+    let onChange: @Sendable (Bool) -> Void
 
     /// `onChange` gets whether the path is usable, on every path update.
     public init(onChange: @escaping @Sendable (Bool) -> Void) {
@@ -17,9 +18,15 @@ public final class ConnectivityTrigger: Sendable {
     /// the network is back. One task delivers every change in order, so a
     /// quick offline-then-online can't land the wrong way round.
     public convenience init(engine: SyncEngine) {
+        self.init(inOrder: { online in await engine.networkChanged(online: online) })
+    }
+
+    /// `deliver` gets every change, one at a time and in order; a change
+    /// that arrives while one is delivered waits, and only the newest does.
+    convenience init(inOrder deliver: @escaping @Sendable (Bool) async -> Void) {
         let (changes, sink) = AsyncStream.makeStream(of: Bool.self, bufferingPolicy: .bufferingNewest(1))
         Task {
-            for await online in changes { await engine.networkChanged(online: online) }
+            for await online in changes { await deliver(online) }
         }
         self.init { online in sink.yield(online) }
     }
