@@ -14,11 +14,14 @@ public final class ConnectivityTrigger: Sendable {
     }
 
     /// Feeds `engine.networkChanged(online:)`, which drains the queue when
-    /// the network is back.
+    /// the network is back. One task delivers every change in order, so a
+    /// quick offline-then-online can't land the wrong way round.
     public convenience init(engine: SyncEngine) {
-        self.init { online in
-            Task { await engine.networkChanged(online: online) }
+        let (changes, sink) = AsyncStream.makeStream(of: Bool.self, bufferingPolicy: .bufferingNewest(1))
+        Task {
+            for await online in changes { await engine.networkChanged(online: online) }
         }
+        self.init { online in sink.yield(online) }
     }
 
     public func start() {

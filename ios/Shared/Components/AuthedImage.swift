@@ -74,6 +74,14 @@ struct AuthedImage<Content: View>: View {
                     }
             }
         }
+        .onChange(of: path) { _, new in
+            // A new image: what was shown (or failed) belongs to the old path.
+            if let cached = ImageCache.shared.image(for: new) {
+                phase = .loaded(cached.image, cached.size)
+            } else {
+                phase = .loading
+            }
+        }
         .task(id: TaskKey(path: path, loading: phase.isLoading)) {
             guard phase.isLoading else { return }
             await load()

@@ -508,6 +508,9 @@ actor BandCentral {
         liveSending = nil
         liveFailed = false
         liveReassembler = nil
+        // A drain held for live heart rate goes with the link: its waiters
+        // are let go below, and the next connect decides afresh.
+        heldDrain = nil
         snap.liveHR = false
         snap.connection = .none
         endDrain()

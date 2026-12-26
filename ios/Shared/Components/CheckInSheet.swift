@@ -551,6 +551,9 @@ final class CheckInModel {
         pending = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled, let self else { return }
+            // This task is `pending`: let it go first, or save()'s cancel
+            // would cancel this very request.
+            self.pending = nil
             _ = await self.save(self.body())
         }
     }

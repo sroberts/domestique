@@ -148,13 +148,14 @@ final class AppModel {
     /// The app came to the front: drain, look for merges, and on a phone
     /// sync the band.
     func becameActive() {
+        // The band drains to the phone whether or not a server is saved.
+        #if os(iOS)
+        if let band { Task { await band.sync(.foreground) } }
+        #endif
         guard isConfigured else { return }
         engine.kick()
         let engine = engine
         Task { await engine.followMerges() }
-        #if os(iOS)
-        if let band { Task { await band.sync(.foreground) } }
-        #endif
         if me == nil { Task { await refreshMe() } }
     }
 
