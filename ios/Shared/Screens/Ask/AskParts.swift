@@ -29,9 +29,9 @@ struct AskTurnView: View {
                 }
             }
             .contextMenu {
-                Button("Copy Answer", systemImage: "doc.on.doc") { Pasteboard.copy(turn.answer) }
+                Button("Copy Answer", systemImage: "doc.on.doc") { AskPasteboard.copy(turn.answer) }
                 Button("Copy Question and Answer", systemImage: "doc.on.clipboard") {
-                    Pasteboard.copy("\(turn.question)\n\n\(turn.answer)")
+                    AskPasteboard.copy("\(turn.question)\n\n\(turn.answer)")
                 }
             }
         }
@@ -199,7 +199,7 @@ struct AskExampleStyle: ButtonStyle {
 }
 
 /// Text onto the pasteboard, on either platform.
-private enum Pasteboard {
+private enum AskPasteboard {
     static func copy(_ text: String) {
         #if os(iOS)
         UIPasteboard.general.string = text

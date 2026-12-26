@@ -97,7 +97,7 @@ struct TrendsScreen: View {
         } else {
             LoadBlock(days: load, range: $range, ranges: Self.ranges)
             if let sleep, sleep.last != nil, !sleep.nights.isEmpty {
-                SleepBlock(sleep: sleep)
+                TrendsSleepRow(sleep: sleep)
             }
             if let trends {
                 TrendsSections(trends: trends) { await refreshTrends() }
@@ -304,7 +304,7 @@ private struct LoadBlock: View {
 }
 
 /// Two weeks of sleep, as a row that opens Sleep.
-private struct SleepBlock: View {
+private struct TrendsSleepRow: View {
     let sleep: SleepTrends
 
     var body: some View {
