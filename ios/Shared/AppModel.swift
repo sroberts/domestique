@@ -228,7 +228,11 @@ final class AppModel {
         if t.isEmpty { TokenStore.delete() } else { try TokenStore.save(t) }
         AppSettings.save(server)
         config.value = t.isEmpty ? nil : ServerConfig(base: server, token: t)
-        if serverURL != server { serverURL = server }
+        if serverURL != server {
+            serverURL = server
+            // Spotlight items name the old server's workouts and rides.
+            Task { await SpotlightIndex.clear() }
+        }
         hasToken = !t.isEmpty
         me = nil
         guard hasToken else { return }
