@@ -267,7 +267,7 @@ Structured as a design context for impeccable. Direction: **Team Car**, the insi
 | zone-1 | #7D8590 | #7D8590 | HR zone 1 |
 | zone-2 | #4F8FD9 | #2F6FB9 | HR zone 2 |
 | zone-3 | #45B07A | #2A8A57 | HR zone 3 |
-| zone-4 | #F2A33A | #C77A12 | HR zone 4 |
+| zone-4 | #F2A33A | #C67912 | HR zone 4 |
 | zone-5 | #E5484D | #C8323A | HR zone 5 |
 
 **Typography:**

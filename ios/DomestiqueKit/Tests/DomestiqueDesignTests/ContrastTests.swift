@@ -47,10 +47,7 @@ struct ContrastTests {
 
     /// Pairs DESIGN.md's committed values miss, reported rather than changed.
     /// Each is a mark always shown with its word or number beside it.
-    static let knownShortfalls: Set<String> = [
-        "light signalMark on bg", // the light theme's yellow ring and dots: 1.81:1
-        "light zone4 on bg",      // the light theme's Z4 amber: 2.99:1
-    ]
+    static let knownShortfalls: Set<String> = []
 
     @Test("Text meets 4.5:1", arguments: textPairs)
     func text(_ pair: Pair) {

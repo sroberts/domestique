@@ -21,14 +21,14 @@
   --surface: var(--op-surface, #1f2126);
   --surface-raised: var(--op-surface-raised, #272a30);
   --line: var(--op-rule, #2e3138);
-  --line-strong: var(--op-field-edge, #444852);
+  --line-strong: var(--op-field-edge, #6e7483);
   /* A floating layer (a sheet, a menu): the theme's raised surface ringed in
      its layer edge, so it stands off even where the theme draws no shadow.
      The rule is too close to the raised surface to see there; an older
      Outpost has no layer edge and gives the rule, as before. Without a
      theme, the sheet's own surface and edge. */
   --layer: var(--op-surface-raised, #1f2126);
-  --layer-edge: var(--op-layer-edge, var(--op-rule, #444852));
+  --layer-edge: var(--op-layer-edge, var(--op-rule, #6e7483));
   --text: var(--op-text, #ece8df);
   --text-muted: var(--op-text-dim, #949aa3);
   /* The one action's fill. Under a theme it is the theme's ink. */
@@ -106,16 +106,16 @@
   --surface: var(--op-surface, #ffffff);
   --surface-raised: var(--op-surface-raised, #ffffff);
   --line: var(--op-rule, #ddd8cc);
-  --line-strong: var(--op-field-edge, #c4bead);
+  --line-strong: var(--op-field-edge, #958b6c);
   --layer: var(--op-surface-raised, #ffffff);
-  --layer-edge: var(--op-layer-edge, var(--op-rule, #c4bead));
+  --layer-edge: var(--op-layer-edge, var(--op-rule, #958b6c));
   --text: var(--op-text, #1b1c1f);
   --text-muted: var(--op-text-dim, #63676e);
   --signal: var(--op-text, #e6ac00);
   --signal-press: var(--op-text-press, #cc9900);
   --signal-ink: var(--op-accent, #7f5f00);
-  --signal-mark: var(--op-accent, #e6ac00);
-  --signal-mark-data: var(--op-text, #e6ac00);
+  --signal-mark: var(--op-accent, #b18400);
+  --signal-mark-data: var(--op-text, #b18400);
   --on-signal: var(--op-bg, #1b1c1f);
   --pr: var(--op-text, #e6ac00);
   --go: #1f7a49;
@@ -139,7 +139,7 @@
   --zone-1: #7d8590;
   --zone-2: #2f6fb9;
   --zone-3: #2a8a57;
-  --zone-4: #c77a12;
+  --zone-4: #c67912;
   --zone-5: #c8323a;
   --danger: var(--op-danger, #c8323a);
   --danger-ink: var(--op-danger-ink, #c8323a);
@@ -153,8 +153,8 @@
   --sport-other: #0f7f5c;
   --grid: var(--themed-grid, #e7e2d6);
   --map-style: 'positron';
-  --rec-green: #3fae73;
-  --rec-amber: #e8892a;
+  --rec-green: #399d68;
+  --rec-amber: #d07316;
   --rec-red: #e5575d;
   --on-color: #1b1c1f;
   --on-sport: #ffffff;

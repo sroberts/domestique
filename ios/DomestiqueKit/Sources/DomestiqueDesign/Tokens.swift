@@ -68,10 +68,10 @@ public enum Palette {
     public static let surface = ColorToken("surface", 0x1F2126, 0xFFFFFF)
     public static let surfaceRaised = ColorToken("surfaceRaised", 0x272A30, 0xFFFFFF)
     public static let line = ColorToken("line", 0x2E3138, 0xDDD8CC)
-    public static let lineStrong = ColorToken("lineStrong", 0x444852, 0xC4BEAD)
+    public static let lineStrong = ColorToken("lineStrong", 0x6E7483, 0x958B6C)
     /// A sheet or menu floating over content, and its edge.
     public static let layer = ColorToken("layer", 0x1F2126, 0xFFFFFF)
-    public static let layerEdge = ColorToken("layerEdge", 0x444852, 0xC4BEAD)
+    public static let layerEdge = ColorToken("layerEdge", 0x6E7483, 0x958B6C)
     /// Bone in dark, ink in light: all primary text.
     public static let ink = ColorToken("ink", 0xECE8DF, 0x1B1C1F)
     /// Dust in dark, muted in light: labels, units, metadata.
@@ -87,7 +87,7 @@ public enum Palette {
     /// Signal as text or a thin line on the page.
     public static let signalInk = ColorToken("signalInk", 0xF2C230, 0x7F5F00)
     /// Signal as a small mark: a dot, the plate ring, the rest bar.
-    public static let signalMark = ColorToken("signalMark", 0xF2C230, 0xE6AC00)
+    public static let signalMark = ColorToken("signalMark", 0xF2C230, 0xB18400)
     public static let onSignal = ColorToken("onSignal", 0x16171A, 0x1B1C1F)
     public static let focus = ColorToken("focus", 0xF2C230, 0x8E6A00)
     /// Personal-best markers on the power curve.
@@ -114,7 +114,7 @@ public enum Palette {
     public static let zone1 = ColorToken("zone1", 0x7D8590, 0x7D8590)
     public static let zone2 = ColorToken("zone2", 0x4F8FD9, 0x2F6FB9)
     public static let zone3 = ColorToken("zone3", 0x45B07A, 0x2A8A57)
-    public static let zone4 = ColorToken("zone4", 0xF2A33A, 0xC77A12)
+    public static let zone4 = ColorToken("zone4", 0xF2A33A, 0xC67912)
     public static let zone5 = ColorToken("zone5", 0xE5484D, 0xC8323A)
 
     // Sport identity, and the ink on a solid sport block.
@@ -124,8 +124,8 @@ public enum Palette {
     public static let onSport = ColorToken("onSport", 0x16171A, 0xFFFFFF)
 
     // Recovery (and form), painted as slabs with dark ink.
-    public static let recoveryGreen = ColorToken("recoveryGreen", 0x4FC283, 0x3FAE73)
-    public static let recoveryAmber = ColorToken("recoveryAmber", 0xF0973A, 0xE8892A)
+    public static let recoveryGreen = ColorToken("recoveryGreen", 0x4FC283, 0x399D68)
+    public static let recoveryAmber = ColorToken("recoveryAmber", 0xF0973A, 0xD07316)
     public static let recoveryRed = ColorToken("recoveryRed", 0xF0656A, 0xE5575D)
     /// Ink on a recovery slab or a form tag.
     public static let onColor = ColorToken("onColor", 0x16171A, 0x1B1C1F)
