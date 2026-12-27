@@ -28,11 +28,26 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Notifications' delegate must be set before launch returns.
         DeviceServices.start(app)
         app.start()
+        startLiveActivity()
         let app = app
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
             Self.refresh(task, app: app)
         }
         return true
+    }
+
+    /// The session's Live Activity follows the session screen, and its
+    /// buttons step the session here. One left from a session that's no
+    /// longer live goes.
+    private func startLiveActivity() {
+        let activity = SessionActivityController()
+        app.observers.register(activity)
+        SessionSteps.install(app: app, activity: activity)
+        let store = app.store
+        Task {
+            let live = try? await store.activeSession()
+            await activity.endStale(live: live?.id)
+        }
     }
 
     private static func makeCentral() -> BandCentral {
