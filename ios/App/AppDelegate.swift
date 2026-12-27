@@ -26,11 +26,26 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Before launch returns, so a connection iOS restores has a central to go to.
         band?.startNow()
         app.start()
+        startLiveActivity()
         let app = app
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
             Self.refresh(task, app: app)
         }
         return true
+    }
+
+    /// The session's Live Activity follows the session screen, and its
+    /// buttons step the session here. One left from a session that's no
+    /// longer live goes.
+    private func startLiveActivity() {
+        let activity = SessionActivityController()
+        app.observers.register(activity)
+        SessionSteps.install(app: app, activity: activity)
+        let store = app.store
+        Task {
+            let live = try? await store.activeSession()
+            await activity.endStale(live: live?.id)
+        }
     }
 
     private static func makeCentral() -> BandCentral {

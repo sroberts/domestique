@@ -74,6 +74,8 @@ targets:
         excludes:
           - Info.plist
           - Widgets.entitlements
+      # The Live Activity's attributes and button intents, shared with the app.
+      - path: App/LiveActivity/SessionActivity.swift
     dependencies:
       - package: DomestiqueKit
         product: DomestiqueCore

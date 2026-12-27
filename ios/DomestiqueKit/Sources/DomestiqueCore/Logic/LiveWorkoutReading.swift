@@ -217,6 +217,7 @@ public extension LiveWorkout {
         let count = slots.filter { $0.exerciseIndex == last.exerciseIndex }.count
         return SessionLiveState(
             sessionID: session.id, title: session.session.name, exerciseName: "All sets in", setIndex: last.setIndex,
-            setCount: max(count, last.setIndex + 1), targetText: Format.setText(last.reps, last.weightKg), phase: .working, bpm: bpm)
+            setCount: max(count, last.setIndex + 1), targetText: Format.setText(last.reps, last.weightKg), phase: .working, bpm: bpm,
+            allSetsIn: true)
     }
 }

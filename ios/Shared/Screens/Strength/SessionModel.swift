@@ -77,6 +77,7 @@ final class SessionModel {
             // A rest that ran out while the screen was closed was signalled then.
             if let w, w.restOver(now: Self.clockNow()) { alerted = w.cursor.phaseStartedAt }
             status = .live
+            Self.openModels[id] = WeakSessionModel(model: self)
             publishLive()
         } catch {
             status = .missing
@@ -284,6 +285,21 @@ final class SessionModel {
     }
     #endif
 
+    // MARK: - Open sessions
+
+    /// The live models by session id, held weakly, so a Live Activity button
+    /// steps the model the session screen shows rather than a second copy.
+    private static var openModels: [String: WeakSessionModel] = [:]
+
+    /// The live model for `id`, if one is loaded (its screen is open).
+    static func loaded(_ id: String) -> SessionModel? {
+        guard let m = openModels[id]?.model, m.status == .live else {
+            openModels[id] = nil
+            return nil
+        }
+        return m
+    }
+
     // MARK: - Starting
 
     /// Starts a workout: the session is saved (and queued) before anything
@@ -294,4 +310,8 @@ final class SessionModel {
         app.engine.kick()
         return s.id
     }
+}
+
+private struct WeakSessionModel {
+    weak var model: SessionModel?
 }

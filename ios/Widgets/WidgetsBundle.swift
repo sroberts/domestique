@@ -1,40 +1,19 @@
+import DomestiqueDesign
 import SwiftUI
 import WidgetKit
 
-/// The extension's widgets. A placeholder until the readiness and plan
-/// widgets and the session Live Activity land.
+/// The extension's widgets: today's readiness and plan from the App Group
+/// snapshot, and the open session's Live Activity.
 @main
 struct WidgetsBundle: WidgetBundle {
+    init() {
+        // The extension is its own process: its fonts are registered here.
+        DomestiqueDesign.registerFonts()
+    }
+
     var body: some Widget {
-        PlaceholderWidget()
-    }
-}
-
-/// One static entry, so the extension builds and installs.
-struct PlaceholderWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "placeholder", provider: Provider()) { _ in
-            Text("Domestique")
-                .containerBackground(.background, for: .widget)
-        }
-        .configurationDisplayName("Domestique")
-        .description("Today at a glance.")
-        .supportedFamilies([.systemSmall])
-    }
-
-    struct Entry: TimelineEntry {
-        let date: Date
-    }
-
-    struct Provider: TimelineProvider {
-        func placeholder(in context: Context) -> Entry { Entry(date: .now) }
-
-        func getSnapshot(in context: Context, completion: @escaping @Sendable (Entry) -> Void) {
-            completion(Entry(date: .now))
-        }
-
-        func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<Entry>) -> Void) {
-            completion(Timeline(entries: [Entry(date: .now)], policy: .never))
-        }
+        ReadinessWidget()
+        PlanWidget()
+        SessionLiveActivity()
     }
 }

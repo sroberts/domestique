@@ -24,10 +24,12 @@ public struct SessionLiveState: Codable, Hashable, Sendable {
     public var restEndsAt: Date?
     /// Live heart rate from the band, when it's streaming.
     public var bpm: Int?
+    /// Every set is in: only Finish is left, and that stays in the app.
+    public var allSetsIn: Bool
 
     public init(
         sessionID: String, title: String, exerciseName: String, setIndex: Int, setCount: Int, targetText: String,
-        phase: Phase, restEndsAt: Date? = nil, bpm: Int? = nil
+        phase: Phase, restEndsAt: Date? = nil, bpm: Int? = nil, allSetsIn: Bool = false
     ) {
         self.sessionID = sessionID
         self.title = title
@@ -38,6 +40,15 @@ public struct SessionLiveState: Codable, Hashable, Sendable {
         self.phase = phase
         self.restEndsAt = restEndsAt
         self.bpm = bpm
+        self.allSetsIn = allSetsIn
+    }
+
+    /// The same state, live heart rate aside: what decides whether the Live
+    /// Activity needs an update now or can wait.
+    public var withoutBPM: SessionLiveState {
+        var s = self
+        s.bpm = nil
+        return s
     }
 
     /// "Set 3 of 4", for the Lock Screen and VoiceOver.
@@ -51,5 +62,22 @@ public struct SessionLiveState: Codable, Hashable, Sendable {
         case setCount = "set_count"
         case targetText = "target_text"
         case restEndsAt = "rest_ends_at"
+        case allSetsIn = "all_sets_in"
+    }
+
+    /// `all_sets_in` is optional, so a Live Activity started by an older
+    /// build still decodes.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sessionID = try c.decode(String.self, forKey: .sessionID)
+        title = try c.decode(String.self, forKey: .title)
+        exerciseName = try c.decode(String.self, forKey: .exerciseName)
+        setIndex = try c.decode(Int.self, forKey: .setIndex)
+        setCount = try c.decode(Int.self, forKey: .setCount)
+        targetText = try c.decode(String.self, forKey: .targetText)
+        phase = try c.decode(Phase.self, forKey: .phase)
+        restEndsAt = try c.decodeIfPresent(Date.self, forKey: .restEndsAt)
+        bpm = try c.decodeIfPresent(Int.self, forKey: .bpm)
+        allSetsIn = try c.decodeIfPresent(Bool.self, forKey: .allSetsIn) ?? false
     }
 }
