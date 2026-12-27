@@ -457,6 +457,7 @@ struct SummaryScreen: View {
                     Divider()
                     Button("Delete session…", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 }
+                .help("More for this session")
             }
         }
     }

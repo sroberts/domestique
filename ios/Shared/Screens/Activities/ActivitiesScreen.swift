@@ -65,6 +65,7 @@ struct ActivitiesScreen: View {
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(model.loading)
+                .help("Refresh activities")
             }
         }
         .task(id: filter) { await model.reload(app, filter: filter) }

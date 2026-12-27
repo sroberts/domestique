@@ -338,6 +338,7 @@ private struct TrendsSleepRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .rowHover()
             .accessibilityElement(children: .combine)
             .accessibilityHint("Opens Sleep.")
         }

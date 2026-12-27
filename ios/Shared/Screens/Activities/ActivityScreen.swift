@@ -97,6 +97,7 @@ struct ActivityScreen: View {
         let names = ActivityText.names(versions)
 
         heading(d)
+            .activityFileDrag(d, api: app.api, live: live)
 
         if let s = d.nameSuggestion?.text, d.view == nil {
             rename(s)

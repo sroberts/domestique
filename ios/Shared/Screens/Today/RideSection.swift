@@ -31,6 +31,7 @@ struct RideSection: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .rowHover()
                 if let check = ride.check {
                     Text(check.line).font(.smallText).foregroundStyle(.ink)
                 }
@@ -74,6 +75,7 @@ struct UpcomingRides: View {
                 ForEach(rides, id: \.date) { p in
                     Button { open(p) } label: { row(p) }
                         .buttonStyle(.plain)
+                        .rowHover()
                         .accessibilityLabel("\(p.name) on \(Format.day(Rides.dateMs(p.date))), \(p.kind == .indoor ? "indoor" : "outdoor"), \(Rides.minutesText(p.durationMin))")
                         .accessibilityHint("Opens the ride to change it.")
                         .contextMenu {

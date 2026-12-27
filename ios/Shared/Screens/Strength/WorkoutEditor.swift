@@ -396,6 +396,7 @@ struct WorkoutEditor: View {
                         Button("Delete workout…", systemImage: "trash", role: .destructive) { Task { await askDelete() } }
                     }
                 }
+                .help("More for this workout")
             }
         }
         #if os(iOS)

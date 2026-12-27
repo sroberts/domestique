@@ -127,6 +127,7 @@ private struct BestCell: View {
         if let id = point.activityID {
             NavigationLink(value: Route.activity(id: id)) { cell(day: point.at.map { Format.day($0) }) }
                 .buttonStyle(.plain)
+                .rowHover()
                 .accessibilityHint("Opens the ride.")
         } else {
             cell(day: nil)
@@ -346,6 +347,7 @@ private struct LiftsBlock: View {
                 }
             }
             .buttonStyle(.plain)
+            .rowHover()
             .padding(.top, Space.s2)
         }
     }

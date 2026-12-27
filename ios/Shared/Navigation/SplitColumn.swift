@@ -34,6 +34,7 @@ struct RouteLink<Label: View>: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .rowHover()
             .background(open ? Color.bandActive : .clear)
             .accessibilityAddTraits(open ? .isSelected : [])
         } else {

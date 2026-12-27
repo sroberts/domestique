@@ -84,6 +84,7 @@ struct WorkoutsScreen: View {
                     nav.open(.workout(id: Route.newWorkoutID))
                 }
                 .keyboardShortcut("n", modifiers: .command)
+                .help("New workout")
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { bar }

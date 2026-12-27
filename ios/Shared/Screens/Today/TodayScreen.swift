@@ -71,6 +71,10 @@ struct TodayScreen: View {
             // Back from a session: Resume, Start or the summary may have changed.
             if s == nil { Task { await refresh() } }
         }
+        .onChange(of: app.observers.endings) {
+            // A session ended in its own window (the Mac): Resume is stale.
+            Task { await refresh() }
+        }
         .sheet(item: $rideSheet) { r in
             RideSheet(r, planned: model.planned) { msg in
                 model.note = msg
@@ -101,6 +105,7 @@ struct TodayScreen: View {
         ToolbarItem(placement: .automatic) {
             Button("Refresh", systemImage: "arrow.clockwise") { Task { await refresh() } }
                 .keyboardShortcut("r", modifiers: .command)
+                .help("Refresh today")
         }
         #endif
     }
@@ -274,6 +279,7 @@ struct TodayScreen: View {
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .rowHover()
                     Rule()
                 }
             }
@@ -325,6 +331,7 @@ struct TodayScreen: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .rowHover()
         .accessibilityHint("Opens the check-in.")
     }
 

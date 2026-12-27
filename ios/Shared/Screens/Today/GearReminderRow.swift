@@ -33,6 +33,7 @@ struct GearReminderRow: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .rowHover()
                 .accessibilityLabel("\(Self.text(first)). Replace\(due.count > 1 ? ", \(due.count - 1) more due" : "")")
                 .accessibilityHint("Opens Gear.")
             }

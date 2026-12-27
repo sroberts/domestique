@@ -1,5 +1,6 @@
 import DomestiqueCore
 import Foundation
+import Observation
 
 /// Something outside the session screen that follows a live session: the
 /// Live Activity, the rest-over notification. The session screen reports to
@@ -12,9 +13,13 @@ protocol SessionObserver: Sendable {
 }
 
 /// The observers registered at launch, told in the order they registered.
-@MainActor
+/// Screens watch `endings` to refresh when a session ends somewhere they
+/// can't see, like the Mac's workout window.
+@MainActor @Observable
 final class SessionObservers {
-    private var list: [any SessionObserver] = []
+    @ObservationIgnored private var list: [any SessionObserver] = []
+    /// How many sessions have finished or been discarded since launch.
+    private(set) var endings = 0
 
     func register(_ observer: any SessionObserver) {
         list.append(observer)
@@ -25,6 +30,7 @@ final class SessionObservers {
     }
 
     func ended(_ id: String) async {
+        endings += 1
         for o in list { await o.ended(id) }
     }
 }

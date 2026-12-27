@@ -181,6 +181,7 @@ private struct TabRoot: View {
                         ToolbarItem(placement: .topBarLeading) {
                             Button("Settings", systemImage: "gearshape") { nav.open(.settings) }
                                 .keyboardShortcut(",", modifiers: .command)
+                                .help("Settings")
                         }
                     }
                 }

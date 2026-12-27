@@ -71,6 +71,7 @@ struct MergeSheet: View {
                         pickRow(o)
                     }
                     .buttonStyle(.plain)
+                    .rowHover()
                     Rule()
                 }
             }

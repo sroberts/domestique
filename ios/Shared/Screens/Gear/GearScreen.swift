@@ -337,6 +337,7 @@ struct GearScreen: View {
                 }
                 .disabled(readOnly)
                 .accessibilityHint("Adds a bike. Hold for a sensor.")
+                .help("Add a bike or a sensor")
             }
         }
     }

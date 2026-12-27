@@ -112,6 +112,7 @@ struct VitalsRow: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .rowHover()
                     .accessibilityLabel("Sleep \(Self.sleepText(s.asleepS))\(s.performance.map { ", \($0)% of need" } ?? "")")
                     .accessibilityHint("Opens Sleep.")
                 }

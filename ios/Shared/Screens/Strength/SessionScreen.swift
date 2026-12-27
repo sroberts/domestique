@@ -226,6 +226,7 @@ private struct SessionLive: View {
             }
             .keyboardShortcut(.cancelAction)
             .accessibilityHint(w.complete ? "Finish the session" : "Finish early or change the plan")
+            .help(w.complete ? "Finish the session" : "Finish early or change the plan")
         }
         ToolbarItem(placement: .principal) {
             SessionClockTitle(model: model, name: w.session.session.name, startedAt: w.session.session.startedAt)
