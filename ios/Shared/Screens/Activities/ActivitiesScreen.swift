@@ -28,14 +28,14 @@ struct ActivitiesScreen: View {
         PickerOption(.all, "All"), PickerOption(.ride, "Rides"), PickerOption(.strength, "Strength"), PickerOption(.other, "Other"),
     ]
 
-    /// A table where there's room for its columns: not in a split's list
-    /// column, where the detail takes the room.
+    /// A table where there's room for its columns. On the Mac the split's
+    /// list column is the table too, its selection driving the detail; on
+    /// iPad the list column stays a list, as a touch split expects.
     private var wide: Bool {
-        if splitList { return false }
         #if os(macOS)
         return true
         #else
-        return sizeClass == .regular
+        return !splitList && sizeClass == .regular
         #endif
     }
 
@@ -47,7 +47,10 @@ struct ActivitiesScreen: View {
     var body: some View {
         Group {
             if wide {
-                ActivitiesTable(rows: shown, model: model, actions: actions, header: { header }, empty: { emptyOrLoading }, open: open)
+                ActivitiesTable(
+                    rows: shown, model: model, actions: actions, selectionOpens: splitList,
+                    header: { header }, empty: { emptyOrLoading }, open: open
+                )
             } else {
                 list
             }

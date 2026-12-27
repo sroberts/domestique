@@ -5,15 +5,20 @@ import SwiftUI
 /// The Activities list on iPad and the Mac: one row per workout in a table
 /// that sorts by any column (newest first to start), over what has loaded.
 /// A tap or double-click opens a row; its context menu has the row actions.
+/// In the Mac's split the table is the list column, and picking a row
+/// shows it in the detail (`selectionOpens`).
 struct ActivitiesTable<Header: View, Empty: View>: View {
     let rows: [ActivityRow]
     let model: ActivitiesModel
     let actions: RowActions
+    /// Selecting one row opens it, and the open row stays selected.
+    var selectionOpens = false
     @ViewBuilder let header: () -> Header
     @ViewBuilder let empty: () -> Empty
     let open: (Route) -> Void
 
     @Environment(AppModel.self) private var app
+    @Environment(Navigator.self) private var nav
     @AppStorage("activities.filter") private var filterRaw = ActivityFilter.all.rawValue
     @State private var selection: Set<String> = []
     @State private var sortOrder = [KeyPathComparator(\ActivityRow.activity.startAt, order: .reverse)]
@@ -88,6 +93,18 @@ struct ActivitiesTable<Header: View, Empty: View>: View {
         } primaryAction: { ids in
             guard ids.count == 1, let id = ids.first, let r = rows.first(where: { $0.id == id }) else { return }
             open(RowActions.route(r))
+        }
+        .onChange(of: selection) { _, ids in
+            guard selectionOpens, ids.count == 1, let id = ids.first, let r = rows.first(where: { $0.id == id }) else { return }
+            let route = RowActions.route(r)
+            if nav.path(nav.tab).first != route { open(route) }
+        }
+        .onChange(of: nav.path(nav.tab).first, initial: true) { _, route in
+            guard selectionOpens else { return }
+            // The detail opened from elsewhere (a deep link, Spotlight): mark its row.
+            let id = route.flatMap { route in rows.first { RowActions.route($0) == route }?.id }
+            let want: Set<String> = id.map { [$0] } ?? []
+            if selection != want { selection = want }
         }
         .onKeyPress(.return) {
             guard selection.count == 1, let id = selection.first, let r = rows.first(where: { $0.id == id }) else { return .ignored }

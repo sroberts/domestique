@@ -126,12 +126,21 @@ private struct TabRoot: View {
         #endif
     }
 
+    /// The list column's width. The Mac's Activities column is the sortable
+    /// table, so it takes room for its columns.
+    private var listWidth: (min: CGFloat, ideal: CGFloat, max: CGFloat) {
+        #if os(macOS)
+        if tab == .activities { return (460, 620, 900) }
+        #endif
+        return (300, 380, 480)
+    }
+
     var body: some View {
         if splits {
             NavigationSplitView {
                 root
                     .environment(\.splitList, true)
-                    .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 480)
+                    .navigationSplitViewColumnWidth(min: listWidth.min, ideal: listWidth.ideal, max: listWidth.max)
             } detail: {
                 // The tab's stack: the row picked is the detail's root (no
                 // back button to an empty column), and links inside the
