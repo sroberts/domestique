@@ -37,13 +37,13 @@ public enum GearLogic {
 
     /// Local midnight of a YYYY-MM-DD date, as epoch ms.
     public static func dateToMs(_ d: String, calendar: Calendar = .current) -> Int64 {
-        guard case let (y, m, day)? = Rides.ymd(d), let t = calendar.date(from: DateComponents(year: y, month: m, day: day)) else { return 0 }
+        guard case let (y, m, day)? = Rides.ymd(d), let t = Calendar.gregorian(like: calendar).date(from: DateComponents(year: y, month: m, day: day)) else { return 0 }
         return Int64((t.timeIntervalSince1970 * 1000).rounded())
     }
 
     /// The local YYYY-MM-DD of an epoch ms.
     public static func msToDate(_ ms: Int64, calendar: Calendar = .current) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: Format.date(ms))
+        let c = Calendar.gregorian(like: calendar).dateComponents([.year, .month, .day], from: Format.date(ms))
         return Rides.ymdText(c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 }

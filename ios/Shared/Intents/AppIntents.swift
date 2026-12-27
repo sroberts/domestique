@@ -111,9 +111,15 @@ struct StartTodaysWorkoutIntent: AppIntent {
             DeepLinkInbox.shared.send(.session(id: live.id))
             return .result(dialog: "Back to \(live.session.name).")
         }
-        guard let plan = await app.refreshToday().data?.plan else {
+        let today = await app.refreshToday().data
+        guard let today, let plan = today.plan else {
             DeepLinkInbox.shared.send(.today)
             return .result(dialog: "No workout planned for today.")
+        }
+        // Done already, as Today shows it: its summary, not a second session.
+        if let done = TodayModel.done(today, date: localDate()) {
+            DeepLinkInbox.shared.send(.summary(id: done.id))
+            return .result(dialog: "\(plan.name) is done for today.")
         }
         return .result(dialog: await StartWorkoutIntent.begin(plan, app: app))
     }

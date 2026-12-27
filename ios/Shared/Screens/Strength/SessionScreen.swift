@@ -16,6 +16,8 @@ struct SessionScreen: View {
     @Environment(\.dismissWindow) private var dismissWindow
     #endif
     @State private var model: SessionModel?
+    /// The session the summary shows, once a merge has made this one another.
+    @State private var summaryID: String?
 
     var body: some View {
         content
@@ -62,7 +64,9 @@ struct SessionScreen: View {
         case .live:
             if let model { SessionLive(model: model, close: close) }
         case .finished:
-            SummaryScreen(id: id)
+            // Merged into another session from here, it shows that one.
+            SummaryScreen(id: summaryID ?? id) { summaryID = $0 }
+                .id(summaryID ?? id)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done", action: close)

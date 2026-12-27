@@ -83,6 +83,7 @@ public enum DeviceNotices {
         guard hm.count == 2, d.count == 3, let h = Int(hm[0]), let m = Int(hm[1]), (0..<24).contains(h), (0..<60).contains(m),
               let y = Int(d[0]), let mo = Int(d[1]), let day = Int(d[2])
         else { return nil }
+        let calendar = Calendar.gregorian(like: calendar)
         guard let at = calendar.date(from: DateComponents(year: y, month: mo, day: day, hour: h, minute: m)) else { return nil }
         return h < 12 ? calendar.date(byAdding: .day, value: 1, to: at) : at
     }

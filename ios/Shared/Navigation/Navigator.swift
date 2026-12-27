@@ -80,6 +80,22 @@ final class Navigator {
         }
     }
 
+    /// Takes `route`, and anything above it, off whatever stack shows it:
+    /// a deleted thing's screen closes, a split's detail column included,
+    /// where it's the root and `dismiss` can't. False if no stack did.
+    @discardableResult
+    func remove(_ route: Route) -> Bool {
+        var found = false
+        for tab in AppTab.allCases {
+            var p = path(tab)
+            guard let i = p.lastIndex(of: route) else { continue }
+            p.removeSubrange(i...)
+            setPath(p, for: tab)
+            found = true
+        }
+        return found
+    }
+
     /// There's a screen to go back to on the tab showing.
     var canGoBack: Bool { !path(tab).isEmpty }
 

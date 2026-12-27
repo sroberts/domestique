@@ -9,6 +9,7 @@ import SwiftUI
 struct WorkoutsScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var nav
+    @Environment(\.splitList) private var splitList
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -75,6 +76,13 @@ struct WorkoutsScreen: View {
         .searchable(text: $search, prompt: "Workouts and lifts")
         .refreshable { await load() }
         .onAppear {
+            if let flash = WorkoutsFlash.take() { status = flash }
+            Task { await load() }
+        }
+        .onChange(of: nav.path(.workouts).first) {
+            // In a split this list stays on screen while the editor beside
+            // it saves or deletes, so it never appears again to reload.
+            guard splitList else { return }
             if let flash = WorkoutsFlash.take() { status = flash }
             Task { await load() }
         }

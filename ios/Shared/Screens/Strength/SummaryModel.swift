@@ -181,16 +181,29 @@ final class SummaryModel {
             x.reps = min(100, max(0, x.reps + dir))
         }
         x.updatedAt = Int64(Date().timeIntervalSince1970 * 1000)
-        do {
-            try await app.store.saveSet(x)
-        } catch {
-            return
-        }
-        app.engine.kick()
+        // Shown before the save, so a tap that lands while this one saves
+        // steps from it, and a poll meanwhile lays it over the server's copy.
+        let old = s.sets[i]
+        let oldLocal = localSets.first { $0.id == x.id }
         if let j = localSets.firstIndex(where: { $0.id == x.id }) { localSets[j] = x } else { localSets.append(x) }
         s.sets[i] = x
         Self.recompute(&s)
         summary = s
+        do {
+            try await app.store.saveSet(x)
+        } catch {
+            // Not kept: back as it was, unless a later step changed it since.
+            if var cur = summary, let k = cur.sets.firstIndex(where: { $0.id == setID }), cur.sets[k] == x {
+                cur.sets[k] = old
+                Self.recompute(&cur)
+                summary = cur
+            }
+            if let j = localSets.firstIndex(where: { $0.id == setID }), localSets[j] == x {
+                if let oldLocal { localSets[j] = oldLocal } else { localSets.remove(at: j) }
+            }
+            return
+        }
+        app.engine.kick()
         await countWaiting(app.store)
     }
 

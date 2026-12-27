@@ -111,6 +111,6 @@ public struct WidgetContent: Hashable, Sendable {
     private static func date(_ ymd: String, calendar: Calendar) -> Date? {
         let p = ymd.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3 else { return nil }
-        return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12))
+        return Calendar.gregorian(like: calendar).date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12))
     }
 }

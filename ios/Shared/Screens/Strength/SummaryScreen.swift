@@ -7,6 +7,9 @@ import SwiftUI
 /// session hasn't synced or there's no connection. (S3c)
 struct SummaryScreen: View {
     let id: String
+    /// Where no stack holds this summary (the session screen's, once the
+    /// session finishes): shows `id`'s replacement instead, after a merge.
+    var replaced: ((String) -> Void)?
 
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var nav
@@ -21,8 +24,9 @@ struct SummaryScreen: View {
     @State private var confirmDiscard = false
     @State private var discarding = false
 
-    init(id: String) {
+    init(id: String, replaced: ((String) -> Void)? = nil) {
         self.id = id
+        self.replaced = replaced
         _model = State(initialValue: SummaryModel(id: id))
     }
 
@@ -43,14 +47,14 @@ struct SummaryScreen: View {
             .task { await poll() }
             .refreshable { await model.load(app) }
             .onChange(of: model.mergedInto) { _, into in
-                if let into { nav.replace(.summary(id: id), with: .summary(id: into)) }
+                if let into { show(into) }
             }
             .sheet(item: $merge) { choice in
                 MergeSheet(sessionID: id, sameDay: model.summary?.sameDay ?? [], suggested: choice.suggested) { kept in
                     if kept == id {
                         await model.load(app)
                     } else {
-                        nav.replace(.summary(id: id), with: .summary(id: kept))
+                        show(kept)
                     }
                 }
             }
@@ -475,6 +479,11 @@ struct SummaryScreen: View {
         }
     }
 
+    /// This session became `next`: its summary takes this one's place.
+    private func show(_ next: String) {
+        if !nav.replace(.summary(id: id), with: .summary(id: next)) { replaced?(next) }
+    }
+
     private func discard() async {
         guard !discarding else { return }
         discarding = true
@@ -497,23 +506,14 @@ private extension Font {
 
 private extension Navigator {
     /// Swaps `route` for `next` wherever a stack shows it, so Back skips a
-    /// session that has become another.
-    func replace(_ route: Route, with next: Route) {
-        for tab in AppTab.allCases {
-            var p = path(tab)
-            guard let i = p.lastIndex(of: route) else { continue }
-            p[i] = next
-            setPath(p, for: tab)
-        }
-    }
-
-    /// Takes `route` off whatever stack shows it. False if none did.
-    func remove(_ route: Route) -> Bool {
+    /// session that has become another. False if no stack did.
+    @discardableResult
+    func replace(_ route: Route, with next: Route) -> Bool {
         var found = false
         for tab in AppTab.allCases {
             var p = path(tab)
             guard let i = p.lastIndex(of: route) else { continue }
-            p.removeSubrange(i...)
+            p[i] = next
             setPath(p, for: tab)
             found = true
         }

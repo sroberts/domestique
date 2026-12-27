@@ -73,7 +73,7 @@ public enum Rides {
     /// Noon on a YYYY-MM-DD, for formatting it as a day.
     public static func dateMs(_ date: String, calendar: Calendar = .current) -> Int64 {
         guard case let (y, m, d)? = ymd(date),
-              let t = calendar.date(from: DateComponents(year: y, month: m, day: d, hour: 12))
+              let t = Calendar.gregorian(like: calendar).date(from: DateComponents(year: y, month: m, day: d, hour: 12))
         else { return 0 }
         return Int64((t.timeIntervalSince1970 * 1000).rounded())
     }

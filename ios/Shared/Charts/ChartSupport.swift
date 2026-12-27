@@ -31,7 +31,7 @@ enum ChartFormat {
     static func date(_ ymd: String) -> Date {
         let parts = ymd.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return .distantPast }
-        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) ?? .distantPast
+        return Calendar.gregorian().date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) ?? .distantPast
     }
 
     /// "+5", "0", "-12": form always carries its sign.
@@ -468,7 +468,7 @@ enum PreviewData {
     /// A date string `n` days before today, "YYYY-MM-DD".
     static func ymd(daysAgo n: Int) -> String {
         let d = Calendar.current.date(byAdding: .day, value: -n, to: .now) ?? .now
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
+        let c = Calendar.gregorian().dateComponents([.year, .month, .day], from: d)
         return String(format: "%04d-%02d-%02d", c.year ?? 2026, c.month ?? 1, c.day ?? 1)
     }
 }

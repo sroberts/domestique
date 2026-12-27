@@ -117,7 +117,8 @@ enum ExportRange {
         }
     }
 
-    static func dates(_ kind: Kind, now: Date = .now, calendar: Calendar = .current) -> (from: Date, to: Date) {
+    static func dates(_ kind: Kind, now: Date = .now, calendar base: Calendar = .current) -> (from: Date, to: Date) {
+        let calendar = Calendar.gregorian(like: base)
         let y = calendar.component(.year, from: now)
         let today = calendar.startOfDay(for: now)
         func day(_ y: Int, _ m: Int, _ d: Int) -> Date {

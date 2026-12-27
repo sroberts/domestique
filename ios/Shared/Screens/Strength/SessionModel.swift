@@ -127,6 +127,26 @@ final class SessionModel {
         if (w?.sets.count ?? 0) > before { setsLogged &+= 1 }
     }
 
+    /// Logs a set lifted without Start set being tapped (the Lock Screen's
+    /// Set done): it's taken to have started when the athlete was free to
+    /// lift, as rest ran out (or when the rest began, if Set done came
+    /// sooner), so it isn't logged as a zero-length tap that never counts.
+    func logLifted() async {
+        chime.prepare()
+        let before = w?.sets.count ?? 0
+        await act { w, now in
+            let c = w.cursor
+            let restEnd = c.phase == .rest ? c.phaseStartedAt + Int64(c.restS) * 1000 : c.phaseStartedAt
+            let began = restEnd < now ? restEnd : min(c.phaseStartedAt, now)
+            let started = w.startSet(now: began)
+            guard !started.isEmpty else { return started }
+            // The start is a cursor write; finishing writes at least as much.
+            let finished = w.finishSet(now: now)
+            return finished.isEmpty ? started : finished
+        }
+        if (w?.sets.count ?? 0) > before { setsLogged &+= 1 }
+    }
+
     func adjustLast(_ field: LiveWorkout.Field, by delta: Double) async {
         await act { w, now in w.adjustLast(field, by: delta, now: now) }
     }

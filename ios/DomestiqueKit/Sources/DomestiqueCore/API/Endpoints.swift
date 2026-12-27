@@ -33,9 +33,24 @@ public enum ExportFiles: String, Sendable, CaseIterable {
     case generated, originals
 }
 
+extension Calendar {
+    /// The Gregorian calendar in `calendar`'s time zone. Dates on the wire
+    /// ("YYYY-MM-DD") are Gregorian whatever calendar the device is set to:
+    /// on a Buddhist or Japanese one, the year would otherwise be 2569 or 8.
+    public static func gregorian(like calendar: Calendar = .current) -> Calendar {
+        if calendar.identifier == .gregorian { return calendar }
+        var g = Calendar(identifier: .gregorian)
+        g.timeZone = calendar.timeZone
+        g.locale = calendar.locale
+        g.firstWeekday = calendar.firstWeekday
+        g.minimumDaysInFirstWeek = calendar.minimumDaysInFirstWeek
+        return g
+    }
+}
+
 /// The local calendar date, "YYYY-MM-DD", as api.ts's localDate.
 public func localDate(_ date: Date = Date(), calendar: Calendar = .current) -> String {
-    let c = calendar.dateComponents([.year, .month, .day], from: date)
+    let c = Calendar.gregorian(like: calendar).dateComponents([.year, .month, .day], from: date)
     return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
 }
 

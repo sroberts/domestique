@@ -95,7 +95,9 @@ struct ThresholdsSection: View {
                         .focused($focus, equals: field)
                         .frame(minWidth: 64, maxWidth: typeSize.isAccessibilitySize ? .infinity : 140, alignment: .trailing)
                         .onChange(of: text.wrappedValue) { _, v in
-                            let digits = String(v.filter(\.isNumber).prefix(3))
+                            // ASCII only: Int() reads no other digits, and an unreadable
+                            // value saves as 0, which clears the override.
+                            let digits = String(v.filter { $0.isASCII && $0.isNumber }.prefix(3))
                             if digits != v { text.wrappedValue = digits }
                         }
                         .accessibilityLabel(title)

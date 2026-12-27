@@ -92,7 +92,7 @@ struct BedtimeCard: View {
     /// A clock time on the evening's date, or the morning after for `nextDay`.
     private static func on(_ date: String, _ t: String, nextDay: Bool) -> Date {
         let (h, m) = hm(t)
-        let cal = Calendar.current
+        let cal = Calendar.gregorian()
         let eve = Date(timeIntervalSince1970: Double(Rides.dateMs(date)) / 1000)
         var c = cal.dateComponents([.year, .month, .day], from: eve)
         c.day = (c.day ?? 0) + (nextDay ? 1 : 0)

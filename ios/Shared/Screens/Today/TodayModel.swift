@@ -48,7 +48,13 @@ final class TodayModel {
     /// Today's planned session, already finished: done, or ended early with
     /// something lifted. One where nothing counted is left to discard.
     var doneToday: Session? {
-        guard let plan, let today else { return nil }
+        guard let today else { return nil }
+        return Self.done(today, date: date)
+    }
+
+    /// `today`'s planned session, if it was finished on `date`.
+    static func done(_ today: Today, date: String) -> Session? {
+        guard let plan = today.plan else { return nil }
         return today.recent.first { r in
             r.templateID == plan.id && r.finishedAt != nil && !WorkoutPlan.emptySession(r.progress)
                 && localDate(Date(timeIntervalSince1970: Double(r.startedAt) / 1000)) == date

@@ -34,9 +34,9 @@ enum SessionSteps {
             case .active:
                 await model.finishSet()
             case .ready, .rest:
-                // Lifted without tapping Start set: the set is started and logged now.
-                await model.startSet()
-                await model.finishSet()
+                // Lifted without tapping Start set: logged with the time it
+                // most likely took, not as a zero-length tap.
+                await model.logLifted()
             case .last:
                 break
             }

@@ -70,7 +70,15 @@ struct ActivitiesScreen: View {
         }
         .task(id: filter) { await model.reload(app, filter: filter) }
         .refreshable { await model.reload(app, filter: filter) }
-        .modifier(RowActionsHost(actions: actions, app: app, removed: model.remove))
+        .modifier(RowActionsHost(actions: actions, app: app, removed: removed))
+    }
+
+    /// A discarded row goes from the list, and its screen closes if it's
+    /// open (the Mac's and iPad's detail column).
+    private func removed(_ id: String) {
+        if let r = model.rows.first(where: { $0.id == id }) { nav.remove(RowActions.route(r)) }
+        nav.remove(.activity(id: id))
+        model.remove(id)
     }
 
     /// Pushes a row; in a split, it becomes the detail column's stack.

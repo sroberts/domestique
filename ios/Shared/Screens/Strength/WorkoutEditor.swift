@@ -672,7 +672,8 @@ struct WorkoutEditor: View {
         Task { _ = await app.load(Endpoints.templates()) }
         WorkoutsFlash.message = "Deleted \(deleteName)."
         initial = draft.snapshot
-        dismiss()
+        // In a split the editor is the detail's root, which dismiss can't close.
+        if inSheet || !nav.remove(.workout(id: id)) { dismiss() }
     }
 }
 
