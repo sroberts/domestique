@@ -10,7 +10,9 @@ struct DomestiqueMacApp: App {
 
     init() {
         DomestiqueDesign.registerFonts()
-        _app = State(initialValue: AppModel())
+        let app = AppModel()
+        DeviceServices.start(app)
+        _app = State(initialValue: app)
     }
 
     var body: some Scene {

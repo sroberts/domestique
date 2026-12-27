@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Before launch returns, so a connection iOS restores has a central to go to.
         band?.startNow()
+        // Notifications' delegate must be set before launch returns.
+        DeviceServices.start(app)
         app.start()
         let app = app
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in

@@ -196,7 +196,10 @@ final class AppModel {
     /// Loads today's Today and hands a fresh one to the widgets.
     func refreshToday() async -> Loaded<Today> {
         let loaded = await load(Endpoints.today(date: localDate()))
-        if let today = loaded.data, loaded.stale == nil { publishWidgets(today) }
+        if let today = loaded.data, loaded.stale == nil {
+            publishWidgets(today)
+            DeviceServices.todayLoaded(today, app: self)
+        }
         return loaded
     }
 

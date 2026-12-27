@@ -57,6 +57,7 @@ struct MainTabs: View {
         }
         #endif
         .onOpenURL { nav.open(url: $0) }
+        .receivesDeepLinks(nav)
         #if DEBUG
         // DOMESTIQUE_DEBUG_OPEN=domestique://… opens a link at launch, for
         // a headless simulator, where `simctl openurl` waits on a prompt.

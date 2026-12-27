@@ -93,7 +93,9 @@ struct SettingsPaneSections: View {
         case .training:
             ThresholdsSection(model: model)
             WakeTimesSection(model: model)
-        case .notifications: NotificationsSection(model: model)
+        case .notifications:
+            DeviceNotificationsSection()
+            NotificationsSection(model: model)
         case .connections: ConnectionsSection(model: model)
         case .data:
             ImportSection(model: model)
