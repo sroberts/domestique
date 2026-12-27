@@ -3,9 +3,11 @@
 The iPhone app that replaces the Whoop app (spec.md, iPhone App). It is called
 Domestique, like the service. It keeps the Whoop band connected, drains its
 history, and uploads the frames to Domestique, which decodes them. Its screens
-are the PWA. The wire format and sync steps are in [docs/band.md](band.md);
+are native SwiftUI, shared with the iPad and Mac apps (spec.md, Native Apps).
+This doc is the band side: the wire format and sync steps are in [docs/band.md](band.md);
 this is the app around them. How to build it is in
-[ios/README.md](../ios/README.md). Nothing has run over real Bluetooth yet.
+[ios/README.md](../ios/README.md), along with the screens, widgets and Mac
+app. Nothing has run over real Bluetooth yet.
 
 ## Scope
 
@@ -13,11 +15,11 @@ this is the app around them. How to build it is in
 
 - Pair one band, 4.0 or 5.0
 - Keep it connected, drain its history in the background and upload it
-- The PWA, full screen, in a web view
-- A band plate over the PWA and a Band sheet
+- Native screens for everything the PWA does, offline first
+- A band plate on Today and a Band sheet
+- Live heart rate in the strength logger and its Live Activity (4.0)
 
-**Not built yet:** live heart rate to the PWA during a strength session,
-battery and on-wrist in the Band sheet (there's no sourced layout for either),
+**Not built yet:** battery and on-wrist in the Band sheet (there's no sourced layout for either),
 and the 5.0's no-history warning.
 
 **Later:** a buzz when a rest ends, a smart alarm, battery and wrist events in
@@ -25,12 +27,15 @@ Domestique, more than one band paired at once.
 
 **Never:** firmware updates, any command not on the allowlist (see Safety),
 and computing metrics on the phone. Numbers come from Domestique, so the app
-and the PWA in Safari never disagree.
+and the PWA in Safari never disagree. (The logger's plan steps, such as the
+next weight, are the same pure functions the PWA runs, ported to Swift.)
 
 ## Shape
 
-The app is `Domestique` (`net.domestique.app`), iPhone only, iOS 18 and later,
-SwiftUI, with no third-party dependencies. XcodeGen generates
+The app is `Domestique` (`net.domestique.app`), iPhone and iPad, iOS 18 and
+later, SwiftUI, with no third-party dependencies. The band code is
+iPhone-only: iPad builds it but never starts Bluetooth, and the Mac app leaves
+it out. XcodeGen generates
 `ios/Domestique.xcodeproj` from `ios/project.yml`; the project isn't checked
 in. The app targets iOS 18 so `assumeIsolated` works on a dispatch-queue
 executor without an unchecked cast. The `BandKit` package stays at iOS 17 and
@@ -41,9 +46,11 @@ macOS 14.
 | `BandKit/Sources/BandKit` | Frames, reassembly, the sync state machine, upload bodies, the command allowlist |
 | `BandKit/Sources/BandSync` | The phone's side of a sync: `FrameStore`, `UploadPlan` and `Uploader`, `SyncDriver`, `Backoff` |
 | `App/Band` | `BandCentral`: CoreBluetooth scan, connect, restore, subscribe and write, feeding `SyncDriver` |
-| `App/Views` | The web view, the band plate, the Band sheet, Pairing |
-| `App/Settings` | Server address and token; the token in the Keychain |
-| `Config/`, `Scripts/` | xcconfig files, and the script that writes the app-bound domains into Info.plist |
+| `BandKit/Sources/BandKit/Realtime.swift` | Live heart rate: the toggle and the `0x28` packet |
+| `App/Views` | The band plate, the Band sheet, Pairing |
+| `Shared/Settings` | Server address and token; the token in the Keychain |
+| `Shared/`, `DomestiqueKit/` | Every other screen, the API client, offline store and sync (ios/README.md) |
+| `Config/` | xcconfig files |
 
 Neither package target uses CoreBluetooth or UIKit, so `make ios-test` runs
 them on a Mac. `SyncDriver` is the one place save-before-ack is enforced, and
@@ -61,9 +68,8 @@ its tests drive it with made-up notifications.
    identifier; there's no other pairing step. With nothing found: "No band
    found. Check it's charged and not connected to the Whoop app."
 
-The web view then opens the PWA, and the athlete signs in to Outpost there
-once. Its cookies stay in the web view's persistent store. The token is only
-for uploads, and the web view never sees it.
+The same token signs every `/v1` call the screens make, and the band's
+uploads. There is no Outpost sign-in in the app.
 
 ## Connection
 
@@ -88,7 +94,7 @@ for uploads, and the web view never sees it.
 - On a background wake only if the last drain began more than 30 minutes ago
 
 **Staying connected all day** is the default: it makes the background
-relaunch reliable, and live heart rate immediate once it's built. Battery is
+relaunch reliable, and live heart rate immediate. Battery is
 measured in the side-by-side against the Whoop app on the 5.0. If the band
 loses more than a day of battery life a week, change to connect-to-drain.
 Whether drains keep data fresh enough is measured there too. If the newest
@@ -113,43 +119,23 @@ each drain so the pending connection wakes the app again.
 - Sent batches are deleted 7 days after their `200`. Pending batches are never
   deleted
 
-## The web view
+## Live heart rate
 
-- Loads the server's address. A link the athlete taps to another host opens
-  in Safari, and so do links that ask for a new window
-- Same look as the installed PWA: no browser chrome, safe areas respected, no
-  back and forward swipes. The PWA marks the shell with
-  `data-shell="ios"`, and pads its header's trailing edge so the band plate
-  doesn't cover its controls
-- Downloads, such as the export menu's, go to the share sheet
-- **Offline:** WKWebView runs the PWA's service worker only on the app's
-  app-bound domains. They come from `DOMESTIQUE_HOST` and `OUTPOST_HOST` in the
-  git-ignored `ios/Local.xcconfig`, and `Scripts/app-bound-domains.sh` writes
-  them into Info.plist. With no hosts set, the app is online only. On a listed
-  server the web view keeps to listed hosts (WebKit's rule), so a sign-in
-  through an unlisted host names the host to add
-
-**Bridge (not built).** Live heart rate needs a script message handler,
-accepted only from the main frame at the configured server's origin:
-
-| From the PWA | Does |
-|---|---|
-| `{"op": "status"}` | Sends a `status` event back |
-| `{"op": "live", "on": true}` | Starts live heart rate (`TOGGLE_REALTIME_HR`, `0x03`, payload `01`); `false` stops it |
-| `{"op": "sheet"}` | Opens the Band sheet |
-
-| To the PWA (`band` CustomEvent on `window`) | Carries |
-|---|---|
-| `{"type": "hr", "bpm": 142, "t": 1800000000000}` | Live heart rate, once a second, phone time in ms. Off the wrist: no event |
-| `{"type": "status", ...}` | The Band sheet's facts |
-
-Live heart rate would stop on its own when the PWA hides, the session ends, or
-no `live` message has come for 10 minutes. On the PWA side: a heart rate
-number on the strength screen while a set runs, shown only inside the app.
+- While the strength logger is open, the app asks for live heart rate
+  (`TOGGLE_REALTIME_HR`, `0x03`, payload `01`) and turns it off (`00`) when
+  the logger closes. The band answers with `0x28` packets on the data
+  characteristic; the bpm is one byte of the payload (docs/band.md, Live
+  heart rate). Off the wrist: no reading
+- Confirmed for the 4.0 layout only. The 5.0's stays off until its layout is
+  sourced
+- A drain waits while live heart rate is wanted. **Sync now** turns it off,
+  drains, and turns it back on
+- The logger shows the number beside the set, and the session's Live Activity
+  carries it, updated at most every 10 seconds when nothing else changes
 
 ## Band plate and Band sheet
 
-The band plate is a 44 pt glyph over the PWA with no label, per DESIGN.md (no
+The band plate is a 44 pt glyph in Today's toolbar with no label, per DESIGN.md (no
 pills, and chrome never wears a data colour). Its full status is in VoiceOver
 and the large-content viewer. Tapping it opens the Band sheet, which pushes
 the Server screen.
@@ -183,13 +169,13 @@ saved still upload after a band is forgotten.
   else, including high-frequency sync, reboot, power cycle, ship mode, DFU and
   firmware loads, can't be built. A command joins the list only with a test
 - No debug screen sends raw bytes
-- The token never appears in logs or the web view
+- The token never appears in logs
 
 ## Privacy and the public repo
 
 - Nothing leaves the phone but uploads to the configured server
 - No analytics, no crash reporter
-- The development team ID, the hosts and any fork's own bundle ID live in
+- The development team ID and any fork's own bundle ID live in
   `ios/Local.xcconfig`, which is git-ignored (`Local.xcconfig.example` shows
   the keys); `Config/App.xcconfig` includes it last
 - No captures from a real band in the repo. Tests use made-up frames
@@ -202,8 +188,10 @@ saved still upload after a band is forgotten.
   `SyncDriver` (save before ack, a failed save never acks, split
   notifications, disconnect, stall), `Backoff` and the service UUIDs
 - **Simulator:** `make ios-build` and `make ios-run`. The simulator has no
-  Bluetooth, so it checks the web view, the Keychain and the native screens
-- **CI:** a macOS `ios` job runs `make ios-test` and `make ios-build`
+  Bluetooth, so it checks the Keychain and the screens; the band plate shows
+  its no-Bluetooth state
+- **CI:** a macOS `ios` job runs `make ios-test`, `make ios-build` and
+  `make mac-build`
 - **On the band**, before calling v1 done:
   - Pairing, connecting and an overnight drain from the 4.0, with heart rate
     in Domestique the next morning matching Whoop's within a beat or two
@@ -212,8 +200,8 @@ saved still upload after a band is forgotten.
   - Tailscale off for a day: batches wait, then upload with a real token
     through Outpost
   - App killed mid-drain: no gap in the night
-  - Outpost sign-in inside the web view (passkeys or an outside identity
-    provider may refuse an embedded web view), and offline on a listed host
+  - Live heart rate during a strength session, against the band's own
+    reading, and Sync now in the middle of one
 
 ## Distribution
 
@@ -223,12 +211,14 @@ Xcode (`make ios-open`).
 
 ## Build order
 
-1. Project and Settings: server, token, and the web view showing the PWA (done)
+1. Project and Settings: server and token (done); native screens replaced the
+   first build's web view (done)
 2. `BandCentral` and `FrameStore`: pair, drain, save, acknowledge; the Band
    sheet (done, not tried on a band)
 3. Uploads, retries, retention (done, not tried on a band)
 4. Background: restoration, background app refresh (done), the overnight tests
-5. Live heart rate: the bridge, then the PWA's heart rate number
+5. Live heart rate in the native logger and the Live Activity (done for the
+   4.0, not tried on a band)
 6. The 5.0: pairing, capture, and the no-history warning
 
 ## Open
