@@ -13,8 +13,8 @@ struct LoadChart: View {
 
     @State private var hover: Int?
     @State private var width: CGFloat = 0
-    @ScaledMetric(relativeTo: .caption) private var leadWidth: CGFloat = 28
-    @ScaledMetric(relativeTo: .caption) private var trailWidth: CGFloat = 72
+    @CappedMetric private var leadWidth: CGFloat = 28
+    @CappedMetric private var trailWidth: CGFloat = 72
 
     private let fitnessHeight: CGFloat = 180
     private let formHeight: CGFloat = 96
@@ -32,7 +32,7 @@ struct LoadChart: View {
     ]
 
     private var dates: [Date] { days.map { ChartFormat.date($0.date) } }
-    private var top: Double { PlotMath.niceMax(max(10, days.map { max($0.ctl, $0.atl) }.max() ?? 0)) }
+    private var top: Double { DomestiqueCore.Chart.niceMax(max(10, days.map { max($0.ctl, $0.atl) }.max() ?? 0)) }
     private var tsbLo: Double { min(-35, ((days.map(\.tsb).min() ?? 0) / 10).rounded(.down) * 10) }
     private var tsbHi: Double { max(25, ((days.map(\.tsb).max() ?? 0) / 10).rounded(.up) * 10) }
     private var selected: Int { hover ?? days.count - 1 }
@@ -110,7 +110,7 @@ struct LoadChart: View {
             let moved = last.ctl + away
             return moved < 6 * unit || moved > top - 6 * unit ? last.ctl - away : moved
         }()
-        let ticks = PlotMath.ticks(0, top, count: 4)
+        let ticks = DomestiqueCore.Chart.ticks(0, top, count: 4)
 
         return Chart {
             RuleMark(y: .value("Zero", 0))
@@ -244,7 +244,7 @@ struct LoadChart: View {
             hover.map { dates[$0] }
         } set: { date in
             let xs = dates.map(\.timeIntervalSinceReferenceDate)
-            hover = date.map { PlotMath.nearest(xs, $0.timeIntervalSinceReferenceDate) }
+            hover = date.map { DomestiqueCore.Chart.nearest(xs, $0.timeIntervalSinceReferenceDate) }
         }
     }
 

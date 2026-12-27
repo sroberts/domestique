@@ -108,7 +108,7 @@ public extension View {
         modifier(DataLabel(style: Color.inkMuted))
     }
 
-    /// The label style in another ink: `.foreground` on a painted slab.
+    /// The label style in another ink, such as `RecoveryBand.ink(on:)` on a slab.
     func dataLabel<S: ShapeStyle>(_ style: S) -> some View {
         modifier(DataLabel(style: style))
     }

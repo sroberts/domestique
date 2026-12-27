@@ -164,7 +164,7 @@ struct MergeSheet: View {
 
     private static func message(_ error: any Error) -> String {
         if case .http(_, let message, _) = error as? APIError, !message.isEmpty { return message }
-        return "Couldn't reach the Mac Mini. Try again when you're connected."
+        return "Couldn't reach the server. Try again when you're connected."
     }
 
     private func loadPreview() async {
@@ -187,7 +187,7 @@ struct MergeSheet: View {
         defer { merging = false }
         await app.engine.flush()
         if (try? await app.store.pendingFor([sessionID, other.id])) != false {
-            error = "Some sets are still syncing to the Mac Mini. Try again in a moment."
+            error = "Some sets are still syncing to the server. Try again in a moment."
             return
         }
         do {

@@ -142,8 +142,15 @@ struct SectionHead<Trailing: View>: View {
         self.trailing = trailing()
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Side by side; at accessibility sizes the trailing control goes under
+    /// the title, which a narrow column would otherwise break mid-word.
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s3))
+        layout {
             Text(title)
                 .font(level == .title ? .screenTitle : .lead)
                 .foregroundStyle(.ink)

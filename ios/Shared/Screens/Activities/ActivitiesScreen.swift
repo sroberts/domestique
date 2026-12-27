@@ -16,6 +16,7 @@ struct ActivitiesScreen: View {
     @State private var model = ActivitiesModel()
     @State private var actions = RowActions()
     @State private var search = ""
+    @Environment(\.splitList) private var splitList
 
     private var filter: ActivityFilter { ActivityFilter(rawValue: filterRaw) ?? .all }
 
@@ -27,12 +28,14 @@ struct ActivitiesScreen: View {
         PickerOption(.all, "All"), PickerOption(.ride, "Rides"), PickerOption(.strength, "Strength"), PickerOption(.other, "Other"),
     ]
 
-    /// A table where there's room for its columns.
+    /// A table where there's room for its columns: not in a split's list
+    /// column, where the detail takes the room.
     private var wide: Bool {
+        if splitList { return false }
         #if os(macOS)
-        true
+        return true
         #else
-        sizeClass == .regular
+        return sizeClass == .regular
         #endif
     }
 
@@ -66,8 +69,9 @@ struct ActivitiesScreen: View {
         .modifier(RowActionsHost(actions: actions, app: app, removed: model.remove))
     }
 
+    /// Pushes a row; in a split, it becomes the detail column's stack.
     private func open(_ route: Route) {
-        nav.setPath(nav.path(nav.tab) + [route], for: nav.tab)
+        nav.setPath(splitList ? [route] : nav.path(nav.tab) + [route], for: nav.tab)
     }
 
     // MARK: Above the rows
@@ -108,7 +112,7 @@ struct ActivitiesScreen: View {
                     Button("Open Settings") { nav.open(.settings) }.buttonStyle(.standard)
                 }
             } else if model.failed {
-                EmptyState("No connection", message: "Domestique can't reach the Mac Mini, and nothing is saved on this device yet.") {
+                EmptyState("No connection", message: "Domestique can't reach the server, and nothing is saved on this device yet.") {
                     Button("Try again") { Task { await model.reload(app, filter: filter) } }.buttonStyle(.standard)
                 }
             } else if filter == .all {
@@ -141,7 +145,7 @@ struct ActivitiesScreen: View {
             ForEach(ActivitiesModel.weeks(shown)) { week in
                 Section {
                     ForEach(week.rows) { r in
-                        NavigationLink(value: RowActions.route(r)) {
+                        RouteLink(RowActions.route(r)) {
                             ActivityRowView(r)
                         }
                         .listRowBackground(Color.bg)

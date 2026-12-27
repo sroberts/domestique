@@ -37,7 +37,7 @@ struct ActivityScreen: View {
                 } else if model.failed {
                     EmptyState(
                         "Activity not available",
-                        message: "It isn't on the Mac Mini, or there's no connection and it hasn't been opened on this device before."
+                        message: "It isn't on the server, or there's no connection and it hasn't been opened on this device before."
                     ) {
                         Button("Try again") { model.reload() }.buttonStyle(.standard)
                     }
@@ -197,7 +197,6 @@ struct ActivityScreen: View {
         if d.powerZones.contains(where: { $0 > 0 }) {
             block("Time in power zones", aside: "FTP \(a.ftp) W") {
                 ZoneRowsView(ActivityText.powerZones(d))
-                    .modifier(ZoneRowsFit())
             }
         }
 
@@ -209,7 +208,6 @@ struct ActivityScreen: View {
                             .font(.smallText).foregroundStyle(.inkMuted)
                     }
                     ZoneRowsView(ActivityText.hrZones(d))
-                        .modifier(ZoneRowsFit())
                 }
             }
         }
@@ -446,26 +444,5 @@ struct ActivityScreen: View {
         }
         .padding(.vertical, Space.s2)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// ZoneRowsView's columns are fixed widths scaled with the text, so past the
-/// first accessibility size they outgrow a phone. Until it reflows, it stops
-/// growing there where space is short.
-private struct ZoneRowsFit: ViewModifier {
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
-
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        if sizeClass == .compact {
-            content.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
     }
 }

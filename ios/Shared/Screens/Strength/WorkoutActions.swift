@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 
 /// What the workout list, the editor and the log screen share: starting a
-/// workout, deleting one, and the words for a failed write.
+/// workout (through `SessionModel.begin`), deleting one, and the words for a failed write.
 @MainActor
 enum WorkoutActions {
     /// Starts `t` now with today's prescription (progression from history,
@@ -17,12 +17,13 @@ enum WorkoutActions {
         if plan == t, let today = try? await app.store.cachedToday(date: date)?.value.plan, today.id == t.id {
             plan = today
         }
-        let now = Int64((Date().timeIntervalSince1970 * 1000).rounded())
-        let s = WorkoutPlan.newSession(plan, now: now)
-        try await app.store.saveSession(s)
-        app.engine.kick()
+        let id = try await SessionModel.begin(plan, app: app)
+        guard let s = try await app.store.session(id: id) else { throw StartError.notKept }
         return s
     }
+
+    /// The session was saved but couldn't be read back.
+    enum StartError: Error { case notKept }
 
     /// The server's prescription for today, or nil if it doesn't answer in 4 s.
     private static func prescribed(_ id: String, date: String, api: APIClient) async -> Template? {
@@ -52,7 +53,7 @@ enum WorkoutActions {
     /// A write that failed, in the editor's words.
     static func failText(_ error: any Error) -> String {
         switch error as? APIError {
-        case .offline: "Couldn't reach the Mac Mini. Your edits are still here; try again when you're connected."
+        case .offline: "Couldn't reach the server. Your edits are still here; try again when you're connected."
         case .auth, .notConfigured: "Your Outpost sign-in has expired. Sign in again, then save."
         case .http(_, let message, _): message
         default: "Something went wrong."
@@ -62,7 +63,7 @@ enum WorkoutActions {
     /// Today's plan didn't change, in words.
     static func planFailText(_ error: any Error) -> String {
         switch error as? APIError {
-        case .offline: "Couldn't reach the Mac Mini. Today's plan hasn't changed."
+        case .offline: "Couldn't reach the server. Today's plan hasn't changed."
         case .auth, .notConfigured: "Your Outpost sign-in has expired. Sign in again in Settings."
         default: failText(error)
         }

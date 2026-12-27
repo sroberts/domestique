@@ -10,7 +10,7 @@ struct WeekBars: View {
 
     @State private var hover: Int?
     @State private var width: CGFloat = 0
-    @ScaledMetric(relativeTo: .caption) private var leadWidth: CGFloat = 28
+    @CappedMetric private var leadWidth: CGFloat = 28
 
     private let height: CGFloat = 160
     /// A surface gap between a week's sports.
@@ -34,7 +34,7 @@ struct WeekBars: View {
 
     private static func total(_ w: Week) -> Double { w.rideTSS + w.strengthTSS + w.otherTSS }
 
-    private var top: Double { PlotMath.niceMax(max(50, weeks.map(Self.total).max() ?? 0)) }
+    private var top: Double { DomestiqueCore.Chart.niceMax(max(50, weeks.map(Self.total).max() ?? 0)) }
     private var selected: Int { hover ?? weeks.count - 1 }
 
     /// One drawn piece of a week's stack.
@@ -136,7 +136,9 @@ struct WeekBars: View {
         .chartYScale(domain: 0...top)
         .chartXAxis {
             AxisMarks(values: stride(from: 0, to: n, by: 4).map(Double.init)) { value in
-                AxisValueLabel(anchor: .top) {
+                // A date near the right edge hangs left of its bar, so it
+                // stays inside the plot at large text sizes.
+                AxisValueLabel(anchor: Self.labelAnchor(value.as(Double.self) ?? 0, count: n)) {
                     if let i = value.as(Double.self), weeks.indices.contains(Int(i)) {
                         AxisText(ChartFormat.dayMonth(ChartFormat.date(weeks[Int(i)].start)))
                     }
@@ -144,7 +146,7 @@ struct WeekBars: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading, values: PlotMath.ticks(0, top, count: 3)) { value in
+            AxisMarks(position: .leading, values: DomestiqueCore.Chart.ticks(0, top, count: 3)) { value in
                 AxisGridLine(stroke: ChartStyle.rule).foregroundStyle(.grid)
                 AxisValueLabel {
                     if let v = value.as(Double.self) {
@@ -158,13 +160,19 @@ struct WeekBars: View {
         .chartXSelection(value: Binding {
             hover.map(Double.init)
         } set: { x in
-            hover = x.map { PlotMath.slot(at: $0, count: n) }
+            hover = x.map { DomestiqueCore.Chart.slotAt($0 + 0.5, 1, n) }
         })
         .stateAnimation(value: hover)
         .frame(height: height)
         // Room for the top tick's label, and the last date under the last bar.
         .padding(.top, Space.s2)
         .padding(.trailing, Space.s4)
+    }
+
+    /// Centred under its week, except within two weeks of the right edge,
+    /// where a centred date would run past the plot.
+    static func labelAnchor(_ i: Double, count n: Int) -> UnitPoint {
+        Int(i) >= n - 2 ? .topTrailing : .top
     }
 
     // MARK: Accessibility

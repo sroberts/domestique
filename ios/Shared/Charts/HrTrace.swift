@@ -18,8 +18,8 @@ struct HrTrace: View {
     @State private var width: CGFloat = 0
     @State private var trace: [PlotPoint] = []
     /// Character width of a lift label, to fit names to the room they have.
-    @ScaledMetric(relativeTo: .caption) private var charWidth: CGFloat = 6.6
-    @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 16
+    @CappedMetric private var charWidth: CGFloat = 6.6
+    @CappedMetric private var rowHeight: CGFloat = 16
 
     init(summary: Summary, selected: String?, onSelect: @escaping (String) -> Void, onSetUpHR: (() -> Void)? = nil) {
         self.summary = summary

@@ -190,7 +190,7 @@ public extension Color {
     static let ink = Color(token: Palette.ink)
     static let inkMuted = Color(token: Palette.inkMuted)
     static let grid = Color(token: Palette.grid)
-    /// Graphite in both themes (the ink Theme.swift put on a signal fill).
+    /// Graphite in both themes: dark ink that stays dark on a signal fill.
     static let graphite = Color(token: Palette.graphite)
 
     static let signalFill = Color(token: Palette.signalFill)

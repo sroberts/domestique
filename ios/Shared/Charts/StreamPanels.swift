@@ -19,7 +19,7 @@ struct StreamPanels: View {
 
     @State private var built: Built?
     @State private var width: CGFloat = 0
-    @ScaledMetric(relativeTo: .caption) private var captionHeight: CGFloat = 22
+    @CappedMetric private var captionHeight: CGFloat = 22
 
     private let plotHeight: CGFloat = 64
 
@@ -158,7 +158,7 @@ struct StreamPanels: View {
         .chartXSelection(value: Binding {
             cursor.flatMap { built.times.indices.contains($0) ? built.times[$0] : nil }
         } set: { x in
-            cursor = x.map { PlotMath.nearest(built.times, $0) }
+            cursor = x.map { DomestiqueCore.Chart.nearest(built.times, $0) }
         })
         .frame(height: plotHeight + (last ? 20 : 0))
     }
@@ -184,7 +184,7 @@ struct StreamPanels: View {
     }
 
     private func timeTicks(_ span: Double) -> [Double] {
-        PlotMath.ticks(0, span / 60, count: width > 500 ? 8 : 4)
+        DomestiqueCore.Chart.ticks(0, span / 60, count: width > 500 ? 8 : 4)
     }
 
     /// Minutes as the axis prints them: "0", "20", "1:30".
@@ -308,7 +308,7 @@ struct StreamPanels: View {
         func add(_ key: Channel, _ label: String, _ unit: String, _ kind: Panel.Kind, _ decimals: Int, _ values: [Double]) {
             let valid = values.filter { $0 >= 0 }
             var lo = 0.0
-            var hi = PlotMath.niceMax(Swift.max(valid.max() ?? 1, 1))
+            var hi = DomestiqueCore.Chart.niceMax(Swift.max(valid.max() ?? 1, 1))
             if key == .hr || key == .altitude {
                 let mn = valid.min() ?? 0
                 lo = Swift.max(0, (mn / 10).rounded(.down) * 10 - (key == .hr ? 10 : 0))

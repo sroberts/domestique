@@ -39,7 +39,10 @@ struct TrendsScreen: View {
         .toolbar {
             if app.showsAsk {
                 ToolbarItem(placement: .primaryAction) {
-                    AskLink { _ in nav.open(.ask) }
+                    AskLink { q in
+                        AskConversation.shared.prefill(q)
+                        nav.open(.ask)
+                    }
                 }
             }
         }
@@ -87,7 +90,7 @@ struct TrendsScreen: View {
                     .buttonStyle(.standard)
             }
         } else if trends == nil && failed {
-            EmptyState("Couldn't load trends", message: "No connection, and nothing saved on this device yet. Try again when you can reach the Mac Mini.") {
+            EmptyState("Couldn't load trends", message: "No connection, and nothing saved on this device yet. Try again when you can reach the server.") {
                 Button("Try again") { Task { await reload() } }
                     .buttonStyle(.standard)
             }

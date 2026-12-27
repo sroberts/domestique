@@ -53,7 +53,7 @@ enum GearText {
     static func saveError(_ error: any Error) -> String {
         switch error as? APIError {
         case .auth?, .notConfigured?: "Sign in again to save."
-        case .offline?: "Couldn't save: no connection. Gear changes need the Mac Mini."
+        case .offline?: "Couldn't save: no connection. Gear changes need the server."
         default: "Couldn't save: \(error.localizedDescription)"
         }
     }

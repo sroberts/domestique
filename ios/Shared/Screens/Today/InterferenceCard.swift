@@ -43,7 +43,7 @@ struct InterferenceCard: View {
                 }
                 onMoved()
             } catch APIError.offline {
-                self.error = "No connection. Try again when you can reach the Mac Mini."
+                self.error = "No connection. Try again when you can reach the server."
             } catch {
                 self.error = todayErrorText(error, offline: "Couldn't move it. Try again.")
             }

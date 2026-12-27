@@ -17,7 +17,7 @@ struct SleepWindowChart: View {
     @Binding var selected: Int?
 
     @State private var width: CGFloat = 0
-    @ScaledMetric(relativeTo: .caption) private var leadWidth: CGFloat = 36
+    @CappedMetric private var leadWidth: CGFloat = 36
 
     private let height: CGFloat = 176
 
@@ -182,7 +182,7 @@ func nightSelection(count n: Int, selected: Binding<Int?>) -> Binding<Double?> {
         selected.wrappedValue.map(Double.init)
     } set: { x in
         if let x {
-            selected.wrappedValue = PlotMath.slot(at: x, count: n)
+            selected.wrappedValue = DomestiqueCore.Chart.slotAt(x + 0.5, 1, n)
         } else {
             #if os(macOS)
             selected.wrappedValue = nil

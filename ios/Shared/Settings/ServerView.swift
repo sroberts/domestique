@@ -28,10 +28,13 @@ struct ServerView: View {
     private var serverURL: URL? { AppSettings.normalize(server) }
     private var trimmedToken: String { token.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// Flat fields and Domestique's own buttons rather than a grouped Form,
+    /// whose system corners run past DESIGN.md's 6 pt: this is the first
+    /// screen anyone sees.
     var body: some View {
-        Form {
-            if onboarding {
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.s5) {
+                if onboarding {
                     VStack(alignment: .leading, spacing: Space.s2) {
                         Text("Connect to Domestique")
                             .font(.screenTitle)
@@ -41,55 +44,63 @@ struct ServerView: View {
                             .font(.bodyText)
                             .foregroundStyle(.inkMuted)
                     }
-                    .padding(.vertical, Space.s2)
                 }
-                .listRowBackground(Color.clear)
-            }
 
-            Section {
-                serverField
-                SecureField("Token", text: $token, prompt: Text(verbatim: "opat_…"))
-                    .font(.monoBody)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .focused($focus, equals: .token)
-                    .onSubmit { Task { await check() } }
-            } header: {
-                Text("Server")
-            } footer: {
-                VStack(alignment: .leading, spacing: Space.s2) {
+                VStack(alignment: .leading, spacing: Space.s3) {
+                    Text("Server").dataLabel()
+                        .accessibilityHidden(true)
+                    serverField
+                        .accessibilityLabel("Server")
+                        .modifier(SignInField())
                     if !server.isEmpty && serverURL == nil {
                         Text("Use an https address, like domestique.example.ts.net")
+                            .font(.smallText)
+                            .foregroundStyle(.dangerInk)
                     }
+                    Text("Token").dataLabel()
+                        .padding(.top, Space.s2)
+                        .accessibilityHidden(true)
+                    SecureField("Token", text: $token, prompt: Text(verbatim: "opat_…"))
+                        .font(.monoBody)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                        .focused($focus, equals: .token)
+                        .onSubmit { Task { await check() } }
+                        .accessibilityLabel("Token")
+                        .modifier(SignInField())
                     Text("Make a token on the server with `outpost token create`. It stays in this device's Keychain and signs every request to Domestique. The device must be on the tailnet.")
+                        .font(.smallText)
+                        .foregroundStyle(.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-            .listRowBackground(Color.surface)
 
-            Section {
-                Button(action: { Task { await check() } }) {
-                    HStack {
-                        Text("Check")
-                        Spacer()
-                        if checking { ProgressView().accessibilityLabel("Checking") }
+                VStack(alignment: .leading, spacing: Space.s3) {
+                    Button(onboarding ? "Continue" : "Save", action: save)
+                        .buttonStyle(.primary)
+                        .disabled(serverURL == nil || (onboarding && trimmedToken.isEmpty))
+                    Button(action: { Task { await check() } }) {
+                        HStack(spacing: Space.s2) {
+                            Text("Check")
+                            if checking { ProgressView().controlSize(.small).accessibilityLabel("Checking") }
+                        }
+                    }
+                    .buttonStyle(.standard)
+                    .disabled(checking || serverURL == nil || trimmedToken.isEmpty)
+                    switch result {
+                    case .idle: EmptyView()
+                    case .ok(let text): Text(text).font(.smallText).foregroundStyle(.ink)
+                    case .failed(let why): Text(why).font(.smallText).foregroundStyle(.dangerInk)
                     }
                 }
-                .disabled(checking || serverURL == nil || trimmedToken.isEmpty)
-                Button(onboarding ? "Continue" : "Save", action: save)
-                    .disabled(serverURL == nil || (onboarding && trimmedToken.isEmpty))
-            } footer: {
-                switch result {
-                case .idle: EmptyView()
-                case .ok(let text): Text(text).foregroundStyle(.ink)
-                case .failed(let why): Text(why).foregroundStyle(.dangerInk)
-                }
             }
-            .listRowBackground(Color.surface)
+            .padding(.horizontal, Space.gutter)
+            .padding(.vertical, Space.s5)
+            .frame(maxWidth: PageWidth.narrow + Space.gutter * 2, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(.bg)
         .navigationTitle(onboarding ? "Sign in" : "Server")
         #if os(iOS)
@@ -137,6 +148,20 @@ struct ServerView: View {
         case .failed(let why):
             result = .failed(why)
         }
+    }
+}
+
+/// A sign-in field: flat on the surface, a tape-line outline, 6 pt corners,
+/// 44 pt tall (DESIGN.md's inputs).
+private struct SignInField: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.plain)
+            .padding(.horizontal, Space.s3)
+            .padding(.vertical, Space.s2)
+            .frame(minHeight: Tap.min)
+            .background(.surface, in: .rect(cornerRadius: Radius.m))
+            .overlay(RoundedRectangle(cornerRadius: Radius.m).strokeBorder(Color.lineStrong, lineWidth: RuleWidth.hairline))
     }
 }
 

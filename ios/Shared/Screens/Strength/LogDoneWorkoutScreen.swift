@@ -230,7 +230,7 @@ struct LogDoneWorkoutScreen: View {
 
     private static func failText(_ err: any Error, _ what: String) -> String {
         switch err as? APIError {
-        case .offline: "No connection. \(what) needs the Mac Mini."
+        case .offline: "No connection. \(what) needs the server."
         case .auth, .notConfigured: "Your Outpost sign-in has expired. Sign in again in Settings."
         case .http(_, let message, _): message
         default: "Something went wrong. Try again."

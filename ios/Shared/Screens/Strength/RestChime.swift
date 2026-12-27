@@ -9,13 +9,8 @@ import Foundation
 final class RestChime {
     static let shared = RestChime()
 
-    /// The rest-sound preference, on unless turned off: Settings'
-    /// `AppPreferences.restSoundOn`, in the App Group's defaults.
-    static let preferenceKey = "restSound"
-
-    static var isOn: Bool {
-        AppGroup.defaults.object(forKey: preferenceKey) as? Bool ?? true
-    }
+    /// Settings' rest-sound preference, on unless turned off.
+    static var isOn: Bool { AppPreferences.restSoundOn }
 
     private var player: AVAudioPlayer?
 

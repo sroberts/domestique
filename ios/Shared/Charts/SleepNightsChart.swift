@@ -13,7 +13,7 @@ struct SleepNightsChart: View {
     @Binding var selected: Int?
 
     @State private var width: CGFloat = 0
-    @ScaledMetric(relativeTo: .caption) private var leadWidth: CGFloat = 24
+    @CappedMetric private var leadWidth: CGFloat = 24
 
     private let height: CGFloat = 168
 
@@ -26,7 +26,7 @@ struct SleepNightsChart: View {
 
     /// Measured against the usual need, as the rest of the screen is.
     private var top: Double {
-        PlotMath.niceMax(max(8, nights.map { Double(max($0.asleepS, $0.baselineS ?? 0)) / 3600 }.max() ?? 0))
+        DomestiqueCore.Chart.niceMax(max(8, nights.map { Double(max($0.asleepS, $0.baselineS ?? 0)) / 3600 }.max() ?? 0))
     }
 
     var body: some View {
@@ -97,7 +97,7 @@ struct SleepNightsChart: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading, values: PlotMath.ticks(0, top, count: 4)) { value in
+            AxisMarks(position: .leading, values: DomestiqueCore.Chart.ticks(0, top, count: 4)) { value in
                 AxisGridLine(stroke: ChartStyle.rule).foregroundStyle(.grid)
                 AxisValueLabel {
                     if let v = value.as(Double.self) {

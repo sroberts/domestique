@@ -79,7 +79,7 @@ struct WorkoutEditor: View {
         switch load {
         case .loading: isNew ? "New workout" : "Workout"
         case .ready: saved?.name ?? (from != nil ? "Copy of workout" : "New workout")
-        case .offline: "Editing needs the Mac Mini"
+        case .offline: "Editing needs the server"
         case .auth: "Sign in to edit"
         case .missing: "This workout is gone"
         case .error: "Couldn't load this workout"
@@ -227,7 +227,7 @@ struct WorkoutEditor: View {
             }
 
             if app.sync.status == .offline {
-                Text("You're offline. Saving needs the Mac Mini; your edits stay on this screen until then.")
+                Text("You're offline. Saving needs the server; your edits stay on this screen until then.")
                     .font(.smallText)
                     .foregroundStyle(.ink)
                     .strengthNotice()
@@ -549,7 +549,7 @@ struct WorkoutEditor: View {
         } catch let APIError.http(_, message, _) {
             readError = message
         } catch APIError.offline {
-            readError = "No connection. Reading a workout needs the Mac Mini."
+            readError = "No connection. Reading a workout needs the server."
         } catch {
             readError = "Couldn't read that. Try again, or add the exercises below."
         }
