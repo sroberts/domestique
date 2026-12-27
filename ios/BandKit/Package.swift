@@ -1,7 +1,7 @@
 // swift-tools-version:6.0
 import PackageDescription
 
-// BandKit is the band app's Bluetooth protocol core; BandSync is the phone's
+// BandKit is the iPhone app's Bluetooth protocol core; BandSync is the phone's
 // side of a sync (the frame store, uploads, the per-connection driver). Both
 // stay free of CoreBluetooth and UIKit so `swift test` runs them on a Mac.
 let package = Package(

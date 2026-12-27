@@ -209,3 +209,42 @@ func TestMusclesOver(t *testing.T) {
 		t.Errorf("key rides %+v %v / %+v %v", a, *a.MedianIF, o, *o.MedianIF)
 	}
 }
+
+// A short spin before the planned ride neither ticks it off nor hides the
+// leg-day warning; a ride of 80% of the plan does both.
+func TestAShortRideLeavesThePlanOpen(t *testing.T) {
+	_, st, h := testAPI(t)
+	ctx := context.Background()
+	day := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	get := func() todayResp {
+		t.Helper()
+		var r todayResp
+		_ = json.Unmarshal(call(t, h, "GET", "/v1/today?date=2026-12-02", "").Body.Bytes(), &r)
+		return r
+	}
+	call(t, h, "PUT", "/v1/ride-plans/2026-12-02", vo2Ride) // 60 min
+	lifted(t, st, "squat", day.AddDate(0, 0, -1), "Back squat", 7)
+	ride := func(id string, at time.Time, mins int) {
+		t.Helper()
+		if err := st.PutActivity(ctx, store.Activity{ID: id, Sport: "ride", Name: "Ride", StartAt: at.UnixMilli(),
+			ElapsedS: mins * 60, MovingS: mins * 60, TSS: float64(mins) / 2, LoadMethod: "power", Intensity: 0.6, Metrics: []byte("{}")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ride("commute", day.Add(8*time.Hour), 15)
+	r := get()
+	if r.Ride == nil || r.Ride.Done != nil || r.Ride.Check == nil || !strings.Contains(r.Ride.Check.Line, "15 of 60 min") {
+		t.Fatalf("after a 15-minute spin: ride %+v", r.Ride)
+	}
+	if r.Interference == nil {
+		t.Fatal("a 15-minute spin hid the leg-day warning")
+	}
+	ride("main", day.Add(17*time.Hour), 48)
+	r = get()
+	if r.Ride == nil || r.Ride.Done == nil || r.Ride.Done.ID != "main" {
+		t.Fatalf("after 48 of 60 min: ride %+v", r.Ride)
+	}
+	if r.Interference != nil {
+		t.Fatalf("warning %+v once the ride is in", r.Interference)
+	}
+}

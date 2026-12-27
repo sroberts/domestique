@@ -82,3 +82,13 @@ func TestGrouper(t *testing.T) {
 		t.Error("ValidGroup or Lower")
 	}
 }
+
+func TestAChosenGroupFindsANameWithExtraSpaces(t *testing.T) {
+	g := Grouper{Set: map[string]string{GroupKey("Back  Squat "): "push"}}
+	if got := g.Of("back squat"); got != "push" {
+		t.Fatalf("Of(back squat) = %q, want push", got)
+	}
+	if got := g.Of(" Back  Squat"); got != "push" {
+		t.Fatalf("Of with extra spaces = %q, want push", got)
+	}
+}

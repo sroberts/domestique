@@ -144,8 +144,12 @@ func (h *harness) do(method, path string, body any) *httptest.ResponseRecorder {
 		b, _ := json.Marshal(body)
 		rd = bytes.NewReader(b)
 	}
+	req := httptest.NewRequest(method, path, rd)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	w := httptest.NewRecorder()
-	h.mux.ServeHTTP(w, httptest.NewRequest(method, path, rd))
+	h.mux.ServeHTTP(w, req)
 	return w
 }
 

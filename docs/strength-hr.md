@@ -3,6 +3,8 @@
 Whoop's API has no heart-rate time series. Post samples to `POST /v1/hr`
 (`{"source":"health","samples":[{"t":<ms or ISO time>,"bpm":123}]}`), e.g. from
 an iOS Shortcut reading Apple Health, and sessions in that window are re-analysed.
+Send it with `Content-Type: application/json`: in Shortcuts, *Get Contents of
+URL* with Request Body set to JSON. Other content types are refused with 415.
 
 ## Clock alignment
 

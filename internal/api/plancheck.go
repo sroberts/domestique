@@ -48,6 +48,22 @@ var intensityRank = map[string]int{"recovery": 0, "endurance": 1, "tempo": 2, "t
 // as ridden as planned.
 const planShortShare = 0.8
 
+// rideMinutes is how long a ride went, moving time first.
+func rideMinutes(act store.Activity) int {
+	secs := act.MovingS
+	if secs <= 0 {
+		secs = act.ElapsedS
+	}
+	return int(math.Round(float64(secs) / 60))
+}
+
+// covers says whether act lasted long enough to count as p ridden: at
+// least planShortShare of the planned time. A commute before the planned
+// ride doesn't tick it off.
+func covers(p store.RidePlan, act store.Activity) bool {
+	return float64(rideMinutes(act)) >= planShortShare*float64(p.DurationMin)
+}
+
 // riddenAs buckets a ride into an intensity: by intensity factor when it
 // has one (power), or by average heart rate against max. The power edges
 // follow the whole-ride factors coach.RideTypes describes: recovery under
@@ -78,11 +94,7 @@ func riddenAs(ifv float64, avgHR, maxHR int) (intensity, by string) {
 // athlete's, for a ride without power.
 func checkPlan(p store.RidePlan, act store.Activity, m activity.Metrics, maxHR int) planCheck {
 	c := planCheck{Plan: p, ActivityID: act.ID, TSS: int(math.Round(act.TSS))}
-	secs := act.MovingS
-	if secs <= 0 {
-		secs = act.ElapsedS
-	}
-	c.DurationMin = int(math.Round(float64(secs) / 60))
+	c.DurationMin = rideMinutes(act)
 	if act.LoadMethod == "power" && act.Intensity > 0 {
 		c.IF = math.Round(act.Intensity*100) / 100
 	}

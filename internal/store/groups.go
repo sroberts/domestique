@@ -12,7 +12,9 @@ import (
 // GroupPrefix is the sync_state key prefix, followed by the lower-case name.
 const GroupPrefix = "exercise-group:"
 
-func groupKey(name string) string { return GroupPrefix + strings.ToLower(strings.TrimSpace(name)) }
+func groupKey(name string) string {
+	return GroupPrefix + strings.ToLower(strings.Join(strings.Fields(name), " "))
+}
 
 // ExerciseGroups maps lower-case exercise names to the group the athlete
 // chose for them.

@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
+	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -101,6 +103,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	a.registerMerges(mux)
 	a.registerRides(mux)
 	a.registerGroups(mux)
+	a.registerGoal(mux)
 	a.registerCheckIns(mux)
 	a.registerActivities(mux)
 	a.registerConnections(mux)
@@ -147,16 +150,19 @@ type todayResp struct {
 	Ride     *rideView       `json:"ride"` // the day's planned ride
 	// Interference is a leg day and a hard ride too close together, with a
 	// day to move one to; see groups.go.
-	Interference *interference      `json:"interference,omitempty"`
-	CheckIn      *pendingCheckIn    `json:"checkin"`  // a recent workout to ask about
-	Template     *store.Template    `json:"template"` // the plan before today's adjustments
-	Readiness    strength.Readiness `json:"readiness"`
-	Load         *load.Day          `json:"load"`
-	RampCTL      float64            `json:"ramp_ctl"` // fitness change over 7 days
-	Week         []load.Day         `json:"week"`     // Monday to today
-	Recent       []sessionRow       `json:"recent"`
-	Latest       []ActivityRow      `json:"latest"`
-	Athlete      load.Athlete       `json:"athlete"`
+	Interference *interference `json:"interference,omitempty"`
+	// Goal is the event being trained for, with the plan run forward to it
+	// (goal.go); it stays three days after, to say how the day went.
+	Goal      *goalView          `json:"goal,omitempty"`
+	CheckIn   *pendingCheckIn    `json:"checkin"`  // a recent workout to ask about
+	Template  *store.Template    `json:"template"` // the plan before today's adjustments
+	Readiness strength.Readiness `json:"readiness"`
+	Load      *load.Day          `json:"load"`
+	RampCTL   float64            `json:"ramp_ctl"` // fitness change over 7 days
+	Week      []load.Day         `json:"week"`     // Monday to today
+	Recent    []sessionRow       `json:"recent"`
+	Latest    []ActivityRow      `json:"latest"`
+	Athlete   load.Athlete       `json:"athlete"`
 	// From the operator's models (today_ai.go).
 	Ease      *easeView `json:"ease,omitempty"`     // an easier session, proposed
 	Eased     bool      `json:"eased,omitempty"`    // the plan is the eased one the athlete took
@@ -226,6 +232,14 @@ func (a *API) today(w http.ResponseWriter, r *http.Request) {
 	}
 	if resp.Plan == nil && resp.Ride != nil {
 		rideOnlyReadiness(&resp.Readiness)
+	}
+	if g, err := a.goalNow(ctx, day); err != nil {
+		a.fail(w, r, err)
+		return
+	} else if g != nil && g.DaysOut >= -3 {
+		g.Days = nil // Today needs the day, not the way there
+		resp.Goal = g
+		goalCall(&resp.Readiness, g)
 	}
 
 	// Load: form today, fitness ramp, and this week so far.
@@ -598,14 +612,49 @@ func (a *API) strengthSummary(r *http.Request, id string) (*strength.Summary, er
 
 // ---- Helpers ------------------------------------------------------------------------------
 
+// readJSON decodes a request body of at most 1 MiB into v.
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	dec := json.NewDecoder(r.Body)
-	if err := dec.Decode(v); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+	return readJSONMax(w, r, v, 1<<20)
+}
+
+// readJSONMax decodes a JSON request body of at most limit bytes into v, or
+// answers the request and reports false. The body must say it is JSON: a
+// form or text/plain body is what another site's page can send without a
+// CORS preflight, so refusing those keeps cross-site writes out even where
+// the Origin check (auth.Middleware) has nothing to go on.
+func readJSONMax(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	if !isJSON(r.Header.Get("Content-Type")) {
+		writeErr(w, http.StatusUnsupportedMediaType, "send the body as JSON, with Content-Type: application/json")
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		code, msg := jsonProblem(err)
+		writeErr(w, code, msg)
 		return false
 	}
 	return true
+}
+
+func isJSON(contentType string) bool {
+	mt, _, err := mime.ParseMediaType(contentType)
+	return err == nil && (mt == "application/json" || strings.HasSuffix(mt, "+json"))
+}
+
+// jsonProblem says what is wrong with a body in terms of the API, not of
+// the Go types behind it: the field, never its type.
+func jsonProblem(err error) (int, string) {
+	var tooBig *http.MaxBytesError
+	var wrongType *json.UnmarshalTypeError
+	switch {
+	case errors.As(err, &tooBig):
+		return http.StatusRequestEntityTooLarge, "body too large"
+	case errors.As(err, &wrongType) && wrongType.Field != "":
+		return http.StatusBadRequest, "wrong type for " + strconv.Quote(wrongType.Field)
+	case errors.Is(err, io.EOF):
+		return http.StatusBadRequest, "body is empty: send a JSON object"
+	}
+	return http.StatusBadRequest, "body is not valid JSON"
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

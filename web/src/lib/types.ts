@@ -211,6 +211,8 @@ export interface Today {
   ride?: RideView | null;
   /** A leg day and a hard ride too close together. */
   interference?: Interference;
+  /** The event being trained for, until three days after it. */
+  goal?: GoalView;
   /** A recent workout the athlete hasn't said how it went. */
   checkin?: PendingCheckIn | null;
   template: Template | null;
@@ -796,4 +798,34 @@ export interface MuscleTrend {
 export interface Interference {
   text: string;
   move?: { kind: 'ride' | 'strength'; from: string; to: string };
+}
+
+/** The one event the athlete is training for, with the plan run forward to it. */
+export interface Goal {
+  date: string;
+  name: string;
+  /** The form (TSB) wanted on the day. */
+  form_min: number;
+  form_max: number;
+  /** Form projected for the day, recorded 14, 7 and 1 days out. */
+  forecasts?: Record<string, { days_out: number; tsb: number }>;
+}
+
+export type GoalPhase = 'build' | 'taper' | 'final_week' | 'day' | 'past';
+
+export interface GoalView extends Goal {
+  /** Negative once past. */
+  days_out: number;
+  phase: GoalPhase;
+  /** The model on the day: projected until past, then what it was. */
+  on_the_day?: LoadDay;
+  form?: 'under' | 'in' | 'over';
+  planned_to?: string;
+  rest_days: number;
+  max_ramp: number;
+  ramp_week?: string;
+  steep: boolean;
+  lift_tss: number;
+  days?: LoadDay[];
+  lines: string[];
 }

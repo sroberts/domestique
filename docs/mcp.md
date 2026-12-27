@@ -40,3 +40,6 @@ Read-only tools carry the `readOnlyHint` annotation. The app's own Ask screen of
 | `get_planned_rides` | yes | List the bike rides planned from a date (default today) to another (default two weeks on, at most 62 days). |
 | `clear_planned_ride` | no | Remove the bike ride planned for a date. |
 | `move_planned_workout` | no | Move the ride or strength session planned for one date to another, keeping it the same plan (a time block for it in a calendar moves too). |
+| `get_goal` | yes | The goal event the athlete is training for, with the plan run forward to it: form on the day against the range wanted, the steepest week of the build, and the phase (build, taper, final week, day, past). |
+| `set_goal` | no | Set the goal event: a date, a name, and the form wanted on the day (+5 to +15 unless said). |
+| `clear_goal` | no | Remove the goal event. |
