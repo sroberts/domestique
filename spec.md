@@ -67,7 +67,7 @@ Strength sessions get heart rate from Whoop, since no Wahoo or Zwift record exis
 
 ## Strength Workout View
 
-A live logging screen, delivered as a progressive web app served by Outpost, records each set as it happens, timestamped to line up with Whoop heart rate. It runs on iPhone or iPad from the home screen.
+A live logging screen records each set as it happens, timestamped to line up with Whoop heart rate. It is a native screen in the iPhone, iPad and Mac apps (see Native Apps) and a progressive web app served by Outpost for any browser, where it runs on iPhone or iPad from the home screen.
 
 - Load a planned workout: exercises, target sets, reps, and weight
 - Follow along set by set; tap to start and finish each set
@@ -161,7 +161,7 @@ Sleep sits beside training, not under it: what Whoop measures overnight, what th
 
 ## Band App
 
-A native iPhone app that reads the Whoop band itself, so the band keeps working when the Whoop subscription ends. Domestique replaces the Whoop app and Whoop's cloud: the app moves bytes, Domestique works out the numbers. Draft; not built.
+A native iPhone app that reads the Whoop band itself, so the band keeps working when the Whoop subscription ends. Domestique replaces the Whoop app and Whoop's cloud: the app moves bytes, Domestique works out the numbers. The app is built; 5.0 decoding and the derived sleep and recovery are still to come.
 
 **Bands.** WHOOP 4.0 and 5.0, both owned and tested.
 
@@ -173,7 +173,7 @@ A native iPhone app that reads the Whoop band itself, so the band keeps working 
 
 - The app holds the Bluetooth connection, runs the sync handshake and uploads raw frames. It decodes nothing beyond what the handshake needs, plus live heart rate
 - Domestique decodes, stores and derives. Raw frames are kept like other raw files, so a better decoder can re-read old nights
-- The app's screens are native (see Native Apps below); pairing and band status (connected, battery, on wrist, last sync) are iPhone-only
+- The app's screens are native (see Native Apps below); pairing and band status (connected, battery, on wrist, last sync) are iPhone-only. iPad builds the band code but never starts Bluetooth; the Mac app leaves it out
 
 **Sync.**
 
@@ -204,12 +204,17 @@ A native iPhone app that reads the Whoop band itself, so the band keeps working 
 
 ## Native Apps
 
-Native SwiftUI apps for iPhone, iPad and Mac cover everything the PWA does: Today, the strength logger, Workouts, Activities, Sleep, Trends, Gear, Ask and Settings. The PWA stays for Safari and any other browser. Both read the same `/v1` API; the apps sign in with a personal access token kept in the Keychain.
+Native SwiftUI apps for iPhone, iPad and Mac cover everything the PWA does: Today, the strength logger, Workouts, Activities, Sleep, Trends, Gear, Ask and Settings. The PWA stays for Safari and any other browser. Both read the same `/v1` API; the apps sign in with a personal access token kept in the Keychain. They live under `ios/` (ios/README.md): the iPhone and iPad app, a widget extension, a native Mac app (not Catalyst), and the `DomestiqueKit` and `BandKit` Swift packages.
 
-- Native platform conventions: a tab bar on iPhone, a sidebar on iPad and Mac, Mac menus and a Settings window, context menus, swipe actions, keyboard shortcuts, Dynamic Type and VoiceOver. DESIGN.md's tokens and type carry over; system chrome keeps the platform's own material
-- Offline like the PWA: reads fall back to the last saved copy, and logged sessions and sets wait in a local outbox until the server has them
+- Native platform conventions: a tab bar on iPhone, a sidebar on iPad and Mac, context menus, swipe actions, keyboard shortcuts, Dynamic Type and VoiceOver. DESIGN.md's tokens and type carry over; system chrome keeps the platform's own material. Links like `domestique://…` open the same screens
+- Offline like the PWA: reads fall back to the last saved copy and say how old it is. Logged sessions and sets are saved on the device before the screen moves on, then wait in an outbox until the server has them
 - The band is the iPhone's job. iPad and Mac never connect to it
-- Widgets for today's readiness and plan; a Live Activity for an open strength session with Set done and Skip rest buttons; Siri and Shortcuts actions; local notifications for rest ends, bedtime and check-ins. Server push still covers browsers
+- Widgets for today's readiness and plan, fed by a snapshot the app writes; they never call the server. Without the App Group they show "Open Domestique"
+- A Live Activity for an open strength session, with Set done and Skip rest buttons that take the step in the app
+- Siri and Shortcuts actions (start today's workout or a named one, check recovery, open a screen), and workouts and recent activities in Spotlight
+- Local notifications per device for rest ends, bedtime and today's call, each off until turned on. Server push still covers browsers
+- Mac: a full menu bar, a Settings window, Ask and a workout in their own windows, Activities as a sortable table, and drop-to-import for activity files. No Mac widgets
+- You can delete any strength session after a confirmation, and edit the sets of one logged on another device. Resting heart rate is read-only; exercise names and muscle groups show what the API supports
 - Route maps use MapKit
 
 ## Interfaces

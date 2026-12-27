@@ -1,6 +1,6 @@
 # The Whoop band
 
-The iPhone app (`ios/`) reads the Whoop band over Bluetooth and uploads what it
+The iPhone app (`ios/`; the iPad and Mac apps never touch the band) reads the Whoop band over Bluetooth and uploads what it
 drains to Domestique. The app moves bytes; Domestique decodes them
 (`internal/band`) and works out the numbers. The product side is in spec.md,
 Band App.

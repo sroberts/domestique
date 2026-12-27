@@ -10,7 +10,7 @@ web, plus native apps for iOS, iPadOS and macOS
 
 ## Users
 
-One athlete: a cyclist who also lifts. In the gym they are mid-set with sweaty hands, the phone propped on a bench or bar mount, reading the screen at arm's length in under two seconds between reps. That primary context is the iPhone app, sometimes iPad; the PWA covers any browser. Secondary context: sitting down after a ride or a session to review it on iPad or Mac, unhurried and analytical.
+One athlete: a cyclist who also lifts. In the gym they are mid-set with sweaty hands, the phone propped on a bench or bar mount, reading the screen at arm's length in under two seconds between reps. That primary context is the native iPhone app, sometimes iPad; the PWA covers any browser. Secondary context: sitting down after a ride or a session to review it in the iPad or Mac app, unhurried and analytical.
 
 Jobs to be done:
 - In the gym: follow a planned strength session set by set, log what actually happened, and rest the right amount without thinking about the app.
