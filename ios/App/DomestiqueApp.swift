@@ -15,6 +15,8 @@ struct DomestiqueApp: App {
             AppRoot()
                 .environment(delegate.app)
         }
+        // The iPad's ⌘ menu: New Workout, Import…, the sections, Back, Ask.
+        .commands { AppCommands(app: delegate.app) }
         .onChange(of: phase) { _, phase in
             switch phase {
             case .active: delegate.app.becameActive()

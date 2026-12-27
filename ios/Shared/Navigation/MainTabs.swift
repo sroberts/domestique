@@ -44,6 +44,8 @@ struct MainTabs: View {
         #endif
         .environment(nav)
         .sessionPresenter(nav)
+        .fileImportTarget(nav)
+        .focusedSceneValue(\.navigator, nav)
         #if os(iOS)
         .sheet(isPresented: $nav.settingsSheet) {
             NavigationStack {
@@ -81,6 +83,7 @@ struct MainTabs: View {
     private func tab(_ t: AppTab) -> some TabContent<AppTab> {
         Tab(t.title, systemImage: t.systemImage, value: t) {
             TabRoot(tab: t)
+                .id(nav.reloads[t, default: 0])
         }
     }
 }

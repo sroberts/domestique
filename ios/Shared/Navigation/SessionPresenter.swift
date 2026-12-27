@@ -11,7 +11,9 @@ struct SessionPresenter: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
         content.fullScreenCover(item: $nav.session) { s in
+            // A cover doesn't inherit the window's navigator; the summary needs it.
             NavigationStack { SessionScreen(id: s.id) }
+                .environment(nav)
         }
         #else
         content.onChange(of: nav.session) { _, s in

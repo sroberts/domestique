@@ -25,6 +25,11 @@ final class Navigator {
     var settingsRequested = false
     /// Settings as a sheet: the iPhone, whose tab bar holds five.
     var settingsSheet = false
+    /// File › Import… was chosen; the window shows its file picker.
+    var importRequested = false
+    /// Bumped per tab by View › Refresh, to rebuild a root that has no
+    /// refresh of its own.
+    private(set) var reloads: [AppTab: Int] = [:]
 
     /// Sleep and Ask have tabs of their own (the iPad and Mac sidebar);
     /// otherwise they push from Today. Set by `MainTabs`.
@@ -62,6 +67,35 @@ final class Navigator {
             setPath(path, for: tab)
             if self.tab != tab { self.tab = tab }
         }
+    }
+
+    /// Shows `tab` as it was left, stack and all. Sleep and Ask without a
+    /// tab of their own open on Today's stack instead.
+    func select(_ tab: AppTab) {
+        switch tab {
+        case .sleep where !reviewTabs, .ask where !(reviewTabs && askTab), .settings where !settingsTab:
+            open(tab.root)
+        default:
+            if self.tab != tab { self.tab = tab }
+        }
+    }
+
+    /// There's a screen to go back to on the tab showing.
+    var canGoBack: Bool { !path(tab).isEmpty }
+
+    /// Go › Back: one screen up the tab showing.
+    func back() {
+        var p = path(tab)
+        guard !p.isEmpty else { return }
+        p.removeLast()
+        setPath(p, for: tab)
+    }
+
+    /// View › Refresh: rebuilds the tab's root, which loads again. Only at
+    /// the root, so an editor up the stack keeps what's been typed.
+    func reload() {
+        guard !canGoBack else { return }
+        reloads[tab, default: 0] += 1
     }
 
     /// Opens a `domestique://` or PWA link. False if it isn't one.
