@@ -92,13 +92,13 @@ struct SummaryScreen: View {
     @ViewBuilder private func gone(_ problem: SummaryModel.Problem) -> some View {
         switch problem {
         case .missing:
-            EmptyState("Session not found", message: "It isn't on this device or on the Mac Mini.") { EmptyView() }
+            EmptyState("Session not found", message: "It isn't on this device or on the server.") { EmptyView() }
         case .auth:
             EmptyState("Sign in to see this session", message: "The server didn't accept this device's token.") {
                 Button("Sign in again") { nav.open(.settings) }.buttonStyle(.standard)
             }
         case .offline, .unsynced:
-            EmptyState("No connection", message: "This session wasn't logged on this device, so it needs the Mac Mini.") {
+            EmptyState("No connection", message: "This session wasn't logged on this device, so it needs the server.") {
                 Button("Try again") { Task { await model.load(app) } }.buttonStyle(.standard)
             }
         }
@@ -201,16 +201,16 @@ struct SummaryScreen: View {
         if model.source == .local {
             notice(localText)
         } else if let stale = model.stale {
-            StaleLine("this session", savedAt: stale, note: "Changes to heart rate and merging need the Mac Mini.")
+            StaleLine("this session", savedAt: stale, note: "Changes to heart rate and merging need the server.")
                 .padding(.top, Space.s4)
         }
     }
 
     private var localText: String {
         switch model.problem {
-        case .unsynced: "Still syncing to the Mac Mini. These are the sets on this device."
+        case .unsynced: "Still syncing to the server. These are the sets on this device."
         case .auth: "Sign in again to sync and fetch heart rate. These are the sets on this device."
-        default: "No connection. These are the sets on this device; heart rate needs the Mac Mini."
+        default: "No connection. These are the sets on this device; heart rate needs the server."
         }
     }
 

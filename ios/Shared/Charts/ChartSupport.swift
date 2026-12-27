@@ -4,60 +4,10 @@ import DomestiqueDesign
 import Foundation
 import SwiftUI
 
-// What every chart shares: the scale maths from web/src/lib/chart.ts, the
-// format.ts helpers the charts print with, min/max downsampling for long
-// streams, DESIGN.md's axis style, and an audio-graph descriptor.
-//
-// `PlotMath` stands in for DomestiqueCore's Logic/Chart.swift port of
-// chart.ts until it lands; swap the call sites then.
-
-// MARK: - Scale maths (chart.ts)
-
-enum PlotMath {
-    /// Round tick values spanning lo...hi, about `count` of them.
-    static func ticks(_ lo: Double, _ hi: Double, count: Int = 4) -> [Double] {
-        guard hi > lo else { return [lo] }
-        let raw = (hi - lo) / Double(count)
-        let mag = pow(10, floor(log10(raw)))
-        let step = [1, 2, 2.5, 5, 10].map { $0 * mag }.first { $0 >= raw } ?? raw
-        var out: [Double] = []
-        var v = (lo / step).rounded(.up) * step
-        while v <= hi + 1e-9 {
-            out.append((v * 1000).rounded() / 1000)
-            v += step
-        }
-        return out
-    }
-
-    /// The tick at or just above v, so a scale ends on a round number.
-    static func niceMax(_ v: Double) -> Double {
-        guard v > 0 else { return 1 }
-        let t = ticks(0, v, count: 4)
-        let last = t.last ?? v
-        if last >= v { return last }
-        let step = t.count > 1 ? t[1] - t[0] : v
-        return last + step
-    }
-
-    /// Index of the value in sorted `xs` nearest x.
-    static func nearest(_ xs: [Double], _ x: Double) -> Int {
-        guard !xs.isEmpty else { return 0 }
-        var lo = 0
-        var hi = xs.count - 1
-        while hi - lo > 1 {
-            let mid = (lo + hi) >> 1
-            if xs[mid] < x { lo = mid } else { hi = mid }
-        }
-        return abs(xs[lo] - x) <= abs(xs[hi] - x) ? lo : hi
-    }
-
-    /// The bar slot under x, clamped to the ends, so a finger dragged past
-    /// either end keeps the first or last.
-    static func slot(at x: Double, count n: Int) -> Int {
-        guard n > 0 else { return 0 }
-        return min(n - 1, max(0, Int(x.rounded())))
-    }
-}
+// What every chart shares: the format.ts helpers the charts print with,
+// min/max downsampling for long streams, DESIGN.md's axis style, and an
+// audio-graph descriptor. The scale maths (chart.ts) is DomestiqueCore's
+// `Chart`, spelled `DomestiqueCore.Chart` here beside Swift Charts' view.
 
 // MARK: - Formats
 
@@ -207,6 +157,34 @@ enum ChartStyle {
     static let largestType = DynamicTypeSize.accessibility2
     /// Others fade to this when one bar or night is picked.
     static let dimmed = 0.45
+}
+
+/// A caption-relative size (an axis's label column, a label's row) that
+/// grows with Dynamic Type only as far as `ChartStyle.largestType`, the cap
+/// the chart's labels are drawn at. `@ScaledMetric` would read the screen's
+/// uncapped size, and the columns would outgrow their labels.
+@propertyWrapper
+struct CappedMetric: DynamicProperty {
+    @Environment(\.dynamicTypeSize) private var size
+    private let base: CGFloat
+
+    init(wrappedValue: CGFloat) {
+        base = wrappedValue
+    }
+
+    var wrappedValue: CGFloat {
+        Self.scaled(base, at: min(size, ChartStyle.largestType))
+    }
+
+    static func scaled(_ base: CGFloat, at size: DynamicTypeSize) -> CGFloat {
+        #if os(iOS)
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        return UIFontMetrics(forTextStyle: .caption1).scaledValue(for: base, compatibleWith: traits)
+        #else
+        // The Mac has no Dynamic Type: text stays at its base size.
+        return base
+        #endif
+    }
 }
 
 /// An axis or tick label: mono, dust.

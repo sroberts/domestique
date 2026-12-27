@@ -43,7 +43,7 @@ struct ExerciseGroupsScreen: View {
                 }
             } else if failed {
                 scroll {
-                    EmptyState("Couldn't load muscle groups", message: "No connection. Try again when you can reach the Mac Mini.") {
+                    EmptyState("Couldn't load muscle groups", message: "No connection. Try again when you can reach the server.") {
                         Button("Try again") { Task { await load() } }.buttonStyle(.standard)
                     }
                 }

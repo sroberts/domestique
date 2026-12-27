@@ -1,3 +1,4 @@
+import DomestiqueCore
 import SwiftUI
 
 /// Which of the three sport colours something wears. Takes the API's sport
@@ -25,17 +26,10 @@ public enum SportKind: String, Sendable, CaseIterable {
 
 /// Words and glyphs for the API's sport strings (format.ts SPORT_LABEL, SportIcon.svelte).
 public enum SportStyle {
+    /// The sport's word, from `Format.sportLabel` so there is one list;
+    /// anything else is a "Workout".
     public static func label(_ sport: String) -> String {
-        switch sport {
-        case "ride": "Ride"
-        case "virtual_ride": "Indoor ride"
-        case "run": "Run"
-        case "walk": "Walk"
-        case "hike": "Hike"
-        case "swim": "Swim"
-        case "strength": "Strength"
-        default: "Workout"
-        }
+        Format.sportLabel[sport] ?? "Workout"
     }
 
     /// An SF Symbol for the sport.

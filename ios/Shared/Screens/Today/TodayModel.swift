@@ -135,17 +135,14 @@ final class TodayModel {
         guard let plan, !starting else { return }
         starting = true
         defer { starting = false }
-        let s = WorkoutPlan.newSession(plan, now: Int64((Date().timeIntervalSince1970 * 1000).rounded()))
         do {
-            try await app.store.saveSession(s)
+            let id = try await SessionModel.begin(plan, app: app)
+            active = try await app.store.session(id: id)
+            activeDone = 0
+            nav.open(.session(id: id))
         } catch {
             note = "Couldn't start the session on this device. Try again."
-            return
         }
-        app.engine.kick()
-        active = s
-        activeDone = 0
-        nav.open(.session(id: s.id))
     }
 
     /// "set 3 of 12"; an AMRAP circuit always has a round lined up, so its

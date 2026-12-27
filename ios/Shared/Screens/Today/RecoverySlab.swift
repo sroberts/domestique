@@ -47,10 +47,8 @@ struct TodayCallSlab: View {
     }
 
     private var kicker: some View {
-        // The slab's own ink, said outright: `.foreground` resolves to the
-        // page's ink here, which is bone on the slab in dark mode.
         Text("\(Format.day(Date())) · Recovery")
-            .dataLabel(band == nil ? Color.ink : .onColor)
+            .dataLabel(RecoveryBand.ink(on: band))
     }
 
     @ViewBuilder private var score: some View {

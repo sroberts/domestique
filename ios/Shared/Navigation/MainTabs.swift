@@ -7,6 +7,7 @@ import SwiftUI
 struct MainTabs: View {
     @Environment(AppModel.self) private var app
     @State private var nav = Navigator()
+    @Environment(\.dynamicTypeSize) private var typeSize
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #else
@@ -38,6 +39,10 @@ struct MainTabs: View {
             if AppTab.settingsIsTab && reviewTabs { tab(.settings) }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // The sidebar draws its labels itself and breaks "Activities"
+        // mid-word at accessibility sizes, so the chrome stops growing at
+        // the largest standard size.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         #if os(iOS)
         // iPad opens on the sidebar, where Review lives; iPhone keeps its bar.
         .defaultAdaptableTabBarPlacement(.sidebar)
@@ -66,6 +71,12 @@ struct MainTabs: View {
             }
         }
         #endif
+        #if DEBUG
+        // DOMESTIQUE_DEBUG_ANCHOR=0.6 opens scroll views that far down, for
+        // a headless simulator that can't swipe.
+        .defaultScrollAnchor(ProcessInfo.processInfo.environment["DOMESTIQUE_DEBUG_ANCHOR"]
+            .flatMap(Double.init).map { UnitPoint(x: 0.5, y: $0) })
+        #endif
         .onChange(of: [reviewTabs, app.showsAsk], initial: true) { _, v in
             nav.setReviewTabs(v[0], ask: v[1])
         }
@@ -79,8 +90,13 @@ struct MainTabs: View {
     }
 
     private func tab(_ t: AppTab) -> some TabContent<AppTab> {
-        Tab(t.title, systemImage: t.systemImage, value: t) {
+        Tab(value: t) {
+            // The content keeps the reader's own size; only the bar and
+            // sidebar are capped, below.
             TabRoot(tab: t)
+                .dynamicTypeSize(typeSize)
+        } label: {
+            Label(t.title, systemImage: t.systemImage)
         }
     }
 }
@@ -91,10 +107,58 @@ private struct TabRoot: View {
     @Environment(Navigator.self) private var nav
     #if os(iOS)
     @Environment(AppModel.self) private var app
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showBand = false
     #endif
 
+    /// Workouts and Activities are list and detail side by side where
+    /// there's room; the rest, and every tab on iPhone, are one stack.
+    private var splits: Bool {
+        guard tab == .workouts || tab == .activities else { return false }
+        #if os(iOS)
+        return sizeClass == .regular
+        #else
+        return true
+        #endif
+    }
+
     var body: some View {
+        if splits {
+            NavigationSplitView {
+                root
+                    .environment(\.splitList, true)
+                    .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 480)
+            } detail: {
+                // The tab's stack: the row picked is the detail's root (no
+                // back button to an empty column), and links inside the
+                // detail push above it.
+                NavigationStack(path: detailPath) {
+                    Group {
+                        if let first = nav.path(tab).first {
+                            RouteDestination(route: first)
+                        } else {
+                            SplitPlaceholder(tab: tab)
+                        }
+                    }
+                    .navigationDestination(for: Route.self) { RouteDestination(route: $0) }
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+        } else {
+            stack
+        }
+    }
+
+    /// The tab's stack above the detail's root, the row picked.
+    private var detailPath: Binding<[Route]> {
+        Binding {
+            Array(nav.path(tab).dropFirst())
+        } set: { rest in
+            nav.setPath(nav.path(tab).prefix(1) + rest, for: tab)
+        }
+    }
+
+    private var stack: some View {
         NavigationStack(path: nav.binding(tab)) {
             root
                 #if os(iOS)

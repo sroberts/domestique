@@ -1,3 +1,4 @@
+import DomestiqueCore
 import SwiftUI
 
 /// One zone in a time-in-zones list.
@@ -21,7 +22,10 @@ public struct ZoneRow: Identifiable, Sendable {
 
 /// Time in zones as labelled horizontal bars: label and threshold, a bar in
 /// the zone's colour, the time in mono, and the share. Port of ZoneRows.svelte.
+/// At accessibility sizes each zone stacks its name, its time and its bar,
+/// so the row fits a phone instead of pushing the bar off it.
 public struct ZoneRowsView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 120
     @ScaledMetric(relativeTo: .caption) private var timeWidth: CGFloat = 60
     @ScaledMetric(relativeTo: .caption) private var pctWidth: CGFloat = 40
@@ -34,34 +38,27 @@ public struct ZoneRowsView: View {
     public var body: some View {
         let longest = max(1, rows.map(\.seconds).max() ?? 0)
         let total = rows.reduce(0) { $0 + $1.seconds }
-        VStack(spacing: Space.s2) {
+        VStack(spacing: typeSize.isAccessibilitySize ? Space.s3 : Space.s2) {
             ForEach(rows) { row in
                 let pct = total > 0 ? Int((row.seconds / total * 100).rounded()) : 0
-                HStack(spacing: Space.s2) {
-                    HStack(spacing: 6) {
-                        Text(row.label).font(.smallStrong)
-                        if let hint = row.hint {
-                            Text(hint).font(.smallText).foregroundStyle(.inkMuted)
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: Space.s1) {
+                            label(row, wraps: true)
+                            HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
+                                time(row)
+                                share(pct)
+                            }
+                            bar(row, longest: longest)
+                        }
+                    } else {
+                        HStack(spacing: Space.s2) {
+                            label(row).frame(width: labelWidth, alignment: .leading)
+                            bar(row, longest: longest)
+                            time(row).frame(width: timeWidth, alignment: .trailing)
+                            share(pct).frame(width: pctWidth, alignment: .trailing)
                         }
                     }
-                    .lineLimit(1)
-                    .frame(width: labelWidth, alignment: .leading)
-                    GeometryReader { geo in
-                        if row.seconds > 0 {
-                            UnevenRoundedRectangle(bottomTrailingRadius: Radius.s, topTrailingRadius: Radius.s)
-                                .fill(row.color)
-                                .frame(width: max(2, geo.size.width * row.seconds / longest))
-                        }
-                    }
-                    .frame(height: 10)
-                    Text(ZoneFormat.clock(row.seconds))
-                        .font(.monoSmall)
-                        .foregroundStyle(row.seconds == 0 ? Color.inkMuted : .ink)
-                        .frame(width: timeWidth, alignment: .trailing)
-                    Text("\(pct)%")
-                        .font(.monoSmall)
-                        .foregroundStyle(.inkMuted)
-                        .frame(width: pctWidth, alignment: .trailing)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel([row.label, row.hint].compactMap { $0 }.joined(separator: " "))
@@ -69,6 +66,41 @@ public struct ZoneRowsView: View {
             }
         }
         .foregroundStyle(.ink)
+    }
+
+    private func label(_ row: ZoneRow, wraps: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(row.label).font(.smallStrong)
+            if let hint = row.hint {
+                Text(hint).font(.smallText).foregroundStyle(.inkMuted)
+            }
+        }
+        .lineLimit(wraps ? nil : 1)
+    }
+
+    private func bar(_ row: ZoneRow, longest: Double) -> some View {
+        GeometryReader { geo in
+            if row.seconds > 0 {
+                UnevenRoundedRectangle(bottomTrailingRadius: Radius.s, topTrailingRadius: Radius.s)
+                    .fill(row.color)
+                    .frame(width: max(2, geo.size.width * row.seconds / longest))
+            }
+        }
+        .frame(height: 10)
+    }
+
+    private func time(_ row: ZoneRow) -> some View {
+        Text(Format.clock(row.seconds))
+            .font(.monoSmall)
+            .foregroundStyle(row.seconds == 0 ? Color.inkMuted : .ink)
+            .lineLimit(1)
+    }
+
+    private func share(_ pct: Int) -> some View {
+        Text("\(pct)%")
+            .font(.monoSmall)
+            .foregroundStyle(.inkMuted)
+            .lineLimit(1)
     }
 }
 
@@ -115,7 +147,7 @@ public struct ZoneBarView: View {
                         swatch(part.zone).frame(width: 10, height: 10).clipShape(.rect(cornerRadius: 2))
                         Text(part.zone == 0 ? "<Z1" : "Z\(part.zone)").font(.smallStrong)
                         Spacer(minLength: Space.s2)
-                        Text(ZoneFormat.clock(part.seconds)).font(.monoSmall)
+                        Text(Format.clock(part.seconds)).font(.monoSmall)
                     }
                     .foregroundStyle(part.seconds == 0 ? Color.inkMuted : .ink)
                     .accessibilityElement(children: .ignore)
@@ -135,14 +167,9 @@ public struct ZoneBarView: View {
     }
 }
 
-/// format.ts `clock` and a spoken form, kept here so the views stand alone.
+/// A zone's time for VoiceOver ("12 minutes, 30 seconds"); the printed
+/// clock is `Format.clock`.
 enum ZoneFormat {
-    static func clock(_ seconds: Double) -> String {
-        let s = max(0, Int(seconds.rounded(.down)))
-        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
-    }
-
     static func spoken(_ seconds: Double) -> String {
         Duration.seconds(max(0, seconds.rounded(.down))).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
     }

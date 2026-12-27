@@ -32,7 +32,7 @@ struct ExerciseAliasesScreen: View {
                 }
             } else if failed {
                 scroll {
-                    EmptyState("Couldn't load exercise names", message: "No connection. Try again when you can reach the Mac Mini.") {
+                    EmptyState("Couldn't load exercise names", message: "No connection. Try again when you can reach the server.") {
                         Button("Try again") { Task { await load() } }.buttonStyle(.standard)
                     }
                 }
@@ -174,7 +174,7 @@ struct ExerciseAliasesScreen: View {
 enum TrendsFailure {
     static func message(_ error: any Error, verb: String) -> String {
         switch error as? APIError {
-        case .offline: "No connection. Try again when you can reach the Mac Mini."
+        case .offline: "No connection. Try again when you can reach the server."
         case .auth, .notConfigured: "The server didn't accept this device's token. Save a new one in Settings."
         case .http(_, let message, _) where !message.isEmpty: message
         default: "Couldn't \(verb) that. Try again."

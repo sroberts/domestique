@@ -17,6 +17,20 @@ struct AskScreen: View {
     /// /v1/me was asked and didn't answer; nil until it's been asked.
     @State private var checked = false
     @FocusState private var focused: Bool
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    /// The box takes focus on arrival only where a keyboard is likely (the
+    /// Mac, an iPad in regular width); on an iPhone the keyboard would hide
+    /// the examples before they're read.
+    private var focusOnAppear: Bool {
+        #if os(iOS)
+        sizeClass == .regular
+        #else
+        true
+        #endif
+    }
 
     static let examples = [
         "How has my threshold moved since June?",
@@ -122,7 +136,7 @@ struct AskScreen: View {
             .onChange(of: convo.asking) { scrollDown(proxy) }
         }
         .onAppear {
-            focused = true
+            if focusOnAppear { focused = true }
             #if DEBUG
             // DOMESTIQUE_DEBUG_ASK asks a question at launch, for a headless
             // simulator that can't type.

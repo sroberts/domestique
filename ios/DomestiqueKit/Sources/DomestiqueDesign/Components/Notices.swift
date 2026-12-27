@@ -27,7 +27,7 @@ public struct StaleLine: View {
 
     /// - Parameters:
     ///   - savedAt: when the data shown was fetched.
-    ///   - note: a sentence after, such as "Changes need the Mac Mini."
+    ///   - note: a sentence after, such as "Changes need the server."
     public init(_ subject: String, savedAt: Date, now: Date = .now, note: String? = nil) {
         self.text = Self.message(subject, savedAt: savedAt, now: now, note: note)
     }
@@ -96,7 +96,7 @@ public extension EmptyState where Actions == EmptyView {
 #Preview("Notices") {
     VStack(alignment: .leading, spacing: Space.s4) {
         StaleLine("today", savedAt: .now.addingTimeInterval(-3 * 3600))
-        StaleLine("gear", savedAt: .now.addingTimeInterval(-2 * 86_400), note: "Changes need the Mac Mini.")
+        StaleLine("gear", savedAt: .now.addingTimeInterval(-2 * 86_400), note: "Changes need the server.")
         Rule()
         EmptyState("No activities yet", message: "Connect Wahoo and Whoop, or import your Strava archive, and every ride and lift lands here on its own.") {
             Button("Set up imports") {}.buttonStyle(.standard)

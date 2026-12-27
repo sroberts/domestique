@@ -93,7 +93,7 @@ struct SleepScreen: View {
                     .buttonStyle(.standard)
             }
         } else if failed {
-            EmptyState("Couldn't load sleep", message: "The Mac Mini didn't answer, and there's no earlier copy on this device.") {
+            EmptyState("Couldn't load sleep", message: "The server didn't answer, and there's no earlier copy on this device.") {
                 Button("Try again") { Task { await load() } }
                     .buttonStyle(.standard)
             }

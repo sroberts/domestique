@@ -34,7 +34,9 @@ struct CurveChart: View {
 
     @State private var hover: Int?
     @State private var width: CGFloat = 0
-    @ScaledMetric(relativeTo: .caption) private var leadWidth: CGFloat = 30
+    @CappedMetric private var leadWidth: CGFloat = 30
+    /// Room between two duration labels' centres: grows with the labels.
+    @CappedMetric private var labelGap: CGFloat = 40
 
     private let height: CGFloat = 200
 
@@ -167,7 +169,7 @@ struct CurveChart: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading, values: PlotMath.ticks(lo, hi, count: 4)) { value in
+            AxisMarks(position: .leading, values: DomestiqueCore.Chart.ticks(lo, hi, count: 4)) { value in
                 AxisGridLine(stroke: ChartStyle.rule).foregroundStyle(.grid)
                 AxisValueLabel {
                     if let v = value.as(Double.self) {
@@ -181,7 +183,7 @@ struct CurveChart: View {
             hover.map { xs[min($0, xs.count - 1)] }
         } set: { x in
             // Nearest on the log scale, as the finger sees it.
-            hover = x.map { PlotMath.nearest(xs.map(log), log(max(1, $0))) }
+            hover = x.map { DomestiqueCore.Chart.nearest(xs.map(log), log(max(1, $0))) }
         })
         .frame(height: height)
         // Room for the top tick's label, and the last date under the last bar.
@@ -212,7 +214,10 @@ struct CurveChart: View {
         func x(_ i: Int) -> Double { b > a ? (log(xs[i]) - a) / (b - a) * plotW : 0 }
         var out: [Int] = []
         for i in [0, 2, 5, 8, 11, 14, 16] where i < xs.count {
-            if let prev = out.last, x(i) - x(prev) < 40 { continue }
+            if let prev = out.last, x(i) - x(prev) < labelGap { continue }
+            // Centred this near the right edge, it would hang off the plot;
+            // only the last duration, which hangs inward, goes there.
+            if i != xs.count - 1, plotW - x(i) < labelGap / 2 { continue }
             out.append(i)
         }
         return out

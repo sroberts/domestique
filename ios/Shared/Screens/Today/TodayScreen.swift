@@ -91,7 +91,10 @@ struct TodayScreen: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if app.showsAsk && !nav.askTab {
             ToolbarItem(placement: .primaryAction) {
-                AskLink { _ in nav.open(.ask) }
+                AskLink { q in
+                    AskConversation.shared.prefill(q)
+                    nav.open(.ask)
+                }
             }
         }
         #if os(macOS)
@@ -139,7 +142,7 @@ struct TodayScreen: View {
         } else if model.phase == .none {
             EmptyState(
                 "No connection",
-                message: "Domestique can't reach the Mac Mini and has nothing saved for today yet. Sessions you start still log on this device and sync later."
+                message: "Domestique can't reach the server and has nothing saved for today yet. Sessions you start still log on this device and sync later."
             ) {
                 Button("Try again") { Task { await refresh() } }.buttonStyle(.standard)
             }

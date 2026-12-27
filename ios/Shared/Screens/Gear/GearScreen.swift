@@ -70,7 +70,7 @@ struct GearScreen: View {
                             Button("Sign in") { nav.open(.settings) }.buttonStyle(.standard)
                         }
                     } else {
-                        EmptyState("Gear needs the Mac Mini", message: "There's no connection, and gear hasn't been opened on this device before.") {
+                        EmptyState("Gear needs the server", message: "There's no connection, and gear hasn't been opened on this device before.") {
                             Button("Try again") { Task { await load() } }.buttonStyle(.standard)
                         }
                     }
@@ -119,7 +119,7 @@ struct GearScreen: View {
         let first = sensorsFirst(g, active: active)
         return List {
             if let stale {
-                StaleLine("gear", savedAt: stale, note: "Changes need the Mac Mini.")
+                StaleLine("gear", savedAt: stale, note: "Changes need the server.")
                     .listRowBackground(Color.bg)
                     .listRowSeparator(.hidden)
             }

@@ -65,12 +65,20 @@ public struct StatGrid: View {
     }
 
     private var columnCount: Int {
-        if typeSize.isAccessibilitySize { return 2 }
         #if os(macOS)
-        return 5
+        Self.columns(typeSize, regular: true)
         #else
-        return sizeClass == .regular ? 5 : 3
+        Self.columns(typeSize, regular: sizeClass == .regular)
         #endif
+    }
+
+    /// Five columns where there's room and three on a phone; two at the
+    /// first accessibility sizes and one past them, where a label such as
+    /// "DISTANCE" is wider than half a phone and would break mid-word.
+    nonisolated static func columns(_ size: DynamicTypeSize, regular: Bool) -> Int {
+        if size >= .accessibility3 { return 1 }
+        if size.isAccessibilitySize { return 2 }
+        return regular ? 5 : 3
     }
 }
 

@@ -99,7 +99,7 @@ struct HrAlignmentControl: View {
                 saved += 1
                 await onChange()
             } catch {
-                self.error = "Couldn't save. This needs the Mac Mini."
+                self.error = "Couldn't save. This needs the server."
             }
         }
     }

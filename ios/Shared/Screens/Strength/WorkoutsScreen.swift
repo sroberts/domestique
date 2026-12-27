@@ -142,7 +142,7 @@ struct WorkoutsScreen: View {
     private var noticeItems: [String] {
         var out: [String] = []
         if let stale {
-            out.append(StaleLine.message("workouts", savedAt: stale, note: "You can start one; editing needs the Mac Mini."))
+            out.append(StaleLine.message("workouts", savedAt: stale, note: "You can start one; editing needs the server."))
         } else if auth {
             out.append(Self.authText)
         }
@@ -155,7 +155,7 @@ struct WorkoutsScreen: View {
     @ViewBuilder private var empty: some View {
         Section {
             if failed {
-                EmptyState("No connection", message: "Domestique can't reach the Mac Mini, and no workouts are saved on this device yet.") {
+                EmptyState("No connection", message: "Domestique can't reach the server, and no workouts are saved on this device yet.") {
                     Button("Try again") { Task { await load() } }.buttonStyle(.standard)
                 }
             } else {
@@ -391,7 +391,7 @@ private struct WorkoutRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.s4) {
-            NavigationLink(value: Route.workout(id: row.id)) {
+            RouteLink(Route.workout(id: row.id)) {
                 VStack(alignment: .leading, spacing: Space.s1) {
                     Text(row.name)
                         .font(hero ? .screenTitle : .lead)

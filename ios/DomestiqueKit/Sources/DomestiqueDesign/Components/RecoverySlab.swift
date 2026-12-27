@@ -19,6 +19,14 @@ public enum RecoveryBand: String, Sendable, CaseIterable {
 
     /// The word VoiceOver says beside the score, since colour alone says nothing.
     public var name: String { rawValue }
+
+    /// The ink on a slab painted for `band`: dark on a recovery colour, the
+    /// page's ink on the unscored surface. Labels on the slab name it
+    /// outright, since `.foreground` resolves to the page's ink, which is
+    /// bone on the slab in dark mode.
+    public static func ink(on band: RecoveryBand?) -> Color {
+        band == nil ? .ink : .onColor
+    }
 }
 
 /// The slab behind Today's verdict: a solid block in the recovery colour
@@ -37,7 +45,7 @@ public struct RecoverySlabShape<Content: View>: View {
 
     public var body: some View {
         content
-            .foregroundStyle(band == nil ? Color.ink : .onColor)
+            .foregroundStyle(RecoveryBand.ink(on: band))
             .padding(.horizontal, Space.s4)
             .padding(.top, Space.s4)
             .padding(.bottom, Space.s5)
@@ -63,7 +71,7 @@ private struct SlabPreview: View {
             Grid(alignment: .topLeading, horizontalSpacing: Space.s4, verticalSpacing: Space.s2) {
                 GridRow {
                     VStack(alignment: .leading, spacing: Space.s2) {
-                        Text("Sat 5 Dec · Recovery").dataLabel(.foreground)
+                        Text("Sat 5 Dec · Recovery").dataLabel(RecoveryBand.ink(on: band))
                         Text(band == nil ? "Lift as planned" : "Go hard today").font(.screenTitle)
                     }
                     if let score, let band {
