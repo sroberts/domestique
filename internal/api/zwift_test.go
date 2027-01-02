@@ -46,10 +46,21 @@ func TestZwiftRoutes(t *testing.T) {
 		}
 	}
 
+	// Rides with no altitude can't say how hilly they were.
+	for i := range 3 {
+		if err := st.PutActivity(context.Background(), store.Activity{ID: fmt.Sprint("blind", i), Sport: "virtual_ride",
+			StartAt: time.Now().AddDate(0, 0, -i-1).UnixMilli(), ElapsedS: 3600, MovingS: 3600, DistanceM: 12000, Metrics: json.RawMessage(`{}`)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r := get("?limit=1"); r.PaceRides != 0 {
+		t.Fatalf("pace from %d rides with no altitude", r.PaceRides)
+	}
+
 	// Three flat hours at 20 km/h: slower than assumed, so routes take longer.
 	for i := range 3 {
 		if err := st.PutActivity(context.Background(), store.Activity{ID: fmt.Sprint("r", i), Sport: "virtual_ride",
-			StartAt: time.Now().AddDate(0, 0, -i-1).UnixMilli(), ElapsedS: 3600, MovingS: 3600, DistanceM: 20000, Metrics: json.RawMessage(`{}`)}); err != nil {
+			StartAt: time.Now().AddDate(0, 0, -i-1).UnixMilli(), ElapsedS: 3600, MovingS: 3600, DistanceM: 20000, Metrics: json.RawMessage(`{"ascent_m":1}`)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -105,14 +116,22 @@ func TestRidePlanOnAZwiftRoute(t *testing.T) {
 
 func TestARouteRiddenFastCounts(t *testing.T) {
 	p := store.RidePlan{DurationMin: 60, RouteInfo: &zwift.Ride{DistanceKm: 20}}
-	fast := store.Activity{MovingS: 40 * 60, DistanceM: 20100}
+	fast := store.Activity{Sport: "virtual_ride", MovingS: 40 * 60, DistanceM: 20100}
 	if !covers(p, fast) {
 		t.Error("the whole route in 40 of 60 min should count")
 	}
 	if fast.DistanceM = 9000; covers(p, fast) {
 		t.Error("under half the route in 40 of 60 min shouldn't count")
 	}
-	p.RouteInfo, fast.DistanceM = nil, 20100
+	fast.DistanceM, fast.Sport = 20100, "ride"
+	if covers(p, fast) {
+		t.Error("an outdoor ride doesn't ride a Zwift route")
+	}
+	fast.Sport, fast.MovingS = "virtual_ride", 25*60
+	if covers(p, fast) {
+		t.Error("25 of 60 min is too short, whatever the distance")
+	}
+	p.RouteInfo, fast.MovingS = nil, 40*60
 	if covers(p, fast) {
 		t.Error("with no route, distance says nothing")
 	}

@@ -104,6 +104,9 @@ func (a *API) effortPace(ctx context.Context) (kmh float64, rides int, err error
 		}
 		var m activity.Metrics
 		_ = json.Unmarshal(x.Metrics, &m)
+		if m.AscentM <= 0 {
+			continue // no altitude recorded, so a hilly ride would read as a slow flat one
+		}
 		v := zwift.EffortKm(x.DistanceM/1000, float64(m.AscentM)) / (float64(mins) / 60)
 		if v >= 10 && v <= 70 { // a trainer's odd distance says nothing
 			speeds = append(speeds, v)

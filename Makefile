@@ -69,12 +69,14 @@ conformance: ## Run the built binary against the Outpost service checklist
 
 check: fmt-check tidy lint cover test-race web-check conformance ## Everything CI runs
 
-# Zwift adds routes a few times a year; this takes them from the newest
-# zwift-data package (MIT).
+# Zwift adds routes a few times a year. To pick them up, raise this version of
+# the zwift-data package (MIT) and run the target. The package's code runs with
+# nothing but read access.
+ZWIFT_DATA := 2.3.0
 zwift-routes: ## Refresh internal/zwift/routes.json from zwift-data
 	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
-	(cd "$$tmp" && npm pack --silent zwift-data >/dev/null && tar xzf zwift-data-*.tgz) && \
-	node scripts/zwift-routes.mjs "$$tmp/package" > "$$tmp/routes.json" && \
+	(cd "$$tmp" && npm pack --silent zwift-data@$(ZWIFT_DATA) >/dev/null && tar xzf zwift-data-*.tgz) && \
+	node --permission --allow-fs-read="*" scripts/zwift-routes.mjs "$$tmp/package" > "$$tmp/routes.json" && \
 	cp "$$tmp/routes.json" internal/zwift/routes.json && cp "$$tmp/package/LICENSE" internal/zwift/LICENSE.zwift-data
 
 # Score the models on Domestique's questions (internal/coach/eval). With

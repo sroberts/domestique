@@ -3,7 +3,7 @@
 //
 // routes.json is generated from zwift-data (MIT licence, see
 // LICENSE.zwift-data) by `make zwift-routes`. Zwift adds routes a few times a
-// year; run it again to pick them up. Routes with no climbing recorded there
+// year; raise ZWIFT_DATA in the Makefile and run it to pick them up. Routes with no climbing recorded there
 // are left out.
 package zwift
 

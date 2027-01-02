@@ -24,18 +24,28 @@
   let laps = $derived(Number(form?.laps) || 1);
   // What the route on the form comes to; before the list loads, as saved.
   let info = $derived(route ? routeRide(route, laps) : form?.route ? editing?.route_info : undefined);
-  // A length typed by hand stays; otherwise it follows the route and laps.
-  let typedMinutes = false;
+  // The length the sheet filled in itself. While the field still holds it, it
+  // follows the route and laps; a length set by hand stays.
+  const USUAL = '60';
+  let filled = '';
+  let before = USUAL; // the length to go back to without the route
 
   async function loadRoutes() {
     if (routes.length) return;
     const r = await fetchZwiftRoutes();
     routes = r.data?.routes ?? [];
     ownPace = (r.data?.pace_rides ?? 0) > 0;
+    knowFilled();
+  }
+
+  /** A saved ride whose length is its route's estimate was filled in, not set by hand. */
+  function knowFilled() {
+    if (editing && form && route && form.minutes === String(routeMinutes(route, laps))) filled = form.minutes;
   }
 
   function pick(r: ZwiftRoute) {
     if (!form) return;
+    if (!form.route) before = form.minutes;
     // Name the ride for the route, unless it has a name of its own.
     if (!form.name.trim() || (route && form.name === routeTitle(route))) form.name = routeTitle(r);
     form.route = r.slug;
@@ -45,14 +55,15 @@
   }
 
   function dropRoute() {
-    if (!form) return;
+    if (!form?.route) return;
     if (route && form.name === routeTitle(route)) form.name = '';
+    if (form.minutes === filled) form.minutes = filled = before;
     form.route = '';
     form.laps = '1';
   }
 
   function fitMinutes(r = route) {
-    if (form && r && !typedMinutes) form.minutes = String(routeMinutes(r, Number(form.laps) || 1));
+    if (form && r && form.minutes === filled) form.minutes = filled = String(routeMinutes(r, Number(form.laps) || 1));
   }
 
   /** Opens the sheet: on a plan to change it, else blank for date. */
@@ -60,11 +71,13 @@
     editing = p ?? null;
     msg = '';
     picking = false;
-    typedMinutes = false;
-    void loadRoutes();
+    before = USUAL;
+    filled = p ? '' : USUAL;
     form = p
       ? { date: p.date, name: p.name, kind: p.kind, minutes: String(p.duration_min), intensity: p.intensity, tss: p.tss ? String(p.tss) : '', notes: p.notes, route: p.route ?? '', laps: String(p.laps || 1) }
-      : { date: date ?? today, name: '', kind: 'indoor', minutes: '60', intensity: 'endurance', tss: '', notes: '', route: '', laps: '1' };
+      : { date: date ?? today, name: '', kind: 'indoor', minutes: USUAL, intensity: 'endurance', tss: '', notes: '', route: '', laps: '1' };
+    knowFilled();
+    void loadRoutes();
     dialog?.showModal();
   }
 
@@ -130,7 +143,7 @@
         <legend class="label">Where</legend>
         <div class="seg" role="radiogroup">
           <label class:on={form.kind === 'indoor'}><input type="radio" bind:group={form.kind} value="indoor" /> Indoor</label>
-          <label class:on={form.kind === 'outdoor'}><input type="radio" bind:group={form.kind} value="outdoor" /> Outdoor</label>
+          <label class:on={form.kind === 'outdoor'}><input type="radio" bind:group={form.kind} value="outdoor" onchange={dropRoute} /> Outdoor</label>
         </div>
       </fieldset>
       {#if form.kind === 'indoor' && (routes.length || form.route)}
@@ -163,7 +176,7 @@
       <div class="two">
         <label class="f">
           <span class="label">Length</span>
-          <span class="field"><input class="mono" inputmode="numeric" bind:value={form.minutes} oninput={() => (typedMinutes = true)} required /><span class="unit">min</span></span>
+          <span class="field"><input class="mono" inputmode="numeric" bind:value={form.minutes} required /><span class="unit">min</span></span>
         </label>
         <label class="f">
           <span class="label">Target <span class="opt">optional</span></span>

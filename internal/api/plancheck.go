@@ -46,7 +46,11 @@ var intensityRank = map[string]int{"recovery": 0, "endurance": 1, "tempo": 2, "t
 
 // planShortShare is how much of the planned time (or, on a planned Zwift
 // route, of its distance) a ride must cover to count as ridden as planned.
-const planShortShare = 0.8
+// A route ridden in less than that time must still take routeTimeShare of it.
+const (
+	planShortShare = 0.8
+	routeTimeShare = 0.5
+)
 
 // rideMinutes is how long a ride went, moving time first.
 func rideMinutes(act store.Activity) int {
@@ -59,13 +63,16 @@ func rideMinutes(act store.Activity) int {
 
 // covers says whether act lasted long enough to count as p ridden: at
 // least planShortShare of the planned time. A commute before the planned
-// ride doesn't tick it off. On a planned Zwift route its distance counts as
-// well, since the planned time is only an estimate of how long it takes.
+// ride doesn't tick it off. On a planned Zwift route an indoor ride's
+// distance counts as well, since the planned time is usually an estimate of
+// how long the route takes. It still has to last half that time, so a short
+// route in a ride planned to go on for an hour doesn't tick it off alone.
 func covers(p store.RidePlan, act store.Activity) bool {
-	if p.RouteInfo != nil && act.DistanceM >= planShortShare*1000*p.RouteInfo.DistanceKm {
-		return true
+	share := planShortShare
+	if p.RouteInfo != nil && act.Sport == activity.SportVirtualRide && act.DistanceM >= planShortShare*1000*p.RouteInfo.DistanceKm {
+		share = routeTimeShare
 	}
-	return float64(rideMinutes(act)) >= planShortShare*float64(p.DurationMin)
+	return float64(rideMinutes(act)) >= share*float64(p.DurationMin)
 }
 
 // riddenAs buckets a ride into an intensity: by intensity factor when it
