@@ -2,9 +2,10 @@
 // polls them for new data. Webhooks can't reach a loopback-only Outpost
 // service through the login gateway, so everything is polled.
 //
-// Client secrets come from files named in the environment, never the
-// manifest; OAuth tokens live in SQLite under OUTPOST_STORAGE_DIR so backup
-// and restore carry them.
+// Client secrets come from the environment, where Outpost puts its secrets,
+// or from files named there: never from the manifest's plaintext env table.
+// OAuth tokens live in SQLite under OUTPOST_STORAGE_DIR so backup and
+// restore carry them.
 package provider
 
 import (
@@ -41,25 +42,29 @@ type Config struct {
 func (c Config) Configured() bool { return c.ClientID != "" && c.ClientSecret != "" }
 
 // LoadConfig reads <PREFIX>_CLIENT_ID (or _CLIENT_ID_FILE) and the client
-// secret from the file named by <PREFIX>_CLIENT_SECRET_FILE. The secret is
-// never taken from the environment itself: the Outpost manifest is plaintext
-// and its env shows up in the process table (outpost-service-spec.md §3,
-// Secrets), so a secret set there is refused rather than quietly used.
+// secret from <PREFIX>_CLIENT_SECRET, or else from the file named by
+// <PREFIX>_CLIENT_SECRET_FILE. The variable is how an Outpost secret
+// arrives (outpost-service-spec.md §3, Secrets: `outpost secret set`), so
+// it wins when both are set, as a secret replaces a manifest env key of
+// its name; the file is then not read, and an older manifest that still
+// names one keeps working. What to avoid is the secret's value in the
+// manifest's env table, which is plaintext; this can't tell that apart
+// from an Outpost secret, so it is documented rather than refused.
 func LoadConfig(c Config, prefix string) (Config, error) {
-	if os.Getenv(prefix+"_CLIENT_SECRET") != "" {
-		return c, fmt.Errorf("%s_CLIENT_SECRET is set in the environment; put the secret in a file readable only by you (chmod 600) and set %s_CLIENT_SECRET_FILE to its path instead", prefix, prefix)
-	}
 	var err error
 	if c.ClientID, err = fromEnvOrFile(prefix + "_CLIENT_ID"); err != nil {
 		return c, err
 	}
 	if c.ClientID == "" {
-		return c, nil // not set up yet: the secret file needn't exist
+		return c, nil // not set up yet: the secret needn't exist
+	}
+	if c.ClientSecret = strings.TrimSpace(os.Getenv(prefix + "_CLIENT_SECRET")); c.ClientSecret != "" {
+		return c, nil
 	}
 	key := prefix + "_CLIENT_SECRET_FILE"
 	path := os.Getenv(key)
 	if path == "" {
-		return c, fmt.Errorf("%s_CLIENT_ID is set but %s isn't: name the file holding the client secret", prefix, key)
+		return c, fmt.Errorf("%s_CLIENT_ID is set but the client secret isn't: set the Outpost secret %s_CLIENT_SECRET (outpost secret set), or name a file holding it in %s", prefix, prefix, key)
 	}
 	if c.ClientSecret, err = readSecretFile(key, path); err != nil {
 		return c, err

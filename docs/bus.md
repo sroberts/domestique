@@ -8,7 +8,7 @@ Status: live when Outpost runs the bus (`OUTPOST_BUS_URL` set). Without it Domes
 
 ## Who and where
 
-Domestique is a single-athlete service. It learns who that is from the login gateway: `outpostuser` is the user on the last verified request. Until the first such request, events wait in the outbox. Card links use `DOMESTIQUE_PUBLIC_URL` when it is set, and otherwise the address the gateway forwarded that request to (`X-Forwarded-Proto` and `X-Forwarded-Host`). When the address changes, every card is sent again.
+Domestique is a single-athlete service. `outpostuser` is its owner: `DOMESTIQUE_OWNER` when that is set, and otherwise the first user the login gateway vouches for, who stays the owner whoever opens the app later. Until there is one, events wait in the outbox. Card links use `DOMESTIQUE_PUBLIC_URL` when it is set, and otherwise the address the gateway forwarded that request to (`X-Forwarded-Proto` and `X-Forwarded-Host`). When the address changes, every card is sent again.
 
 ## Sends: cards
 

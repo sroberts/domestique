@@ -61,6 +61,8 @@ func (f *Follower) Handle(ctx context.Context, e bus.Event) error {
 	var d blockData
 	if err := json.Unmarshal(e.Data, &d); err != nil {
 		f.Log.Warn("bus: block.moved unreadable", "id", e.ID, "err", err.Error())
+		// Redelivering can't make it readable. The reason names no contents.
+		e.Refuse("block.moved.v1 data is not the JSON object this app reads")
 		return nil
 	}
 	if d.Source.App != f.App || d.RRule != "" {
@@ -129,19 +131,21 @@ func (f *Follower) day(d blockData) (string, bool) {
 	return t.In(f.Loc).Format(time.DateOnly), true
 }
 
-// Recorder notes the user and address of requests the login gateway
-// vouched for: who card events are for, and where cards link.
+// Recorder notes the first user, and the address, of requests the login
+// gateway vouched for: the owner card events and notifications are for
+// when DOMESTIQUE_OWNER doesn't say, and where cards link.
 type Recorder struct {
-	Store  func() *store.Store // nil until the store is open
-	Fixed  string              // DOMESTIQUE_PUBLIC_URL, which wins when set
-	Log    *slog.Logger
-	mu     sync.Mutex
-	user   string
-	origin string
+	Store   func() *store.Store // nil until the store is open
+	Fixed   string              // DOMESTIQUE_PUBLIC_URL, which wins when set
+	Log     *slog.Logger
+	mu      sync.Mutex
+	settled bool // an owner is recorded: later users change nothing
+	origin  string
 }
 
-// Wrap records each verified request's user and origin, writing only when
-// either changes. It goes inside the gateway's middleware.
+// Wrap records the first verified request's user as the owner, if there is
+// none, and each request's origin when it changes. It goes inside the
+// gateway's middleware.
 func (rc *Recorder) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, ok := auth.UserFrom(r.Context()); ok && u.Verified && u.Username != "" {
@@ -153,18 +157,28 @@ func (rc *Recorder) Wrap(next http.Handler) http.Handler {
 
 func (rc *Recorder) saw(ctx context.Context, user, origin string) {
 	rc.mu.Lock()
-	same := user == rc.user && origin == rc.origin
+	settled, same := rc.settled, origin == rc.origin
 	rc.mu.Unlock()
 	st := rc.Store()
-	if same || st == nil {
+	if settled && same || st == nil {
 		return
 	}
-	if err := st.SetBusIdentity(ctx, user, origin); err != nil {
-		rc.Log.Warn("recording the gateway's user", "err", err.Error())
+	if !settled {
+		claimed, err := st.ClaimBusUser(ctx, user)
+		if err != nil {
+			rc.Log.Warn("recording the gateway's user", "err", err.Error())
+			return
+		}
+		if claimed {
+			rc.Log.Info("owner recorded: the first user through the gateway; events and notifications are theirs. Set DOMESTIQUE_OWNER to change it", "owner", user)
+		}
+	}
+	if err := st.SetBusIdentity(ctx, "", origin); err != nil {
+		rc.Log.Warn("recording the gateway's address", "err", err.Error())
 		return
 	}
 	rc.mu.Lock()
-	rc.user, rc.origin = user, origin
+	rc.settled, rc.origin = true, origin
 	rc.mu.Unlock()
 }
 
