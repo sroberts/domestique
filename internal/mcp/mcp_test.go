@@ -160,6 +160,12 @@ func TestRidePlanTools(t *testing.T) {
 	if _, err := st.GetRidePlan(context.Background(), "2026-11-20"); err == nil {
 		t.Fatal("still planned after clearing")
 	}
+	if out := callTool("find_zwift_routes", `{"q":"jungle circuit","max_km":20}`); !strings.Contains(out, "jungle-circuit") {
+		t.Fatalf("find_zwift_routes: %s", out)
+	}
+	if out := callTool("plan_ride", `{"date":"2026-11-20","route":"jungle-circuit","laps":2}`); !strings.Contains(out, "climb_m") {
+		t.Fatalf("plan_ride on a route: %s", out)
+	}
 }
 
 func TestCheckInTools(t *testing.T) {

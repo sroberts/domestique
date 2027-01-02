@@ -18,7 +18,7 @@
   import { askText } from '../lib/checkin';
   import { activeSession, cacheToday, cachedToday, sessionSets } from '../lib/db';
   import { day, duration, recoveryBand, thousands, time, weight } from '../lib/format';
-  import { addDays, dateMs, minutesText, rideMeta } from '../lib/rides';
+  import { addDays, dateMs, minutesText, rideMeta, routeLine } from '../lib/rides';
   import { formCaption, formRange, goalWhen, phaseTag, signed } from '../lib/goal';
   import { link, router } from '../lib/router.svelte';
   import { fetchTemplates, shapeText } from '../lib/templates';
@@ -323,6 +323,7 @@
           <button class="more" onclick={() => rideSheet?.open(ride)} aria-label="Change today's ride">Change</button>
         </div>
         <p class="mono plan-meta"><span class="sport-tag">Ride</span>{' '}{rideMeta(ride)}</p>
+        {#if ride.route_info}<p class="mono plan-meta">{routeLine(ride)}</p>{/if}
         {#if ride.done}
           <a class="ride-done" href={`/activity/${ride.done.id}`} use:link>
             <span class="tick" aria-hidden="true">✓</span>
@@ -362,7 +363,7 @@
             <li>
               <button class="ride-row" onclick={() => rideSheet?.open(p)} aria-label={`Change ${p.name} on ${day(dateMs(p.date))}`}>
                 <span class="mono rd">{day(dateMs(p.date))}</span>
-                <span class="rn">{p.name}</span>
+                <span class="rn">{p.name}{#if p.route_info}<span class="mono rr">{routeLine(p)}</span>{/if}</span>
                 <span class="mono rm">{p.kind === 'indoor' ? 'In' : 'Out'} · {minutesText(p.duration_min)}</span>
               </button>
             </li>
@@ -1040,6 +1041,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-weight: 600;
+  }
+  .rr {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--size-small);
+    font-weight: 400;
+    color: var(--text-muted);
   }
   .rides-none {
     margin-top: var(--space-4);

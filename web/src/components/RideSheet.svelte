@@ -1,10 +1,11 @@
 <script lang="ts">
   // Plan a ride for a day, or change or remove one: a sheet from the bottom.
   import { localDate } from '../lib/api';
-  import { clearRidePlan, moveRidePlan, saveRidePlan } from '../lib/data';
+  import { clearRidePlan, fetchZwiftRoutes, moveRidePlan, saveRidePlan } from '../lib/data';
   import { day } from '../lib/format';
-  import { INTENSITIES, addDays, dateMs, formToPlan, type RideForm } from '../lib/rides';
-  import type { RidePlan } from '../lib/types';
+  import { INTENSITIES, addDays, dateMs, formToPlan, routeMinutes, routeRide, routeText, routeTitle, type RideForm } from '../lib/rides';
+  import type { RidePlan, ZwiftRoute } from '../lib/types';
+  import RoutePicker from './RoutePicker.svelte';
 
   let { planned = [], onsaved }: { planned?: RidePlan[]; onsaved: (msg: string) => void } = $props();
 
@@ -15,13 +16,55 @@
   let msg = $state('');
   const today = localDate();
 
+  // Zwift's routes, fetched once the sheet first opens.
+  let routes = $state<ZwiftRoute[]>([]);
+  let ownPace = $state(false);
+  let picking = $state(false);
+  let route = $derived(routes.find((r) => r.slug === form?.route));
+  let laps = $derived(Number(form?.laps) || 1);
+  // What the route on the form comes to; before the list loads, as saved.
+  let info = $derived(route ? routeRide(route, laps) : form?.route ? editing?.route_info : undefined);
+  // A length typed by hand stays; otherwise it follows the route and laps.
+  let typedMinutes = false;
+
+  async function loadRoutes() {
+    if (routes.length) return;
+    const r = await fetchZwiftRoutes();
+    routes = r.data?.routes ?? [];
+    ownPace = (r.data?.pace_rides ?? 0) > 0;
+  }
+
+  function pick(r: ZwiftRoute) {
+    if (!form) return;
+    // Name the ride for the route, unless it has a name of its own.
+    if (!form.name.trim() || (route && form.name === routeTitle(route))) form.name = routeTitle(r);
+    form.route = r.slug;
+    form.laps = '1';
+    picking = false;
+    fitMinutes(r);
+  }
+
+  function dropRoute() {
+    if (!form) return;
+    if (route && form.name === routeTitle(route)) form.name = '';
+    form.route = '';
+    form.laps = '1';
+  }
+
+  function fitMinutes(r = route) {
+    if (form && r && !typedMinutes) form.minutes = String(routeMinutes(r, Number(form.laps) || 1));
+  }
+
   /** Opens the sheet: on a plan to change it, else blank for date. */
   export function open(p?: RidePlan, date?: string) {
     editing = p ?? null;
     msg = '';
+    picking = false;
+    typedMinutes = false;
+    void loadRoutes();
     form = p
-      ? { date: p.date, name: p.name, kind: p.kind, minutes: String(p.duration_min), intensity: p.intensity, tss: p.tss ? String(p.tss) : '', notes: p.notes }
-      : { date: date ?? today, name: '', kind: 'indoor', minutes: '60', intensity: 'endurance', tss: '', notes: '' };
+      ? { date: p.date, name: p.name, kind: p.kind, minutes: String(p.duration_min), intensity: p.intensity, tss: p.tss ? String(p.tss) : '', notes: p.notes, route: p.route ?? '', laps: String(p.laps || 1) }
+      : { date: date ?? today, name: '', kind: 'indoor', minutes: '60', intensity: 'endurance', tss: '', notes: '', route: '', laps: '1' };
     dialog?.showModal();
   }
 
@@ -90,16 +133,46 @@
           <label class:on={form.kind === 'outdoor'}><input type="radio" bind:group={form.kind} value="outdoor" /> Outdoor</label>
         </div>
       </fieldset>
+      {#if form.kind === 'indoor' && (routes.length || form.route)}
+        <div class="f">
+          <span class="label">Zwift route <span class="opt">optional</span></span>
+          {#if form.route && !picking}
+            <div class="route">
+              <p class="route-name">{info ? routeTitle(info) : form.route}</p>
+              {#if info}<p class="mono route-len">{routeText(info)}</p>{/if}
+              {#if info?.event_only}<p class="help">Only open in Zwift events.</p>{/if}
+              {#if route?.loop}
+                <label class="laps">
+                  <span class="label">Laps</span>
+                  <input class="mono" inputmode="numeric" bind:value={form.laps} oninput={() => fitMinutes()} />
+                </label>
+              {/if}
+              <div class="route-acts">
+                <button class="btn btn-quiet" type="button" onclick={() => (picking = true)} disabled={!routes.length}>Change route</button>
+                <button class="btn btn-quiet" type="button" onclick={dropRoute}>No route</button>
+              </div>
+            </div>
+          {:else if picking}
+            <RoutePicker {routes} onpick={pick} />
+            <button class="btn btn-quiet" type="button" onclick={() => (picking = false)}>{form.route ? 'Keep this route' : 'No route'}</button>
+          {:else}
+            <button class="btn" type="button" onclick={() => (picking = true)}>Choose a route</button>
+          {/if}
+        </div>
+      {/if}
       <div class="two">
         <label class="f">
           <span class="label">Length</span>
-          <span class="field"><input class="mono" inputmode="numeric" bind:value={form.minutes} required /><span class="unit">min</span></span>
+          <span class="field"><input class="mono" inputmode="numeric" bind:value={form.minutes} oninput={() => (typedMinutes = true)} required /><span class="unit">min</span></span>
         </label>
         <label class="f">
           <span class="label">Target <span class="opt">optional</span></span>
           <span class="field"><input class="mono" inputmode="numeric" bind:value={form.tss} placeholder="none" /><span class="unit">TSS</span></span>
         </label>
       </div>
+      {#if form.kind === 'indoor' && route}
+        <p class="help">{ownPace ? 'This route takes you about' : 'This route takes about'} {routeMinutes(route, laps)} min{ownPace ? ', going by your recent indoor rides' : ''}.</p>
+      {/if}
       <label class="f">
         <span class="label">How hard</span>
         <select bind:value={form.intensity}>
@@ -219,6 +292,28 @@
   .help {
     font-size: var(--size-label);
     color: var(--text-muted);
+  }
+  .route {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--edge-w) solid var(--line-strong);
+    border-radius: var(--radius-m);
+  }
+  .route-name {
+    font-weight: 600;
+  }
+  .laps {
+    display: grid;
+    grid-template-columns: auto 5rem;
+    align-items: center;
+    justify-content: start;
+    gap: var(--space-3);
+  }
+  .route-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
   .seg {
     display: grid;

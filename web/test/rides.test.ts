@@ -1,7 +1,8 @@
 // Run with `npm test` (Node's own test runner; Node strips the types).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, formToPlan, minutesText, rideMeta, spanLine, zoneText, type RideForm } from '../src/lib/rides.ts';
+import { addDays, findRoutes, formToPlan, minutesText, rideMeta, routeLine, routeMinutes, routeRide, spanLine, zoneText, type RideForm } from '../src/lib/rides.ts';
+import type { ZwiftRoute } from '../src/lib/types.ts';
 
 test('the ride reads as kind, length, intensity and target', () => {
   assert.equal(rideMeta({ kind: 'indoor', duration_min: 90, intensity: 'threshold', tss: 95 }), 'Indoor · 1 h 30 · Threshold · 95 TSS');
@@ -17,12 +18,12 @@ test('days count on across months and years', () => {
 });
 
 const form = (o: Partial<RideForm> = {}): RideForm => ({
-  date: '2026-11-14', name: ' Zwift:  Jungle Circuit ', kind: 'indoor', minutes: '60', intensity: 'tempo', tss: '', notes: ' ', ...o,
+  date: '2026-11-14', name: ' Zwift:  Jungle Circuit ', kind: 'indoor', minutes: '60', intensity: 'tempo', tss: '', notes: ' ', route: '', laps: '1', ...o,
 });
 
 test('the form becomes a plan', () => {
   assert.deepEqual(formToPlan(form(), '2026-11-13'), {
-    date: '2026-11-14', name: 'Zwift: Jungle Circuit', kind: 'indoor', duration_min: 60, tss: 0, intensity: 'tempo', notes: '',
+    date: '2026-11-14', name: 'Zwift: Jungle Circuit', kind: 'indoor', duration_min: 60, tss: 0, intensity: 'tempo', notes: '', route: '', laps: 0,
   });
   assert.equal((formToPlan(form({ tss: '70' }), '2026-11-13') as { tss: number }).tss, 70);
 });
@@ -46,4 +47,39 @@ test('time in the planned zone reads in minutes', () => {
   assert.equal(zoneText({ zone: 4, zone_seconds: 2040 }), '34 min in zone 4.');
   assert.equal(zoneText({ zone: 2, zone_seconds: 5430 }), '1 h 31 in zone 2.');
   assert.equal(zoneText({}), '');
+});
+
+const route = (o: Partial<ZwiftRoute>): ZwiftRoute => ({
+  slug: 'loop', name: 'Jungle Circuit', world: 'Watopia', lap_km: 7.862, lap_climb_m: 83, lead_in_km: 5.937, lead_in_climb_m: 17,
+  loop: true, event_only: false, lead_in_min: 12, lap_min: 20, ...o,
+});
+
+test('a route counts its lead-in once, however many laps', () => {
+  const r = routeRide(route({}), 3);
+  assert.equal(r.distance_km, 29.5);
+  assert.equal(r.climb_m, 266);
+  assert.equal(routeMinutes(route({}), 3), 72);
+  assert.equal(routeMinutes(route({ lead_in_min: 1, lap_min: 2 }), 1), 10);
+});
+
+test('the route line leaves out what the plan already says', () => {
+  const route_info = routeRide(route({}), 3);
+  assert.equal(routeLine({ name: 'Jungle Circuit in Watopia', laps: 3, route_info }), '3 laps · 29.5 km · 266 m up');
+  assert.equal(routeLine({ name: 'Tempo', laps: 1, route_info }), 'Jungle Circuit · 29.5 km · 266 m up');
+  assert.equal(routeLine({ name: 'Tempo' }), '');
+});
+
+test('routes are found by name or world, and ordered', () => {
+  const all = [route({ slug: 'a', name: 'Long Flat', lap_km: 40, lap_climb_m: 50 }), route({ slug: 'b', name: 'Short Climb', world: 'France', lap_km: 9, lap_climb_m: 700 })];
+  assert.deepEqual(findRoutes(all, ' FRANCE climb ', 'name').map((r) => r.slug), ['b']);
+  assert.deepEqual(findRoutes(all, '', 'distance').map((r) => r.slug), ['b', 'a']);
+  assert.deepEqual(findRoutes(all, '', 'climb').map((r) => r.slug), ['a', 'b']);
+  assert.deepEqual(findRoutes(all, 'nowhere', 'name'), []);
+});
+
+test('the form keeps a route only for an indoor ride', () => {
+  const p = (o: Partial<RideForm>) => formToPlan(form({ route: 'loop', laps: '3', ...o }), '2026-11-13') as { route: string; laps: number };
+  assert.deepEqual([p({}).route, p({}).laps], ['loop', 3]);
+  assert.deepEqual([p({ kind: 'outdoor' }).route, p({ kind: 'outdoor' }).laps], ['', 0]);
+  assert.match(formToPlan(form({ route: 'loop', laps: '0' }), '2026-11-13') as string, /Laps/);
 });

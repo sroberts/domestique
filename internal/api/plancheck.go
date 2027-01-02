@@ -44,8 +44,8 @@ type planCheck struct {
 // intensityRank orders the plan's intensities; threshold and vo2 share one.
 var intensityRank = map[string]int{"recovery": 0, "endurance": 1, "tempo": 2, "threshold": 3, "vo2": 3}
 
-// planShortShare is how much of the planned time a ride must last to count
-// as ridden as planned.
+// planShortShare is how much of the planned time (or, on a planned Zwift
+// route, of its distance) a ride must cover to count as ridden as planned.
 const planShortShare = 0.8
 
 // rideMinutes is how long a ride went, moving time first.
@@ -59,8 +59,12 @@ func rideMinutes(act store.Activity) int {
 
 // covers says whether act lasted long enough to count as p ridden: at
 // least planShortShare of the planned time. A commute before the planned
-// ride doesn't tick it off.
+// ride doesn't tick it off. On a planned Zwift route its distance counts as
+// well, since the planned time is only an estimate of how long it takes.
 func covers(p store.RidePlan, act store.Activity) bool {
+	if p.RouteInfo != nil && act.DistanceM >= planShortShare*1000*p.RouteInfo.DistanceKm {
+		return true
+	}
 	return float64(rideMinutes(act)) >= planShortShare*float64(p.DurationMin)
 }
 
@@ -102,7 +106,7 @@ func checkPlan(p store.RidePlan, act store.Activity, m activity.Metrics, maxHR i
 	if c.RiddenAs == "threshold" && p.Intensity == "vo2" {
 		c.RiddenAs = "vo2"
 	}
-	long := float64(c.DurationMin) >= planShortShare*float64(p.DurationMin)
+	long := covers(p, act)
 	of := strconv.Itoa(c.DurationMin) + " of " + strconv.Itoa(p.DurationMin) + " min"
 	switch {
 	case p.Intensity == "":

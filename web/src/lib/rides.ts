@@ -1,6 +1,6 @@
 // Planned rides: the words and numbers Today and the plan sheet show. No
 // imports, so Node's test runner can load it.
-import type { PlanCheck, PlanSpan, RideIntensity, RidePlan } from './types';
+import type { PlanCheck, PlanSpan, RideIntensity, RidePlan, RouteInfo, ZwiftRoute } from './types';
 
 export const INTENSITIES: { k: RideIntensity; label: string; hint: string }[] = [
   { k: 'recovery', label: 'Recovery', hint: 'Zone 1, spin the legs' },
@@ -31,6 +31,55 @@ export function rideMeta(p: Pick<RidePlan, 'kind' | 'duration_min' | 'intensity'
   return parts.join(' · ');
 }
 
+/** "29.5 km · 266 m up". */
+export function routeText(r: Pick<RouteInfo, 'distance_km' | 'climb_m'>): string {
+  return `${r.distance_km.toFixed(1)} km · ${r.climb_m.toLocaleString('en-GB')} m up`;
+}
+
+/** The plan's Zwift route: "Jungle Circuit · 3 laps · 29.5 km · 266 m up", without the route when the plan is named for it. */
+export function routeLine(p: Pick<RidePlan, 'name' | 'laps' | 'route_info'>): string {
+  const r = p.route_info;
+  if (!r) return '';
+  const parts = [routeText(r)];
+  if ((p.laps ?? 1) > 1) parts.unshift(`${p.laps} laps`);
+  if (!p.name.toLowerCase().includes(r.name.toLowerCase())) parts.unshift(r.name);
+  return parts.join(' · ');
+}
+
+/** A route for some laps, lead-in included. */
+export function routeRide(r: ZwiftRoute, laps: number): RouteInfo {
+  return {
+    name: r.name,
+    world: r.world,
+    distance_km: Math.round((r.lead_in_km + laps * r.lap_km) * 10) / 10,
+    climb_m: Math.round(r.lead_in_climb_m + laps * r.lap_climb_m),
+    event_only: r.event_only,
+  };
+}
+export const routeOnce = (r: ZwiftRoute) => routeRide(r, 1);
+
+/** About how many minutes a route takes, at least the 10 a plan needs. */
+export function routeMinutes(r: ZwiftRoute, laps: number): number {
+  return Math.max(10, Math.round(r.lead_in_min + laps * r.lap_min));
+}
+
+/** How Zwift names a route: "Tempus Fugit in Watopia". */
+export const routeTitle = (r: Pick<ZwiftRoute, 'name' | 'world'>) => `${r.name} in ${r.world}`;
+
+export type RouteSort = 'name' | 'distance' | 'climb';
+
+/** The routes with every word of q in their name or world. */
+export function findRoutes(routes: ZwiftRoute[], q: string, sort: RouteSort): ZwiftRoute[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = routes.filter((r) => {
+    const text = `${r.name} ${r.world}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+  if (sort === 'name') return found; // the server's order
+  const key = sort === 'distance' ? 'distance_km' : 'climb_m';
+  return found.sort((a, b) => routeOnce(a)[key] - routeOnce(b)[key]);
+}
+
 /** The YYYY-MM-DD n days after date (local calendar days). */
 export function addDays(date: string, n: number): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
@@ -52,6 +101,9 @@ export interface RideForm {
   intensity: RideIntensity | '';
   tss: string;
   notes: string;
+  /** A Zwift route's slug, for an indoor ride; "": none. */
+  route: string;
+  laps: string;
 }
 
 /** The form's values as a plan, or what's wrong with them. */
@@ -64,8 +116,11 @@ export function formToPlan(f: RideForm, today: string): RidePlan | string {
   if (!name) return 'Give the ride a name.';
   if (name.length > 80) return 'Keep the name under 80 characters.';
   if (!Number.isInteger(minutes) || minutes < 10 || minutes > 600) return 'Length is 10 to 600 minutes.';
+  const route = f.kind === 'indoor' ? f.route : '';
+  const laps = route ? Number(f.laps.trim()) : 0;
+  if (route && (!Number.isInteger(laps) || laps < 1 || laps > 20)) return 'Laps is a whole number from 1 to 20.';
   if (!Number.isInteger(tss) || tss < 0 || tss > 600) return 'Target TSS is a whole number up to 600, or blank.';
-  return { date: f.date, name, kind: f.kind, duration_min: minutes, tss, intensity: f.intensity, notes: f.notes.trim() };
+  return { date: f.date, name, kind: f.kind, duration_min: minutes, tss, intensity: f.intensity, notes: f.notes.trim(), route, laps };
 }
 
 /** "34 min in zone 4", the time a ride spent at the planned intensity. */

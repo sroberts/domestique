@@ -450,7 +450,9 @@ var tools = []tool{
 		Name: "plan_ride",
 		Description: "Plan a bike ride for a date (one per day, beside any strength session; planning again replaces it). " +
 			"It appears on the athlete's Today screen, is ticked off once a ride that day lasts 80% of the planned time, and on a low-recovery " +
-			"morning Today suggests an easier version. Name it for what to ride, e.g. a Zwift workout or route, or \"Endurance, rolling\".",
+			"morning Today suggests an easier version. Name it for what to ride, e.g. a Zwift workout, or \"Endurance, rolling\". " +
+			"To ride a Zwift route, pass its slug from find_zwift_routes as route: the plan then carries its distance and climbing, " +
+			"and name, kind and duration_min can be left out (duration_min is estimated from the athlete's recent indoor rides).",
 		InputSchema: obj(map[string]any{
 			"date":         str("YYYY-MM-DD"),
 			"name":         str("What to ride, at most 80 characters"),
@@ -459,16 +461,45 @@ var tools = []tool{
 			"intensity":    map[string]any{"type": "string", "enum": []string{"recovery", "endurance", "tempo", "threshold", "vo2"}, "description": "How hard, overall"},
 			"tss":          num("Target TSS, if there is one"),
 			"notes":        str("Anything else: the intervals, the route, fuelling"),
-		}, "date", "name", "kind", "duration_min"),
+			"route":        str("Slug of a Zwift route, from find_zwift_routes; indoor rides only"),
+			"laps":         num("Laps of the route, 1-20 (default 1); more than 1 only when the route is a loop"),
+		}, "date"),
 		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {
 			d, _ := a["date"].(string)
 			body := map[string]any{}
-			for _, k := range []string{"name", "kind", "duration_min", "intensity", "tss", "notes"} {
+			for _, k := range []string{"name", "kind", "duration_min", "intensity", "tss", "notes", "route", "laps"} {
 				if v, ok := a[k]; ok {
 					body[k] = v
 				}
 			}
 			return s.send(r, http.MethodPut, "/v1/ride-plans/"+url.PathEscape(d), body)
+		},
+	},
+	{
+		Name: "find_zwift_routes",
+		Description: "Find Zwift cycling routes by name, world, distance or climbing, to plan with plan_ride. Distances and climbing in the filters are for one lap " +
+			"with the lead-in. Each route has its lap and lead-in distance and climbing, whether it can be ridden for laps (loop), and about how " +
+			"many minutes the lead-in and each lap take this athlete.",
+		InputSchema: obj(map[string]any{
+			"q":           str("Words in the route's name or world, e.g. \"jungle\" or \"watopia\""),
+			"min_km":      num("Shortest, in km"),
+			"max_km":      num("Longest, in km"),
+			"min_climb_m": num("Least climbing, in metres"),
+			"max_climb_m": num("Most climbing, in metres"),
+			"limit":       num("Most routes to return, 1-400 (default 30)"),
+		}),
+		Annotations: readOnly,
+		call: func(s *Server, r *http.Request, a map[string]any) (any, error) {
+			q := url.Values{"limit": {strconv.Itoa(intArg(a, "limit", 30, 1, 400))}}
+			if v, _ := a["q"].(string); v != "" {
+				q.Set("q", v)
+			}
+			for _, k := range []string{"min_km", "max_km", "min_climb_m", "max_climb_m"} {
+				if v, ok := a[k].(float64); ok {
+					q.Set(k, strconv.FormatFloat(v, 'f', -1, 64))
+				}
+			}
+			return s.get(r, "/v1/zwift/routes", q)
 		},
 	},
 	{

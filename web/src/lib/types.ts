@@ -673,7 +673,36 @@ export interface RidePlan {
   tss: number;
   intensity: RideIntensity | '';
   notes: string;
+  /** The slug of the Zwift route to ride; "" or missing: none. */
+  route?: string;
+  laps?: number;
+  /** That route over those laps, lead-in included; set by the server. */
+  route_info?: RouteInfo;
   updated_at?: number;
+}
+
+export interface RouteInfo {
+  name: string;
+  world: string;
+  distance_km: number;
+  climb_m: number;
+  event_only?: boolean;
+}
+
+/** A Zwift route, and about how long its lead-in and each lap take. */
+export interface ZwiftRoute {
+  slug: string;
+  name: string;
+  world: string;
+  lap_km: number;
+  lap_climb_m: number;
+  lead_in_km: number;
+  lead_in_climb_m: number;
+  /** Can be ridden for laps. */
+  loop: boolean;
+  event_only: boolean;
+  lead_in_min: number;
+  lap_min: number;
 }
 
 /** How to ride the plan on a hold-back morning. */

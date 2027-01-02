@@ -1,6 +1,6 @@
 <script lang="ts">
   import { driftLine } from '../lib/durability';
-  import { rideMeta, zoneText } from '../lib/rides';
+  import { rideMeta, routeLine, zoneText } from '../lib/rides';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import BikePicker from '../components/BikePicker.svelte';
   import CheckIn from '../components/CheckIn.svelte';
@@ -290,7 +290,7 @@
     {/if}
     {#if m.durability && !d.stray}<p class="note">{driftLine(m.durability)}</p>{/if}
     {#if d.planned && !d.stray}
-      <p class="note planned"><span class="tag">Planned</span> {d.planned.plan.name}: {rideMeta(d.planned.plan, false)}</p>
+      <p class="note planned"><span class="tag">Planned</span> {d.planned.plan.name}: {[rideMeta(d.planned.plan, false), routeLine(d.planned.plan)].filter(Boolean).join(' · ')}</p>
       <p class="note">{[d.planned.line, zoneText(d.planned)].filter(Boolean).join(' ')}</p>
     {/if}
     {#if badLines.length && !d.view}
