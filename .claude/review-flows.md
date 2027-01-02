@@ -20,7 +20,7 @@ sessions. Each step lists its expected outcome.
 6. Repeat start/finish until "Finish session"; tap it. → `/session/<id>/summary` with sets table; heart-rate trace or "Heart rate arrives when your watch syncs." state.
 
 ## 3. Activities list
-1. Open `/activities`. → Filter chips (All, Rides, Strength, Other), weeks with totals, rows with name, meta line, source badges, TSS + NP/HR.
+1. Open `/activities`. → Filter chips (All, Rides, Strength, Other), weeks with totals, rows with name, meta line, TSS + NP/HR.
 2. Tap "Rides". → Only rides and indoor rides.
 3. Scroll to the end, tap "Show older" if present. → Older weeks append.
 
@@ -28,7 +28,7 @@ sessions. Each step lists its expected outcome.
 1. Open an outdoor ride from the list. → Name, meta, source badges, route map with start/end markers, stat grid, load note.
 2. Move the pointer across "Over the ride". → Crosshair in every panel, readouts show values, a marker moves on the map.
 3. → Power curve vs "Best before" with legend; time in power zones; time in HR zones; "Recorded by" list.
-4. Open an indoor ride recorded by Zwift and Wahoo. → Two sources listed and a "Merged into one" note.
+4. Open an indoor ride recorded by Zwift and Wahoo. → A Combined / Wahoo / Zwift switch and a "Versions, 2 recordings" table.
 
 ## 5. Trends
 1. Open `/trends`. → Fitness/fatigue/form chart with legend and end labels; range control (3 months, 6 months, 1 year).
@@ -72,3 +72,13 @@ sessions. Each step lists its expected outcome.
 8. Start it and reach the circuit. → Before its first set, "Time cap 3:00 from the first set"; once a set starts, "Time left" counts down.
 9. Let the cap run out mid-set. → "Time · finish this set" with a buzz; on Finish set the circuit ends ("Time: Circuit X ended." with Undo). Undo → the circuit is back, with no clock, until it's ended by hand; its score then shows the time it really took.
 10. Finish. → "N rounds of Circuit X in 3:00" under "All sets in."; the summary reads "Circuit X · AMRAP 3:00 · N rounds in 3:00".
+
+## 12. Ride on a Zwift route
+1. On Today, tap "Plan a ride", then "Choose a route". → Search is focused; a list of routes, each with distance, climbing and about how long; the rest of the form waits until it closes. It opens on "Fits N min" (Length), with loops given the laps that fit; routes planned in the last two months come first, marked "planned lately"; event-only routes come last. Flattest and Hilliest put routes near that length first. Escape closes the list, not the sheet.
+2. Search "jungle", tap Jungle Circuit. → The ride is named "Jungle Circuit in Watopia", the card shows distance and climbing, Length follows the estimate, focus is on "Change route".
+3. Laps "+" twice. → 3 laps; distance, climbing and Length go up; the sheet stays open.
+4. Type a Length, then change laps. → Length stays as typed, and "Use N min" offers the estimate.
+5. Tap Outdoor, then Indoor. → The route goes and comes back with its laps. "Remove route" puts back the name and 60 min.
+6. Plan it for a later day. → "Rides coming up" shows the route's line in full under the name, with no horizontal scroll at 320.
+7. Plan a route for today, before riding. → Today shows distance, climbing and time as large figures.
+8. Open a ride planned on a route and ridden that day. → Distance and Climbing read "34.0 of 29.5 km" and "250 of 266 m"; the line under "Planned" gives both. A ride with far less climbing than the route, or short of its distance, isn't "Ridden as planned".

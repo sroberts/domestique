@@ -84,6 +84,13 @@ func run() error {
 		loc = l
 	}
 
+	// Whose install this is (service spec §20); unset means the first user
+	// the gateway vouches for.
+	owner := os.Getenv("DOMESTIQUE_OWNER")
+	if owner != "" && !validOwner(owner) {
+		return errors.New("DOMESTIQUE_OWNER is not an Outpost username: 1 to 32 of a-z, 0-9, '.', '_' and '-', starting with a letter or digit")
+	}
+
 	// Provider credentials are read now so a bad secret path fails loudly at start.
 	whoopCfg, err := provider.LoadConfig(provider.WhoopConfig, "DOMESTIQUE_WHOOP")
 	if err != nil {
@@ -152,7 +159,7 @@ func run() error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	srv := &http.Server{
-		Handler:           logRequests(log, root),
+		Handler:           logRequests(log, gw.Enabled, root),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
@@ -180,6 +187,14 @@ func run() error {
 			errc <- err
 			return
 		}
+		if owner != "" {
+			// Before anything publishes, sends or records a user.
+			if err := s.SetBusOwner(ctx, owner); err != nil {
+				s.Close()
+				errc <- fmt.Errorf("DOMESTIQUE_OWNER: %w", err)
+				return
+			}
+		}
 		app.Store = s
 		// Upload spools from a run that was stopped mid-import.
 		_ = os.RemoveAll(filepath.Join(storage, "tmp"))
@@ -199,7 +214,7 @@ func run() error {
 		// Phone nudges, once a minute, when Outpost can send them and the
 		// athlete has turned any on in Settings.
 		if pushClient != nil {
-			n := &nudge.Nudger{API: appMux, Store: s, Push: pushClient, Loc: loc, Log: log}
+			n := &nudge.Nudger{API: appMux, Store: s, Push: pushClient, Loc: loc, Log: log, Owner: s.BusUser}
 			workers.Add(1)
 			go func() { defer workers.Done(); n.Run(ctx) }()
 		}
@@ -432,8 +447,25 @@ func (w *statusWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
-// logRequests logs API calls and errors, but not healthchecks or static assets.
-func logRequests(log *slog.Logger, next http.Handler) http.Handler {
+// validOwner reports whether s could be an Outpost username.
+func validOwner(s string) bool {
+	if s == "" || len(s) > 32 || s[0] == '.' || s[0] == '_' || s[0] == '-' {
+		return false
+	}
+	for _, c := range s {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '.' && c != '_' && c != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+// logRequests logs API calls and errors, but not healthchecks or static
+// assets. Behind the gateway each line carries the gateway's id for the
+// request, so an admin can follow one from its log into ours (service spec
+// §3); without the gateway nothing strips the header, so a client could
+// write anything there, and it is left out.
+func logRequests(log *slog.Logger, gateway bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
@@ -442,8 +474,12 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 			return
 		}
 		if sw.code >= 400 || len(r.URL.Path) > 3 && r.URL.Path[:4] == "/v1/" {
-			log.Info("request", "method", r.Method, "path", r.URL.Path, "status", sw.code,
-				"ms", time.Since(start).Milliseconds())
+			attrs := []any{"method", r.Method, "path", r.URL.Path, "status", sw.code,
+				"ms", time.Since(start).Milliseconds()}
+			if id := r.Header.Get("X-Outpost-Request-Id"); gateway && id != "" {
+				attrs = append(attrs, "request_id", id)
+			}
+			log.Info("request", attrs...)
 		}
 	})
 }

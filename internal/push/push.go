@@ -1,7 +1,8 @@
 // Package push sends notifications to the athlete's devices through
 // Outpost's Web Push service (service spec §17). Outpost owns the keys, the
-// subscriptions and the devices; this names no one, since one install holds
-// one athlete and Outpost sends to everyone who can open Domestique.
+// subscriptions and the devices. Every message names the owner in To (§20):
+// one install holds one athlete, and a message naming no one goes to
+// everyone who can open Domestique, recovery and sleep included.
 package push
 
 import (
@@ -19,8 +20,11 @@ import (
 
 // Message is one notification. Title is required; the rest is optional.
 type Message struct {
-	Title string `json:"title"`
-	Body  string `json:"body,omitempty"`
+	// To is the Outpost usernames it is for. Callers always set it: empty
+	// means everyone who can open the app.
+	To    []string `json:"to,omitempty"`
+	Title string   `json:"title"`
+	Body  string   `json:"body,omitempty"`
 	// Path is where tapping it goes, on Domestique's own host.
 	Path string `json:"path,omitempty"`
 	// Tag replaces an earlier notification with the same tag on the device.

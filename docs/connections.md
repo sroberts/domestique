@@ -11,10 +11,23 @@ without a restart, and never sends the secret back to the browser. Replace or
 Remove from the same place; removing also disconnects. They travel with
 backups of the storage directory, like the OAuth tokens.
 
-Or name the files in the manifest, which takes precedence and locks the
-Settings form. Client secrets are read only from files; the manifest is plaintext and its
-`env` is visible in the process table, so a `DOMESTIQUE_*_CLIENT_SECRET` set
-directly in the environment stops Domestique at start. On macOS, from the clipboard:
+Or have Outpost supply them, which takes precedence and locks the Settings
+form. Put the client ID in the manifest's `env` (`DOMESTIQUE_WHOOP_CLIENT_ID`,
+`DOMESTIQUE_WAHOO_CLIENT_ID`) and give the client secret to Domestique as an
+Outpost secret named `DOMESTIQUE_WHOOP_CLIENT_SECRET` or
+`DOMESTIQUE_WAHOO_CLIENT_SECRET`: `outpost secret set`, or Secrets under the
+app's Manage menu in the portal. Outpost hands it to Domestique as an
+environment variable without it being in the manifest (service spec §3,
+Secrets).
+
+What to avoid is a secret's value in the manifest's `env` table: the manifest
+is a plaintext file. Domestique can't tell the two apart, so it is yours to
+keep out.
+
+A file still works, as before: set `DOMESTIQUE_WHOOP_CLIENT_SECRET_FILE` or
+`DOMESTIQUE_WAHOO_CLIENT_SECRET_FILE` in the manifest's `env` to its path. If
+both the secret and the file are set, the secret is used and the file isn't
+read. On macOS, from the clipboard:
 
     mkdir -p ~/.config/domestique && chmod 700 ~/.config/domestique
     (umask 077; pbpaste > ~/.config/domestique/whoop-secret)   # copy the secret first

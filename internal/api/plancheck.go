@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -11,13 +12,15 @@ import (
 
 	"domestique/internal/activity"
 	"domestique/internal/store"
+	"domestique/internal/zwift"
 )
 
 // A planned ride is ticked off on Today once a ride that day comes in. This
 // says whether it was ridden the way it was planned: as long, and as hard.
 // How hard comes from the whole ride's intensity factor with power, or its
 // average heart rate as a share of max without, bucketed into the plan's
-// own intensities. Threshold and VO2 max can't be told apart from a whole
+// own intensities. On a planned Zwift route it must also have gone as far and
+// climbed about as much as the route does. Threshold and VO2 max can't be told apart from a whole
 // ride's numbers, so either counts as the other.
 
 // planCheck is a planned ride set against the ride recorded that day.
@@ -36,6 +39,11 @@ type planCheck struct {
 	// Ride Detail only.
 	Zone        int `json:"zone,omitempty"`
 	ZoneSeconds int `json:"zone_seconds,omitempty"`
+	// DistanceKm and ClimbM are what was ridden, on a planned Zwift route,
+	// when recorded. OffRoute is set when they don't match the route.
+	DistanceKm float64 `json:"distance_km,omitempty"`
+	ClimbM     int     `json:"climb_m,omitempty"`
+	OffRoute   bool    `json:"off_route,omitempty"`
 	// AsPlanned is nil when how hard it was ridden can't be told.
 	AsPlanned *bool  `json:"as_planned,omitempty"`
 	Line      string `json:"line"`
@@ -44,9 +52,61 @@ type planCheck struct {
 // intensityRank orders the plan's intensities; threshold and vo2 share one.
 var intensityRank = map[string]int{"recovery": 0, "endurance": 1, "tempo": 2, "threshold": 3, "vo2": 3}
 
-// planShortShare is how much of the planned time a ride must last to count
-// as ridden as planned.
-const planShortShare = 0.8
+// planShortShare is how much of the planned time (or, on a planned Zwift
+// route, of its distance) a ride must cover to count as ridden as planned.
+// A route ridden in less than that time must still take routeTimeShare of it.
+const (
+	planShortShare = 0.8
+	routeTimeShare = 0.5
+)
+
+// A ride's climbing matches its route's from climbLow to climbHigh of it, with
+// climbSlackM either way: altitude is smoothed when it's recorded, which loses
+// metres on rolling roads, and a few metres are nothing on a flat route.
+const (
+	climbLow    = 0.7
+	climbHigh   = 1.5
+	climbSlackM = 30
+)
+
+// offRoute is how a ride of km with climbM of climbing missed the planned
+// route r, or "". Zero is not recorded, and isn't judged. Riding on after the
+// route is fine, and may climb on at the same rate.
+func offRoute(r zwift.Ride, km float64, climbM int) string {
+	climb, want := float64(climbM), float64(r.ClimbM)
+	switch {
+	case km > 0 && km < planShortShare*r.DistanceKm:
+		return "short of the route"
+	case climbM <= 0:
+		return ""
+	case climb < climbLow*want-climbSlackM:
+		return "with far less climbing"
+	case climb > climbHigh*want*max(1, km/r.DistanceKm)+climbSlackM:
+		return "with far more climbing"
+	}
+	return ""
+}
+
+// routeFigures is what was ridden against the route: "34.0 of 29.5 km, 250 of
+// 266 m up", leaving out what wasn't recorded.
+func routeFigures(r zwift.Ride, km float64, climbM int) string {
+	var parts []string
+	if km > 0 {
+		parts = append(parts, fmt.Sprintf("%.1f of %.1f km", km, r.DistanceKm))
+	}
+	if climbM > 0 {
+		parts = append(parts, metres(climbM)+" of "+metres(r.ClimbM)+" m up")
+	}
+	return strings.Join(parts, ", ")
+}
+
+// metres is n with a comma at the thousands, as the app writes it.
+func metres(n int) string {
+	if n < 1000 {
+		return strconv.Itoa(n)
+	}
+	return fmt.Sprintf("%d,%03d", n/1000, n%1000)
+}
 
 // rideMinutes is how long a ride went, moving time first.
 func rideMinutes(act store.Activity) int {
@@ -59,9 +119,16 @@ func rideMinutes(act store.Activity) int {
 
 // covers says whether act lasted long enough to count as p ridden: at
 // least planShortShare of the planned time. A commute before the planned
-// ride doesn't tick it off.
+// ride doesn't tick it off. On a planned Zwift route an indoor ride's
+// distance counts as well, since the planned time is usually an estimate of
+// how long the route takes. It still has to last half that time, so a short
+// route in a ride planned to go on for an hour doesn't tick it off alone.
 func covers(p store.RidePlan, act store.Activity) bool {
-	return float64(rideMinutes(act)) >= planShortShare*float64(p.DurationMin)
+	share := planShortShare
+	if p.RouteInfo != nil && act.Sport == activity.SportVirtualRide && act.DistanceM >= planShortShare*1000*p.RouteInfo.DistanceKm {
+		share = routeTimeShare
+	}
+	return float64(rideMinutes(act)) >= share*float64(p.DurationMin)
 }
 
 // riddenAs buckets a ride into an intensity: by intensity factor when it
@@ -102,33 +169,52 @@ func checkPlan(p store.RidePlan, act store.Activity, m activity.Metrics, maxHR i
 	if c.RiddenAs == "threshold" && p.Intensity == "vo2" {
 		c.RiddenAs = "vo2"
 	}
-	long := float64(c.DurationMin) >= planShortShare*float64(p.DurationMin)
+	long := covers(p, act)
+	var missed, figures string // the route, when one was planned
+	if r := p.RouteInfo; r != nil {
+		c.DistanceKm, c.ClimbM = math.Round(act.DistanceM/100)/10, int(math.Round(m.AscentM))
+		missed, figures = offRoute(*r, c.DistanceKm, c.ClimbM), routeFigures(*r, c.DistanceKm, c.ClimbM)
+		c.OffRoute = missed != ""
+	}
+	tail := "."
+	if figures != "" {
+		tail = ", " + figures + "."
+	}
 	of := strconv.Itoa(c.DurationMin) + " of " + strconv.Itoa(p.DurationMin) + " min"
 	switch {
 	case p.Intensity == "":
-		c.AsPlanned = &long
-		if long {
-			c.Line = "Ridden as planned: " + of + "."
-		} else {
-			c.Line = "Cut short: " + of + "."
-		}
-	case c.RiddenAs == "":
-		c.Line = "Planned " + intensityWord(p.Intensity) + "; no power or heart rate to say how hard it was ridden."
-	default:
-		same := intensityRank[c.RiddenAs] == intensityRank[p.Intensity]
-		ok := same && long
+		ok := long && !c.OffRoute
 		c.AsPlanned = &ok
 		switch {
 		case ok:
-			c.Line = "Ridden as planned: " + strconv.Itoa(c.DurationMin) + " min at " + intensityWord(p.Intensity) + "."
+			c.Line = "Ridden as planned: " + of + tail
+		case long:
+			c.Line = "Long enough, but " + missed + ": " + figures + "."
+		default:
+			c.Line = "Cut short: " + of + tail
+		}
+	case c.RiddenAs == "":
+		c.Line = "Planned " + intensityWord(p.Intensity) + "; no power or heart rate to say how hard it was ridden."
+		if figures != "" {
+			c.Line += " " + upperFirst(figures) + "."
+		}
+	default:
+		same := intensityRank[c.RiddenAs] == intensityRank[p.Intensity]
+		ok := same && long && !c.OffRoute
+		c.AsPlanned = &ok
+		switch {
+		case ok:
+			c.Line = "Ridden as planned: " + strconv.Itoa(c.DurationMin) + " min at " + intensityWord(p.Intensity) + tail
+		case same && long:
+			c.Line = upperFirst(intensityWord(p.Intensity)) + " as planned, but " + missed + ": " + figures + "."
 		case same:
-			c.Line = upperFirst(intensityWord(p.Intensity)) + " as planned, but cut short: " + of + "."
+			c.Line = upperFirst(intensityWord(p.Intensity)) + " as planned, but cut short: " + of + tail
 		default:
 			c.Line = "Planned " + intensityWord(p.Intensity) + ", ridden as " + intensityWord(c.RiddenAs)
 			if !long {
 				c.Line += ", " + of
 			}
-			c.Line += "."
+			c.Line += tail
 		}
 	}
 	return c
@@ -214,10 +300,11 @@ type planSpan struct {
 	Planned   int `json:"planned"`
 	Ridden    int `json:"ridden"`
 	AsPlanned int `json:"as_planned"`
-	Harder    int `json:"harder"`  // ridden a step harder than planned, or more
-	Easier    int `json:"easier"`  // a step easier, or more
-	Short     int `json:"short"`   // the right intensity, cut short
-	Unknown   int `json:"unknown"` // no power or heart rate to tell
+	Harder    int `json:"harder"`    // ridden a step harder than planned, or more
+	Easier    int `json:"easier"`    // a step easier, or more
+	Short     int `json:"short"`     // the right intensity, cut short
+	OffRoute  int `json:"off_route"` // the right intensity, but not the planned route's distance or climbing
+	Unknown   int `json:"unknown"`   // no power or heart rate to tell
 }
 
 // planRide is one planned ride in the trend, in a few words.
@@ -279,7 +366,11 @@ func planOver(plans []store.RidePlan, rides []store.Activity, today time.Time, l
 				case *c.AsPlanned:
 					s.AsPlanned++
 				case p.Intensity == "" || intensityRank[c.RiddenAs] == intensityRank[p.Intensity]:
-					s.Short++
+					if c.OffRoute && covers(p, *best) {
+						s.OffRoute++
+					} else {
+						s.Short++
+					}
 				case intensityRank[c.RiddenAs] > intensityRank[p.Intensity]:
 					s.Harder++
 				default:

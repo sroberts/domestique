@@ -8,6 +8,7 @@ import (
 
 	"domestique/internal/activity"
 	"domestique/internal/store"
+	"domestique/internal/zwift"
 )
 
 func TestRiddenAs(t *testing.T) {
@@ -185,5 +186,58 @@ func TestTrendsAndTodaySayHowThePlanWasRidden(t *testing.T) {
 	_ = json.Unmarshal(call(t, h, "GET", "/v1/today?date="+date, "").Body.Bytes(), &today)
 	if today.Ride == nil || today.Ride.Check == nil || today.Ride.Check.Line != "Planned threshold, ridden as tempo." {
 		t.Errorf("today's ride %+v", today.Ride)
+	}
+}
+
+func TestAPlannedRouteHasToBeRidden(t *testing.T) {
+	sky := &zwift.Ride{DistanceKm: 17.9, ClimbM: 1051}
+	jungle := &zwift.Ride{DistanceKm: 29.5, ClimbM: 266}
+	flat := &zwift.Ride{DistanceKm: 20, ClimbM: 20}
+	yes, no := true, false
+	for _, c := range []struct {
+		name  string
+		route *zwift.Ride
+		inten string
+		mins  int
+		km    float64
+		climb int
+		ifv   float64
+		want  *bool
+		off   bool
+		line  string
+	}{
+		{"the route", sky, "threshold", 62, 17.9, 1040, 0.86, &yes, false, "Ridden as planned: 62 min at threshold, 17.9 of 17.9 km, 1,040 of 1,051 m up."},
+		{"a flat ride instead", sky, "threshold", 62, 34, 92, 0.86, &no, true, "Threshold as planned, but with far less climbing: 34.0 of 17.9 km, 92 of 1,051 m up."},
+		{"a climb instead", flat, "threshold", 62, 20, 900, 0.86, &no, true, "Threshold as planned, but with far more climbing: 20.0 of 20.0 km, 900 of 20 m up."},
+		{"unfinished", jungle, "threshold", 60, 18, 160, 0.86, &no, true, "Threshold as planned, but short of the route: 18.0 of 29.5 km, 160 of 266 m up."},
+		{"rode on afterwards", jungle, "threshold", 80, 50, 450, 0.86, &yes, false, "Ridden as planned: 80 min at threshold, 50.0 of 29.5 km, 450 of 266 m up."},
+		{"flat, a few metres out", flat, "threshold", 60, 20, 48, 0.86, &yes, false, "Ridden as planned: 60 min at threshold, 20.0 of 20.0 km, 48 of 20 m up."},
+		{"no altitude", jungle, "threshold", 60, 29, 0, 0.86, &yes, false, "Ridden as planned: 60 min at threshold, 29.0 of 29.5 km."},
+		{"nothing recorded but time", jungle, "threshold", 60, 0, 0, 0.86, &yes, false, "Ridden as planned: 60 min at threshold."},
+		{"easier and elsewhere", sky, "threshold", 62, 34, 92, 0.70, &no, true, "Planned threshold, ridden as endurance, 34.0 of 17.9 km, 92 of 1,051 m up."},
+		{"cut short", jungle, "threshold", 25, 12, 100, 0.86, &no, true, "Threshold as planned, but cut short: 25 of 60 min, 12.0 of 29.5 km, 100 of 266 m up."},
+		{"no intensity", sky, "", 60, 34, 92, 0.86, &no, true, "Long enough, but with far less climbing: 34.0 of 17.9 km, 92 of 1,051 m up."},
+		{"no power", jungle, "tempo", 60, 29, 250, 0, nil, false, "Planned tempo; no power or heart rate to say how hard it was ridden. 29.0 of 29.5 km, 250 of 266 m up."},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := store.RidePlan{Date: "2026-11-03", DurationMin: 60, Intensity: c.inten, RouteInfo: c.route}
+			a := store.Activity{ID: "r", Sport: "virtual_ride", MovingS: c.mins * 60, DistanceM: c.km * 1000, LoadMethod: "power", Intensity: c.ifv}
+			got := checkPlan(p, a, activity.Metrics{AscentM: float64(c.climb)}, 190)
+			if (got.AsPlanned == nil) != (c.want == nil) || (c.want != nil && *got.AsPlanned != *c.want) {
+				t.Errorf("as planned %v, want %v", got.AsPlanned, c.want)
+			}
+			if got.OffRoute != c.off || got.Line != c.line {
+				t.Errorf("off route %v, %q; want %v, %q", got.OffRoute, got.Line, c.off, c.line)
+			}
+		})
+	}
+	// The trend counts the right effort on the wrong route by itself.
+	day := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+	ride := store.Activity{ID: "r", Sport: "virtual_ride", StartAt: day.Add(9 * time.Hour).UnixMilli(), MovingS: 3720, ElapsedS: 3720,
+		DistanceM: 34000, LoadMethod: "power", Intensity: 0.86, Metrics: json.RawMessage(`{"ascent_m":92}`)}
+	plan := store.RidePlan{Date: "2026-11-03", DurationMin: 60, Intensity: "threshold", RouteInfo: sky}
+	got := planOver([]store.RidePlan{plan}, []store.Activity{ride}, day.AddDate(0, 0, 1), time.UTC, 190)
+	if want := (planSpan{Planned: 1, Ridden: 1, OffRoute: 1}); got.All != want {
+		t.Errorf("trend %+v, want %+v", got.All, want)
 	}
 }
