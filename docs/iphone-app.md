@@ -6,7 +6,7 @@ history, and uploads the frames to Domestique, which decodes them. Its screens
 are native SwiftUI, shared with the iPad and Mac apps (spec.md, Native Apps).
 This doc is the band side: the wire format and sync steps are in [docs/band.md](band.md);
 this is the app around them. How to build it is in
-[ios/README.md](../ios/README.md), along with the screens, widgets and Mac
+[apple/README.md](../apple/README.md), along with the screens, widgets and Mac
 app. Nothing has run over real Bluetooth yet.
 
 ## Scope
@@ -36,7 +36,7 @@ The app is `Domestique` (`net.domestique.app`), iPhone and iPad, iOS 18 and
 later, SwiftUI, with no third-party dependencies. The band code is
 iPhone-only: iPad builds it but never starts Bluetooth, and the Mac app leaves
 it out. XcodeGen generates
-`ios/Domestique.xcodeproj` from `ios/project.yml`; the project isn't checked
+`apple/Domestique.xcodeproj` from `apple/project.yml`; the project isn't checked
 in. The app targets iOS 18 so `assumeIsolated` works on a dispatch-queue
 executor without an unchecked cast. The `BandKit` package stays at iOS 17 and
 macOS 14.
@@ -49,10 +49,10 @@ macOS 14.
 | `BandKit/Sources/BandKit/Realtime.swift` | Live heart rate: the toggle and the `0x28` packet |
 | `App/Views` | The band plate, the Band sheet, Pairing |
 | `Shared/Settings` | Server address and token; the token in the Keychain |
-| `Shared/`, `DomestiqueKit/` | Every other screen, the API client, offline store and sync (ios/README.md) |
+| `Shared/`, `DomestiqueKit/` | Every other screen, the API client, offline store and sync (apple/README.md) |
 | `Config/` | xcconfig files |
 
-Neither package target uses CoreBluetooth or UIKit, so `make ios-test` runs
+Neither package target uses CoreBluetooth or UIKit, so `make apple-test` runs
 them on a Mac. `SyncDriver` is the one place save-before-ack is enforced, and
 its tests drive it with made-up notifications.
 
@@ -176,21 +176,21 @@ saved still upload after a band is forgotten.
 - Nothing leaves the phone but uploads to the configured server
 - No analytics, no crash reporter
 - The development team ID and any fork's own bundle ID live in
-  `ios/Local.xcconfig`, which is git-ignored (`Local.xcconfig.example` shows
+  `apple/Local.xcconfig`, which is git-ignored (`Local.xcconfig.example` shows
   the keys); `Config/App.xcconfig` includes it last
 - No captures from a real band in the repo. Tests use made-up frames
 
 ## Testing
 
-- **Mac:** `make ios-test` runs the BandKit and BandSync tests: frames,
+- **Mac:** `make apple-test` runs the BandKit and BandSync tests: frames,
   resync, `FrameStore` (round trip, corrupt files, pruning), `UploadPlan`,
   `Uploader` (auth header, an HTML `200`, `401`, `500`, network errors),
   `SyncDriver` (save before ack, a failed save never acks, split
   notifications, disconnect, stall), `Backoff` and the service UUIDs
-- **Simulator:** `make ios-build` and `make ios-run`. The simulator has no
+- **Simulator:** `make apple-build` and `make apple-run`. The simulator has no
   Bluetooth, so it checks the Keychain and the screens; the band plate shows
   its no-Bluetooth state
-- **CI:** a macOS `ios` job runs `make ios-test`, `make ios-build` and
+- **CI:** a macOS `apple` job runs `make apple-test`, `make apple-build` and
   `make mac-build`
 - **On the band**, before calling v1 done:
   - Pairing, connecting and an overnight drain from the 4.0, with heart rate
@@ -207,7 +207,7 @@ saved still upload after a band is forgotten.
 
 TestFlight, internal testing, on the paid developer account. One build per
 change worth wearing; no App Store release. Until then, run it on a phone from
-Xcode (`make ios-open`).
+Xcode (`make apple-open`).
 
 ## Build order
 

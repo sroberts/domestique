@@ -77,12 +77,12 @@ Native Apps and Band App. Wire contract: [docs/band.md](../docs/band.md).
 ## Build
 
 ```sh
-make ios-project   # generate the Xcode project from project.yml
-make ios-test      # BandKit and DomestiqueKit tests
-make ios-build     # iPhone/iPad app and widgets for the simulator, unsigned
-make ios-run       # install and launch on a simulator (SIM=<udid>)
+make apple-project   # generate the Xcode project from project.yml
+make apple-test      # BandKit and DomestiqueKit tests
+make apple-build     # iPhone/iPad app and widgets for the simulator, unsigned
+make apple-run       # install and launch on a simulator (SIM=<udid>)
 make mac-build     # the Mac app, ad-hoc signed
-make ios-open      # open the project in Xcode
+make apple-open      # open the project in Xcode
 ```
 
 Needs Xcode and `brew install xcodegen`.
@@ -90,8 +90,8 @@ Needs Xcode and `brew install xcodegen`.
 ## Signing and a device
 
 ```sh
-cp ios/Local.xcconfig.example ios/Local.xcconfig   # set DEVELOPMENT_TEAM
-make ios-open                                      # run on the phone
+cp apple/Local.xcconfig.example apple/Local.xcconfig   # set DEVELOPMENT_TEAM
+make apple-open                                      # run on the phone
 ```
 
 `Local.xcconfig` is gitignored. Forks set `APP_BUNDLE_ID` in it; the widgets'
@@ -124,7 +124,7 @@ environment variables (pass them with the `SIMCTL_CHILD_` prefix):
 - `DOMESTIQUE_DEBUG_ANCHOR`: scroll views open that far down (0 to 1).
 
 None of them exist in Release builds. For fixtures, run the demo server
-(`make run`) and `ios/Scripts/fixtures.sh`.
+(`make run`) and `apple/Scripts/fixtures.sh`.
 
 ## Rules
 

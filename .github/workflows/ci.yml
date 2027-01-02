@@ -104,8 +104,8 @@ jobs:
       - name: Install, type-check and build
         run: make web
 
-  # The native apps (ios/). macOS only; `make check` doesn't cover it.
-  ios:
+  # The native apps (apple/). macOS only; `make check` doesn't cover it.
+  apple:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -122,10 +122,10 @@ jobs:
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Test (BandKit, DomestiqueKit)
-        run: make ios-test
+        run: make apple-test
 
       - name: Build (simulator, unsigned)
-        run: make ios-build
+        run: make apple-build
 
       - name: Build (Mac, ad-hoc signed)
         run: make mac-build
