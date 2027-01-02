@@ -361,10 +361,11 @@
         <ul class="ride-list">
           {#each upcoming as p (p.date)}
             <li>
-              <button class="ride-row" onclick={() => rideSheet?.open(p)} aria-label={`Change ${p.name} on ${day(dateMs(p.date))}`}>
-                <span class="mono rd">{day(dateMs(p.date))}</span>
-                <span class="rn">{p.name}{#if p.route_info}<span class="mono rr">{routeLine(p)}</span>{/if}</span>
+              <button class="ride-row" onclick={() => rideSheet?.open(p)}>
+                <span class="mono rd"><span class="visually-hidden">Change </span>{day(dateMs(p.date))}</span>
+                <span class="rn" class:whole={p.route_info}>{p.name}</span>
                 <span class="mono rm">{p.kind === 'indoor' ? 'In' : 'Out'} · {minutesText(p.duration_min)}</span>
+                {#if p.route_info}<span class="mono rr">{routeLine(p)}</span>{/if}
               </button>
             </li>
           {/each}
@@ -1042,12 +1043,15 @@
     white-space: nowrap;
     font-weight: 600;
   }
+  /* A route's name tells it from its reverse, so it isn't cut short. */
+  .rn.whole {
+    white-space: normal;
+  }
+  /* The route gets the rest of the row under the name, and wraps. */
   .rr {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    grid-column: 2 / -1;
+    margin-top: calc(var(--space-2) * -1);
     font-size: var(--size-small);
-    font-weight: 400;
     color: var(--text-muted);
   }
   .rides-none {

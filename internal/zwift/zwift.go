@@ -79,10 +79,19 @@ func (r Route) Ride(laps int) Ride {
 	}
 }
 
+// plain is text as it is searched: no case, accents or apostrophes, and
+// hyphens as spaces. It knows the accents Zwift's names use and their kin.
+func plain(s string) string { return folder.Replace(strings.ToLower(s)) }
+
+var folder = strings.NewReplacer(
+	"à", "a", "á", "a", "â", "a", "ä", "a", "å", "a", "ç", "c", "è", "e", "é", "e", "ê", "e", "ë", "e",
+	"ì", "i", "í", "i", "î", "i", "ï", "i", "ñ", "n", "ò", "o", "ó", "o", "ô", "o", "ö", "o",
+	"ù", "u", "ú", "u", "û", "u", "ü", "u", "'", "", "\u2019", "", "-", " ", "\u2013", " ")
+
 // Matches reports whether every word of q is in the route's name or world.
 func (r Route) Matches(q string) bool {
-	in := strings.ToLower(r.Name + " " + r.World)
-	for _, w := range strings.Fields(strings.ToLower(q)) {
+	in := plain(r.Name + " " + r.World)
+	for _, w := range strings.Fields(plain(q)) {
 		if !strings.Contains(in, w) {
 			return false
 		}

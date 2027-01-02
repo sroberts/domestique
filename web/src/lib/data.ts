@@ -2,6 +2,7 @@
 // Mini can't be reached, and says how old it is.
 import { AuthError, deleteJSON, getJSON, postJSON, putForJSON, putJSON } from './api';
 import { db } from './db';
+import { addDays } from './rides';
 import type { ActivityDetail, ActivityRow, Athlete, CheckIn, CheckInResp, LoadDay, ProviderStatus, RidePlan, SleepTrends, Trends, ZwiftRoute } from './types';
 
 export interface Loaded<T> {
@@ -49,6 +50,8 @@ export const saveRidePlan = (p: RidePlan) => putJSON(`/v1/ride-plans/${p.date}`,
 export const clearRidePlan = (date: string) => deleteJSON(`/v1/ride-plans/${date}`);
 /** Every Zwift cycling route; pace_rides is 0 when the times are a usual speed's, not the athlete's. */
 export const fetchZwiftRoutes = () => cachedGet<{ routes: ZwiftRoute[]; pace_rides: number }>('/v1/zwift/routes');
+/** The rides planned over the last two months, for the routes among them. */
+export const fetchPastRidePlans = (today: string) => cachedGet<RidePlan[]>(`/v1/ride-plans?from=${addDays(today, -60)}&to=${today}`);
 /** Moves a ride to another day as the same plan, so a calendar block linked to it follows. */
 export const moveRidePlan = (from: string, to: string) => postJSON(`/v1/ride-plans/${from}/move`, { to });
 

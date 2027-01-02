@@ -16,11 +16,11 @@
 <div class="wrap" role="group" aria-label={label}>
   <span class="label head" aria-hidden="true">{unit || label}</span>
   <div class="stepper">
-  <button class="step" aria-label={`Fewer ${label.toLowerCase()}`} disabled={!canDecrease} onclick={() => onstep(-1)}>
+  <button type="button" class="step" aria-label={`Fewer ${label.toLowerCase()}`} disabled={!canDecrease} onclick={() => onstep(-1)}>
     <Minus size={24} strokeWidth={2.25} aria-hidden="true" data-icon-fixed />
   </button>
   <output class="value" aria-live="polite"><span class="num">{value}</span><span class="visually-hidden"> {unit || label}</span></output>
-  <button class="step" aria-label={`More ${label.toLowerCase()}`} disabled={!canIncrease} onclick={() => onstep(1)}>
+  <button type="button" class="step" aria-label={`More ${label.toLowerCase()}`} disabled={!canIncrease} onclick={() => onstep(1)}>
     <Plus size={24} strokeWidth={2.25} aria-hidden="true" data-icon-fixed />
   </button>
   </div>

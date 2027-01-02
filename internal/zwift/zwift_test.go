@@ -23,3 +23,22 @@ func TestRideCountsTheLeadInOnce(t *testing.T) {
 		t.Fatal("no laps isn't one lap")
 	}
 }
+
+func TestSearchNeedsNoAccents(t *testing.T) {
+	for _, r := range Routes() {
+		for _, c := range plain(r.Name) {
+			if c > 127 {
+				t.Errorf("%s: %q can't be typed without its accent", r.Slug, c)
+			}
+		}
+	}
+	r := Route{Name: "Watopia's Champs-Élysées"}
+	for _, q := range []string{"champs elysees", "Champs-Élysées", "watopia\u2019s", "WATOPIAS"} {
+		if !r.Matches(q) {
+			t.Errorf("%q not found", q)
+		}
+	}
+	if r.Matches("alpe") {
+		t.Error("found alpe")
+	}
+}

@@ -1,11 +1,13 @@
 <script lang="ts">
   // Plan a ride for a day, or change or remove one: a sheet from the bottom.
   import { localDate } from '../lib/api';
-  import { clearRidePlan, fetchZwiftRoutes, moveRidePlan, saveRidePlan } from '../lib/data';
+  import { clearRidePlan, fetchPastRidePlans, fetchZwiftRoutes, moveRidePlan, saveRidePlan } from '../lib/data';
   import { day } from '../lib/format';
-  import { INTENSITIES, addDays, dateMs, formToPlan, routeMinutes, routeRide, routeText, routeTitle, type RideForm } from '../lib/rides';
+  import { INTENSITIES, addDays, dateMs, formToPlan, minutesText, recentRoutes, routeMinutes, routeRide, routeText, routeTitle, type RideForm } from '../lib/rides';
   import type { RidePlan, ZwiftRoute } from '../lib/types';
+  import { tick } from 'svelte';
   import RoutePicker from './RoutePicker.svelte';
+  import Stepper from './Stepper.svelte';
 
   let { planned = [], onsaved }: { planned?: RidePlan[]; onsaved: (msg: string) => void } = $props();
 
@@ -19,21 +21,31 @@
   // Zwift's routes, fetched once the sheet first opens.
   let routes = $state<ZwiftRoute[]>([]);
   let ownPace = $state(false);
+  let recent = $state<string[]>([]);
+  let noRoutes = $state(false); // they couldn't be loaded
   let picking = $state(false);
+  let routeField = $state<HTMLDivElement>();
   let route = $derived(routes.find((r) => r.slug === form?.route));
   let laps = $derived(Number(form?.laps) || 1);
   // What the route on the form comes to; before the list loads, as saved.
   let info = $derived(route ? routeRide(route, laps) : form?.route ? editing?.route_info : undefined);
+  let estimate = $derived(route ? routeMinutes(route, laps) : 0);
+
   // The length the sheet filled in itself. While the field still holds it, it
   // follows the route and laps; a length set by hand stays.
   const USUAL = '60';
-  let filled = '';
-  let before = USUAL; // the length to go back to without the route
+  let filled = $state('');
+  let before = $state(USUAL); // the length to go back to without the route
+
+  // The time a route should fit: what was asked for, not another route's estimate.
+  let wanted = $derived(Math.round(Number(form?.route && form.minutes === filled ? before : form?.minutes)) || Number(USUAL));
 
   async function loadRoutes() {
+    void fetchPastRidePlans(today).then((r) => (recent = recentRoutes(r.data ?? [])));
     if (routes.length) return;
     const r = await fetchZwiftRoutes();
     routes = r.data?.routes ?? [];
+    noRoutes = !r.data;
     ownPace = (r.data?.pace_rides ?? 0) > 0;
     knowFilled();
   }
@@ -43,15 +55,51 @@
     if (editing && form && route && form.minutes === String(routeMinutes(route, laps))) filled = form.minutes;
   }
 
-  function pick(r: ZwiftRoute) {
+  function pick(r: ZwiftRoute, n: number) {
     if (!form) return;
     if (!form.route) before = form.minutes;
     // Name the ride for the route, unless it has a name of its own.
     if (!form.name.trim() || (route && form.name === routeTitle(route))) form.name = routeTitle(r);
     form.route = r.slug;
-    form.laps = '1';
-    picking = false;
+    form.laps = String(n);
     fitMinutes(r);
+    void showPicker(false);
+  }
+
+  /** Opens or closes the list of routes. The button pressed goes with it, so focus moves to what takes its place. */
+  async function showPicker(on: boolean) {
+    picking = on;
+    await tick();
+    // Up to the top, so a phone's keyboard leaves room for the list.
+    if (on) routeField?.scrollIntoView({ block: 'start' });
+    else routeField?.querySelector<HTMLElement>('[data-route-focus]')?.focus();
+  }
+
+  // Escape closes the list of routes first, then the sheet. Both the key and the
+  // cancel event: Chrome skips cancel without a tap first, Android's Back sends no key.
+  function cancel(e: Event) {
+    if (!picking) return;
+    e.preventDefault();
+    void showPicker(false);
+  }
+
+  // A route set aside by choosing Outdoor, for choosing Indoor again.
+  let aside: RideForm | null = null;
+
+  function goOutdoor() {
+    if (!form?.route) return;
+    aside = $state.snapshot(form) as RideForm;
+    dropRoute();
+    picking = false;
+  }
+
+  function goIndoor() {
+    if (!form || !aside) return;
+    const { route, laps, name, minutes } = aside;
+    if (!form.name) form.name = name;
+    if (form.minutes === filled) form.minutes = filled = minutes;
+    Object.assign(form, { route, laps });
+    aside = null;
   }
 
   function dropRoute() {
@@ -66,11 +114,18 @@
     if (form && r && form.minutes === filled) form.minutes = filled = String(routeMinutes(r, Number(form.laps) || 1));
   }
 
+  function stepLaps(d: number) {
+    if (!form) return;
+    form.laps = String(Math.min(20, Math.max(1, laps + d)));
+    fitMinutes();
+  }
+
   /** Opens the sheet: on a plan to change it, else blank for date. */
   export function open(p?: RidePlan, date?: string) {
     editing = p ?? null;
     msg = '';
     picking = false;
+    aside = null;
     before = USUAL;
     filled = p ? '' : USUAL;
     form = p
@@ -126,7 +181,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} class="sheet" aria-labelledby="ride-sheet-h" onclick={(e) => e.target === dialog && dialog?.close()} onclose={() => (form = null)}>
+<dialog bind:this={dialog} class="sheet" aria-labelledby="ride-sheet-h" onclick={(e) => e.target === dialog && dialog?.close()} oncancel={cancel} onkeydown={(e) => e.key === 'Escape' && cancel(e)} onclose={() => (form = null)}>
   {#if form}
     <form class="sheet-inner" onsubmit={submit} novalidate>
       <h2 id="ride-sheet-h">{editing ? 'Change the ride' : 'Plan a ride'}</h2>
@@ -137,42 +192,46 @@
       </label>
       <label class="f">
         <span class="label">Ride</span>
-        <input bind:value={form.name} required maxlength="80" autocomplete="off" placeholder="Zwift: Jungle Circuit, or Endurance, rolling" />
+        <input bind:value={form.name} required maxlength="80" autocomplete="off" placeholder="Endurance, rolling" />
       </label>
       <fieldset class="f">
         <legend class="label">Where</legend>
         <div class="seg" role="radiogroup">
-          <label class:on={form.kind === 'indoor'}><input type="radio" bind:group={form.kind} value="indoor" /> Indoor</label>
-          <label class:on={form.kind === 'outdoor'}><input type="radio" bind:group={form.kind} value="outdoor" onchange={dropRoute} /> Outdoor</label>
+          <label class:on={form.kind === 'indoor'}><input type="radio" bind:group={form.kind} value="indoor" onchange={goIndoor} /> Indoor</label>
+          <label class:on={form.kind === 'outdoor'}><input type="radio" bind:group={form.kind} value="outdoor" onchange={goOutdoor} /> Outdoor</label>
         </div>
       </fieldset>
       {#if form.kind === 'indoor' && (routes.length || form.route)}
-        <div class="f">
-          <span class="label">Zwift route <span class="opt">optional</span></span>
+        <div class="f" role="group" aria-labelledby="ride-route-h" bind:this={routeField}>
+          <span class="label" id="ride-route-h">Zwift route <span class="opt">optional</span></span>
           {#if form.route && !picking}
             <div class="route">
               <p class="route-name">{info ? routeTitle(info) : form.route}</p>
-              {#if info}<p class="mono route-len">{routeText(info)}</p>{/if}
-              {#if info?.event_only}<p class="help">Only open in Zwift events.</p>{/if}
+              {#if info}<p class="mono route-len" aria-live="polite">{routeText(info)}</p>{/if}
+              {#if info?.event_only}<p class="small">Only open in Zwift events.</p>{/if}
               {#if route?.loop}
-                <label class="laps">
-                  <span class="label">Laps</span>
-                  <input class="mono" inputmode="numeric" bind:value={form.laps} oninput={() => fitMinutes()} />
-                </label>
+                <div class="laps"><Stepper label="Laps" value={String(laps)} canDecrease={laps > 1} canIncrease={laps < 20} onstep={stepLaps} /></div>
               {/if}
               <div class="route-acts">
-                <button class="btn btn-quiet" type="button" onclick={() => (picking = true)} disabled={!routes.length}>Change route</button>
-                <button class="btn btn-quiet" type="button" onclick={dropRoute}>No route</button>
+                <button class="btn btn-quiet" type="button" data-route-focus onclick={() => showPicker(true)} disabled={!routes.length}>Change route</button>
+                <button class="btn btn-quiet" type="button" onclick={() => (dropRoute(), showPicker(false))}>Remove route</button>
               </div>
             </div>
           {:else if picking}
-            <RoutePicker {routes} onpick={pick} />
-            <button class="btn btn-quiet" type="button" onclick={() => (picking = false)}>{form.route ? 'Keep this route' : 'No route'}</button>
+            <RoutePicker {routes} {recent} minutes={wanted} current={form.route} onpick={pick} />
+            <button class="btn btn-quiet" type="button" onclick={() => showPicker(false)}>{info ? `Keep ${info.name}` : 'Close the list'}</button>
           {:else}
-            <button class="btn" type="button" onclick={() => (picking = true)}>Choose a route</button>
+            <button class="btn" type="button" data-route-focus onclick={() => showPicker(true)}>Choose a route</button>
           {/if}
         </div>
+      {:else if form.kind === 'indoor' && noRoutes}
+        <div class="f">
+          <p class="help" role="status">Zwift's routes couldn't be loaded.</p>
+          <button class="btn" type="button" onclick={loadRoutes}>Try again</button>
+        </div>
       {/if}
+      <!-- Choosing a route has the sheet to itself. -->
+      {#if !picking}
       <div class="two">
         <label class="f">
           <span class="label">Length</span>
@@ -184,7 +243,12 @@
         </label>
       </div>
       {#if form.kind === 'indoor' && route}
-        <p class="help">{ownPace ? 'This route takes you about' : 'This route takes about'} {routeMinutes(route, laps)} min{ownPace ? ', going by your recent indoor rides' : ''}.</p>
+        <div class="estimate">
+          <p class="help">{ownPace ? 'This route takes you about' : 'This route takes about'} {minutesText(estimate)}{ownPace ? ', going by your recent indoor rides' : ''}.</p>
+          {#if form.minutes !== String(estimate)}
+            <button class="btn" type="button" onclick={() => form && (form.minutes = filled = String(estimate))}>Use {estimate} min</button>
+          {/if}
+        </div>
       {/if}
       <label class="f">
         <span class="label">How hard</span>
@@ -195,7 +259,7 @@
       </label>
       <label class="f">
         <span class="label">Notes <span class="opt">optional</span></span>
-        <textarea bind:value={form.notes} rows="3" maxlength="1000" placeholder="The intervals, the route, what to eat"></textarea>
+        <textarea bind:value={form.notes} rows="3" maxlength="1000" placeholder="The intervals, what to eat"></textarea>
       </label>
 
       {#if msg}<p class="small err" role="status">{msg}</p>{/if}
@@ -206,6 +270,7 @@
           <button class="btn btn-quiet sheet-btn danger" type="button" onclick={remove} disabled={saving}>Remove from the plan</button>
         {/if}
       </div>
+      {/if}
     </form>
   {/if}
 </dialog>
@@ -306,6 +371,9 @@
     font-size: var(--size-label);
     color: var(--text-muted);
   }
+  [role='group'] {
+    scroll-margin-top: var(--space-4);
+  }
   .route {
     display: grid;
     gap: var(--space-2);
@@ -313,15 +381,18 @@
     border: var(--edge-w) solid var(--line-strong);
     border-radius: var(--radius-m);
   }
+  .estimate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
   .route-name {
     font-weight: 600;
   }
   .laps {
-    display: grid;
-    grid-template-columns: auto 5rem;
-    align-items: center;
-    justify-content: start;
-    gap: var(--space-3);
+    max-width: 14rem;
   }
   .route-acts {
     display: flex;

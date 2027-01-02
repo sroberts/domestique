@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's own test runner; Node strips the types).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, findRoutes, formToPlan, minutesText, rideMeta, routeLine, routeMinutes, routeRide, spanLine, zoneText, type RideForm } from '../src/lib/rides.ts';
+import { addDays, findRoutes, formToPlan, lapsFor, minutesText, recentRoutes, rideMeta, routeLine, routeMinutes, routeRide, spanLine, zoneText, type RideForm } from '../src/lib/rides.ts';
 import type { ZwiftRoute } from '../src/lib/types.ts';
 
 test('the ride reads as kind, length, intensity and target', () => {
@@ -64,17 +64,49 @@ test('a route counts its lead-in once, however many laps', () => {
 
 test('the route line leaves out what the plan already says', () => {
   const route_info = routeRide(route({}), 3);
-  assert.equal(routeLine({ name: 'Jungle Circuit in Watopia', laps: 3, route_info }), '3 laps · 29.5 km · 266 m up');
-  assert.equal(routeLine({ name: 'Tempo', laps: 1, route_info }), 'Jungle Circuit · 29.5 km · 266 m up');
+  assert.equal(routeLine({ name: 'Jungle Circuit in Watopia', laps: 3, route_info }), '3 laps · 29.5\u00a0km · 266\u00a0m\u00a0up');
+  assert.equal(routeLine({ name: 'Tempo', laps: 1, route_info }), 'Jungle Circuit · 29.5\u00a0km · 266\u00a0m\u00a0up');
   assert.equal(routeLine({ name: 'Tempo' }), '');
 });
 
 test('routes are found by name or world, and ordered', () => {
   const all = [route({ slug: 'a', name: 'Long Flat', lap_km: 40, lap_climb_m: 50 }), route({ slug: 'b', name: 'Short Climb', world: 'France', lap_km: 9, lap_climb_m: 700 })];
-  assert.deepEqual(findRoutes(all, ' FRANCE climb ', 'name').map((r) => r.slug), ['b']);
-  assert.deepEqual(findRoutes(all, '', 'distance').map((r) => r.slug), ['b', 'a']);
-  assert.deepEqual(findRoutes(all, '', 'climb').map((r) => r.slug), ['a', 'b']);
-  assert.deepEqual(findRoutes(all, 'nowhere', 'name'), []);
+  const slugs = (...a: Parameters<typeof findRoutes>) => findRoutes(...a).map((o) => o.route.slug);
+  assert.deepEqual(slugs(all, ' FRANCE climb ', 'name'), ['b']);
+  assert.deepEqual(slugs(all, '', 'flat'), ['a', 'b']);
+  assert.deepEqual(slugs(all, '', 'hilly'), ['b', 'a']);
+  assert.deepEqual(slugs(all, 'nowhere', 'name'), []);
+  const withEvent = [route({ slug: 'e', name: 'A Race', lap_climb_m: 0, event_only: true }), ...all];
+  assert.deepEqual(slugs(withEvent, '', 'flat'), ['a', 'b', 'e'], 'events last');
+  assert.deepEqual(slugs(all, '', 'name', 60, ['b', 'gone']), ['b', 'a'], 'planned lately first');
+  assert.deepEqual(slugs(all, 'l', 'name', 60, ['b']), ['a', 'b'], 'but not in a search');
+});
+
+test('a search needs no accents, apostrophes or hyphens', () => {
+  const r = [route({ slug: 'x', name: "Watopia's Champs-\u00c9lys\u00e9es" })];
+  for (const q of ['champs elysees', 'Champs-\u00c9lys\u00e9es', 'watopia\u2019s', 'watopias']) assert.equal(findRoutes(r, q, 'name').length, 1, q);
+});
+
+test('routes fit a length by their laps', () => {
+  const r = route({}); // 12 min, then 20 a lap
+  assert.deepEqual([10, 60, 75, 900].map((m) => lapsFor(r, m)), [1, 2, 3, 20]);
+  assert.equal(lapsFor(route({ loop: false }), 90), 1);
+  const long = route({ slug: 'long', loop: false, lap_min: 100 });
+  assert.deepEqual(findRoutes([long, r], '', 'fit', 75).map((o) => [o.route.slug, o.laps]), [['loop', 3], ['long', 1]]);
+});
+
+test('flat and hilly put routes near the length first, by climbing per km', () => {
+  const near = route({ slug: 'near', loop: false, lap_min: 50, lap_climb_m: 300 });
+  const nearFlat = route({ slug: 'nearflat', loop: false, lap_min: 45, lap_climb_m: 30 });
+  const short = route({ slug: 'short', loop: false, lap_min: 2, lap_climb_m: 0 });
+  const slugs = (k: 'flat' | 'hilly') => findRoutes([short, near, nearFlat], '', k, 60).map((o) => o.route.slug);
+  assert.deepEqual(slugs('flat'), ['nearflat', 'near', 'short']);
+  assert.deepEqual(slugs('hilly'), ['near', 'nearflat', 'short']);
+});
+
+test('recent routes are the last different ones planned', () => {
+  const p = (date: string, route?: string) => ({ date, route });
+  assert.deepEqual(recentRoutes([p('2026-11-01', 'a'), p('2026-11-03', 'b'), p('2026-11-05'), p('2026-11-04', 'a'), p('2026-10-01', 'c')], 2), ['a', 'b']);
 });
 
 test('the form keeps a route only for an indoor ride', () => {

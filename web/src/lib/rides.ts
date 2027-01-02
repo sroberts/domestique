@@ -31,9 +31,9 @@ export function rideMeta(p: Pick<RidePlan, 'kind' | 'duration_min' | 'intensity'
   return parts.join(' · ');
 }
 
-/** "29.5 km · 266 m up". */
+/** "29.5 km · 266 m up", each figure kept on one line with its unit. */
 export function routeText(r: Pick<RouteInfo, 'distance_km' | 'climb_m'>): string {
-  return `${r.distance_km.toFixed(1)} km · ${r.climb_m.toLocaleString('en-GB')} m up`;
+  return `${r.distance_km.toFixed(1)}\u00a0km · ${r.climb_m.toLocaleString('en-GB')}\u00a0m\u00a0up`;
 }
 
 /** The plan's Zwift route: "Jungle Circuit · 3 laps · 29.5 km · 266 m up", without the route when the plan is named for it. */
@@ -56,7 +56,6 @@ export function routeRide(r: ZwiftRoute, laps: number): RouteInfo {
     event_only: r.event_only,
   };
 }
-export const routeOnce = (r: ZwiftRoute) => routeRide(r, 1);
 
 /** About how many minutes a route takes, at least the 10 a plan needs. */
 export function routeMinutes(r: ZwiftRoute, laps: number): number {
@@ -66,18 +65,63 @@ export function routeMinutes(r: ZwiftRoute, laps: number): number {
 /** How Zwift names a route: "Tempus Fugit in Watopia". */
 export const routeTitle = (r: Pick<ZwiftRoute, 'name' | 'world'>) => `${r.name} in ${r.world}`;
 
-export type RouteSort = 'name' | 'distance' | 'climb';
+export type RouteSort = 'name' | 'fit' | 'flat' | 'hilly';
 
-/** The routes with every word of q in their name or world. */
-export function findRoutes(routes: ZwiftRoute[], q: string, sort: RouteSort): ZwiftRoute[] {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = routes.filter((r) => {
-    const text = `${r.name} ${r.world}`.toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
-  if (sort === 'name') return found; // the server's order
-  const key = sort === 'distance' ? 'distance_km' : 'climb_m';
-  return found.sort((a, b) => routeOnce(a)[key] - routeOnce(b)[key]);
+/** A route as the picker offers it: for how many laps, and why it is near the top. */
+export interface RouteOffer {
+  route: ZwiftRoute;
+  laps: number;
+  recent: boolean;
+}
+
+/** The laps that bring a route closest to a length; 1 when it isn't a loop. */
+export function lapsFor(r: ZwiftRoute, minutes: number): number {
+  if (!r.loop || !(r.lap_min > 0)) return 1;
+  return Math.min(20, Math.max(1, Math.round((minutes - r.lead_in_min) / r.lap_min)));
+}
+
+/** Text as it is searched: no case, accents or apostrophes, and hyphens as spaces. */
+function plain(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f'\u2019]/g, '')
+    .replace(/[-\u2013]/g, ' ')
+    .toLowerCase();
+}
+
+/** The routes with every word of q in their name or world, those only open in
+ * events last. By name, each is for one lap. Otherwise each is for the laps
+ * that bring it closest to minutes: nearest first to fit, and for flat or
+ * hilly the climbing per km, with the routes near that length ahead. While
+ * nothing is searched for, those planned lately (recent, newest first) lead. */
+export function findRoutes(routes: ZwiftRoute[], q: string, sort: RouteSort, minutes = 60, recent: string[] = []): RouteOffer[] {
+  const words = plain(q).split(/\s+/).filter(Boolean);
+  const found = routes
+    .filter((r) => {
+      const text = plain(`${r.name} ${r.world}`);
+      return words.every((w) => text.includes(w));
+    })
+    .map((route) => {
+      const laps = sort === 'name' ? 1 : lapsFor(route, minutes);
+      const off = Math.abs(routeMinutes(route, laps) - minutes);
+      const ride = routeRide(route, laps);
+      const steep = ride.climb_m / Math.max(ride.distance_km, 0.1);
+      // By name: all alike, so the server's order stays.
+      const key = sort === 'fit' ? off : sort === 'flat' ? steep : sort === 'hilly' ? -steep : 0;
+      const far = (sort === 'flat' || sort === 'hilly') && off > Math.max(10, minutes * 0.2);
+      return { route, laps, recent: false, far, key };
+    })
+    .sort((a, b) => Number(a.route.event_only) - Number(b.route.event_only) || Number(a.far) - Number(b.far) || a.key - b.key)
+    .map(({ route, laps, recent }) => ({ route, laps, recent }));
+  if (words.length || sort === 'flat' || sort === 'hilly') return found;
+  const first = recent.flatMap((slug) => found.filter((o) => o.route.slug === slug)).map((o) => ({ ...o, recent: true }));
+  return [...first, ...found.filter((o) => !recent.includes(o.route.slug))];
+}
+
+/** The last few different routes planned, newest first. */
+export function recentRoutes(plans: Pick<RidePlan, 'date' | 'route'>[], n = 3): string[] {
+  const slugs = [...plans].sort((a, b) => (a.date < b.date ? 1 : -1)).flatMap((p) => p.route || []);
+  return [...new Set(slugs)].slice(0, n);
 }
 
 /** The YYYY-MM-DD n days after date (local calendar days). */
