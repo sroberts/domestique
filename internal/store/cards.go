@@ -26,8 +26,8 @@ const (
 // EventNames is every event Domestique publishes.
 var EventNames = []string{EventCardChanged, EventCardDeleted}
 
-// Sync state keys for the bus: who events are for and where cards link,
-// both learned from the login gateway.
+// Sync state keys for the bus: who events are for (the owner) and where
+// cards link, both learned from the login gateway unless configured.
 const (
 	KeyBusUser   = "bus:user"
 	KeyBusOrigin = "bus:origin"
@@ -279,13 +279,34 @@ func (s *Store) ForgetCardChanges(ctx context.Context) error {
 	return err
 }
 
-// SetBusIdentity records the gateway's user and the address it served us
-// at. A new address re-links every card.
+// ClaimBusUser makes user the owner if there is none yet, and reports
+// whether it did. The first verified user stays the owner: one install
+// holds one athlete, and a second Outpost user opening it must not take
+// over whose events and notifications these are.
+func (s *Store) ClaimBusUser(ctx context.Context, user string) (bool, error) {
+	if user == "" {
+		return false, nil
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO sync_state (key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO NOTHING`, KeyBusUser, user)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// SetBusOwner makes user the owner whoever was before: DOMESTIQUE_OWNER,
+// the operator's word, which wins over the first user seen.
+func (s *Store) SetBusOwner(ctx context.Context, user string) error {
+	return s.SetSyncState(ctx, KeyBusUser, user)
+}
+
+// SetBusIdentity records the gateway's user, if no owner is recorded yet,
+// and the address it served us at. A new address re-links every card.
 func (s *Store) SetBusIdentity(ctx context.Context, user, origin string) error {
-	if user != "" {
-		if err := s.SetSyncState(ctx, KeyBusUser, user); err != nil {
-			return err
-		}
+	if _, err := s.ClaimBusUser(ctx, user); err != nil {
+		return err
 	}
 	if origin == "" {
 		return nil
@@ -303,8 +324,8 @@ func (s *Store) SetBusIdentity(ctx context.Context, user, origin string) error {
 	return s.ResyncCards(ctx)
 }
 
-// BusUser is the Outpost user events are for, or "" before the gateway has
-// said.
+// BusUser is the owner: the Outpost user events and notifications are for,
+// or "" when DOMESTIQUE_OWNER is unset and the gateway hasn't said yet.
 func (s *Store) BusUser(ctx context.Context) (string, error) {
 	u, err := s.SyncState(ctx, KeyBusUser)
 	if errors.Is(err, ErrNotFound) {

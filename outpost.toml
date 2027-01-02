@@ -12,9 +12,12 @@ start_grace_seconds = 30
 # for a sync, never supply data. Nothing else is public.
 public_paths = ["/v1/webhooks/whoop", "/v1/webhooks/wahoo"]
 
-# Provider apps: the client IDs aren't secret; secrets are read only from the
-# files named here (mode 600; see docs/connections.md). Never put a secret in env:
-# a DOMESTIQUE_*_CLIENT_SECRET set directly is refused at start.
+# Provider apps: the client IDs aren't secret. Give each client secret to
+# Domestique as an Outpost secret named DOMESTIQUE_WHOOP_CLIENT_SECRET or
+# DOMESTIQUE_WAHOO_CLIENT_SECRET (`outpost secret set`, or Secrets under the
+# app's Manage menu in the portal; see docs/connections.md). The files named
+# here (mode 600) still work, and are read only when that secret isn't set.
+# Never put a secret's value in this env table: the manifest is plaintext.
 # Folders are watched for new FIT files.
 env = { DOMESTIQUE_WHOOP_CLIENT_ID = "", DOMESTIQUE_WHOOP_CLIENT_SECRET_FILE = "~/.config/domestique/whoop-secret", DOMESTIQUE_WAHOO_CLIENT_ID = "", DOMESTIQUE_WAHOO_CLIENT_SECRET_FILE = "~/.config/domestique/wahoo-secret", DOMESTIQUE_WATCH_DIRS = "~/Dropbox/Apps/WahooFitness:~/Documents/Zwift/Activities" }
 

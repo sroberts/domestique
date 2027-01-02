@@ -13,10 +13,11 @@ moves with it.
 
 Plans keep an id when they move, so the link holds. Move a ride from the ride
 sheet's Day field, a lifting session with `POST /v1/plans/{date}/move`, or
-either with MCP's `move_planned_workout`. The athlete for events, and the
-address card links use, come from the login gateway (or
-`DOMESTIQUE_PUBLIC_URL`), so nothing is sent until the first signed-in
-request. [docs/bus.md](bus.md) is the full contract for apps that build
+either with MCP's `move_planned_workout`. The athlete for events is the
+owner (`DOMESTIQUE_OWNER`, or else the first user to sign in), and the
+address card links use comes from the login gateway (or
+`DOMESTIQUE_PUBLIC_URL`), so without `DOMESTIQUE_OWNER` nothing is sent
+until the first signed-in request. [docs/bus.md](bus.md) is the full contract for apps that build
 against Domestique.
 
 ## Phone notifications
@@ -34,7 +35,9 @@ turned on, and goes at most once a day (once per ride, for a check-in):
 | Evening log | At the time set in Settings (21:00 unless changed), if the evening isn't logged | Today |
 
 Lock screens show only the call's one line, the Bed by time and its reason, a
-ride's name, or a prompt: no recovery score or heart rate. Each person turns
+ride's name, or a prompt: no recovery score or heart rate. Nudges go to the
+owner alone (`DOMESTIQUE_OWNER`, or else the first user to sign in), and none
+is sent until there is one. Each person turns
 notifications on per device, and allows Domestique, on their Outpost account
 page; Domestique never sees a device. A send that fails is logged and tried
 again next minute when Outpost says to (it isn't up yet, or the hour's 300
