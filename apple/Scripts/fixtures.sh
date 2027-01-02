@@ -1,7 +1,7 @@
 #!/bin/sh
 # Captures the demo server's JSON into DomestiqueCore's test fixtures, so the
 # native models are checked against what Go really sends. Run from the repo
-# root: ios/Scripts/fixtures.sh. Needs Go, Node (for `make build`), curl, jq
+# root: apple/Scripts/fixtures.sh. Needs Go, Node (for `make build`), curl, jq
 # and sqlite3.
 #
 # The demo fills recovery, plans and templates only, so before capturing this
@@ -13,7 +13,7 @@
 set -eu
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-out="$root/ios/DomestiqueKit/Tests/DomestiqueCoreTests/Fixtures"
+out="$root/apple/DomestiqueKit/Tests/DomestiqueCoreTests/Fixtures"
 port=${PORT:-8099}
 base="http://127.0.0.1:$port"
 
