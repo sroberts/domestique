@@ -20,7 +20,7 @@ sessions. Each step lists its expected outcome.
 6. Repeat start/finish until "Finish session"; tap it. → `/session/<id>/summary` with sets table; heart-rate trace or "Heart rate arrives when your watch syncs." state.
 
 ## 3. Activities list
-1. Open `/activities`. → Filter chips (All, Rides, Strength, Other), weeks with totals, rows with name, meta line, source badges, TSS + NP/HR.
+1. Open `/activities`. → Filter chips (All, Rides, Strength, Other), weeks with totals, rows with name, meta line, TSS + NP/HR.
 2. Tap "Rides". → Only rides and indoor rides.
 3. Scroll to the end, tap "Show older" if present. → Older weeks append.
 
@@ -28,7 +28,7 @@ sessions. Each step lists its expected outcome.
 1. Open an outdoor ride from the list. → Name, meta, source badges, route map with start/end markers, stat grid, load note.
 2. Move the pointer across "Over the ride". → Crosshair in every panel, readouts show values, a marker moves on the map.
 3. → Power curve vs "Best before" with legend; time in power zones; time in HR zones; "Recorded by" list.
-4. Open an indoor ride recorded by Zwift and Wahoo. → Two sources listed and a "Merged into one" note.
+4. Open an indoor ride recorded by Zwift and Wahoo. → A Combined / Wahoo / Zwift switch and a "Versions, 2 recordings" table.
 
 ## 5. Trends
 1. Open `/trends`. → Fitness/fatigue/form chart with legend and end labels; range control (3 months, 6 months, 1 year).
