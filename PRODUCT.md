@@ -6,11 +6,11 @@ product
 
 ## Platform
 
-web
+web, plus native apps for iOS, iPadOS and macOS
 
 ## Users
 
-One athlete: a cyclist who also lifts. In the gym they are mid-set with sweaty hands, the phone propped on a bench or bar mount, reading the screen at arm's length in under two seconds between reps. That primary context is an installed PWA on iPhone, sometimes iPad. Secondary context: sitting down after a ride or a session to review it on iPad or Mac, unhurried and analytical.
+One athlete: a cyclist who also lifts. In the gym they are mid-set with sweaty hands, the phone propped on a bench or bar mount, reading the screen at arm's length in under two seconds between reps. That primary context is the native iPhone app, sometimes iPad; the PWA covers any browser. Secondary context: sitting down after a ride or a session to review it in the iPad or Mac app, unhurried and analytical.
 
 Jobs to be done:
 - In the gym: follow a planned strength session set by set, log what actually happened, and rest the right amount without thinking about the app.
@@ -19,7 +19,7 @@ Jobs to be done:
 
 ## Product Purpose
 
-Domestique is a self-hosted Outpost service on a home computer. It imports workouts from Whoop, Wahoo, and Zwift automatically, takes a one-time Strava bulk export for past history, combines recordings of the same workout into one, stores raw and normalized data locally, and exposes it over REST and MCP. The PWA is the only place data is entered by hand, and it covers the live strength log, which no device records.
+Domestique is a self-hosted Outpost service on a home computer. It imports workouts from Whoop, Wahoo, and Zwift automatically, takes a one-time Strava bulk export for past history, combines recordings of the same workout into one, stores raw and normalized data locally, and exposes it over REST and MCP. The apps and the PWA are the only places data is entered by hand, and it covers the live strength log, which no device records.
 
 Success: a whole strength session gets logged with nothing but one tap per set, works with no signal in a basement gym, and later shows per-set heart rate effort and recovery without any manual reconciliation.
 

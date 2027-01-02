@@ -89,10 +89,16 @@ extension Frame {
 /// Turns Bluetooth notifications back into frames. It splits by declared
 /// length, never by spotting 0xAA: sensor payloads are full of 0xAA and
 /// notification boundaries land on them.
+///
+/// Junk can pass a header's check by chance (the 4.0's CRC-8 lets 1 in 256
+/// through), so a header whose frame fails its CRC-32 is skipped byte by
+/// byte, not by its declared length: real frames may sit inside the span it
+/// claims. Nor does it wait on a header whose frame is still short while a
+/// whole, checked frame starts after it.
 public struct Reassembler: Sendable {
     public let gen: Gen
     private var buf: [UInt8] = []
-    /// Bytes skipped while finding the next frame, and frames that failed their checksum.
+    /// Bytes skipped while finding the next frame, frames that failed their checksum included.
     public private(set) var dropped = 0
 
     public init(gen: Gen) { self.gen = gen }
@@ -100,25 +106,21 @@ public struct Reassembler: Sendable {
     public mutating func feed(_ chunk: Data) -> [Frame] {
         buf += chunk
         var out: [Frame] = []
-        let hl = gen.headerLength
         var i = 0
-        while buf.count - i >= hl + 4 {
-            let n: Int
-            do { n = try Envelope.declaredLength(gen, buf[i...]) } catch {
-                // Skip to the next start-of-frame.
-                let next = buf[(i + 1)...].firstIndex(of: Envelope.sof) ?? buf.count
-                dropped += next - i
-                i = next
-                continue
-            }
-            guard buf.count - i >= hl + n else { break } // the rest is on its way
-            if let f = try? Envelope.parse(gen, buf[i..<i + hl + n]) {
+        while buf.count - i >= gen.headerLength + 4 {
+            do {
+                let f = try Envelope.parse(gen, buf[i...])
                 out.append(f)
-            } else {
-                dropped += 1
-            }
-            i += hl + n
-            while i < buf.count, buf[i] == 0 { i += 1 } // inter-record padding
+                i += f.raw.count
+                while i < buf.count, buf[i] == 0 { i += 1 } // inter-record padding
+                continue
+            } catch .short {
+                if !frameAhead(of: i) { break } // the rest is on its way
+            } catch {}
+            // Skip to the next start-of-frame.
+            let next = buf[(i + 1)...].firstIndex(of: Envelope.sof) ?? buf.count
+            dropped += next - i
+            i = next
         }
         buf.removeFirst(i)
         if buf.count > 2 * Envelope.maxFrame { // never grow without bound
@@ -126,6 +128,16 @@ public struct Reassembler: Sendable {
             buf.removeAll()
         }
         return out
+    }
+
+    /// Whether a whole frame that passes its checks starts after `i`.
+    private func frameAhead(of i: Int) -> Bool {
+        var j = i + 1
+        while let k = buf[j...].firstIndex(of: Envelope.sof) {
+            if (try? Envelope.parse(gen, buf[k...])) != nil { return true }
+            j = k + 1
+        }
+        return false
     }
 }
 

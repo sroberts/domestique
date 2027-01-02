@@ -1,0 +1,110 @@
+name: Domestique
+options:
+  bundleIdPrefix: net.domestique
+  deploymentTarget:
+    iOS: "18.0"
+    macOS: "15.0"
+packages:
+  BandKit:
+    path: BandKit
+  DomestiqueKit:
+    path: DomestiqueKit
+targets:
+  # iPhone and iPad. The band code builds for both; only an iPhone starts it.
+  Domestique:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+          - Domestique.entitlements
+      - path: Shared
+    dependencies:
+      - package: BandKit
+        product: BandKit
+      - package: BandKit
+        product: BandSync
+      - package: DomestiqueKit
+        product: DomestiqueCore
+      - package: DomestiqueKit
+        product: DomestiqueDesign
+      - target: DomestiqueWidgets
+        embed: true
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    settings:
+      base:
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: App/Domestique.entitlements
+
+  # Native macOS, not Catalyst. No Bluetooth: the band is the iPhone's job.
+  DomestiqueMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Mac
+        excludes:
+          - Info.plist
+          - DomestiqueMac.entitlements
+      - path: Shared
+    dependencies:
+      - package: DomestiqueKit
+        product: DomestiqueCore
+      - package: DomestiqueKit
+        product: DomestiqueDesign
+    configFiles:
+      Debug: Config/Mac.xcconfig
+      Release: Config/Mac.xcconfig
+    settings:
+      base:
+        PRODUCT_NAME: Domestique
+        INFOPLIST_FILE: Mac/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Mac/DomestiqueMac.entitlements
+
+  # Widgets and the Live Activity. They read the App Group, never the API.
+  DomestiqueWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+        excludes:
+          - Info.plist
+          - Widgets.entitlements
+      # The Live Activity's attributes and button intents, shared with the app.
+      - path: App/LiveActivity/SessionActivity.swift
+    dependencies:
+      - package: DomestiqueKit
+        product: DomestiqueCore
+      - package: DomestiqueKit
+        product: DomestiqueDesign
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    configFiles:
+      Debug: Config/Widgets.xcconfig
+      Release: Config/Widgets.xcconfig
+    settings:
+      base:
+        INFOPLIST_FILE: Widgets/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Widgets/Widgets.entitlements
+schemes:
+  Domestique:
+    build:
+      targets:
+        Domestique: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  DomestiqueMac:
+    build:
+      targets:
+        DomestiqueMac: all
+    run:
+      config: Debug
+    archive:
+      config: Release

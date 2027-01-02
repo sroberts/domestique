@@ -6,7 +6,7 @@ colors:
   graphite-surface: "#1f2126"
   graphite-raised: "#272a30"
   tape-line: "#2e3138"
-  tape-line-strong: "#444852"
+  tape-line-strong: "#6e7483"
   bone: "#ece8df"
   dust: "#949aa3"
   signal-yellow: "#f2c230"
@@ -36,10 +36,15 @@ colors:
   light-bg: "#f4f1ea"
   light-surface: "#ffffff"
   light-line: "#ddd8cc"
+  light-line-strong: "#958b6c"
   light-ink: "#1b1c1f"
   light-muted: "#63676e"
   light-signal: "#e6ac00"
   light-signal-ink: "#7f5f00"
+  light-signal-mark: "#b18400"
+  light-zone-4: "#c67912"
+  light-recovery-green: "#399d68"
+  light-recovery-amber: "#d07316"
   light-go: "#1f7a49"
   light-stop: "#c8323a"
 typography:
@@ -218,14 +223,14 @@ It explicitly rejects Strava's orange, social feeds, kudos and leaderboards; neo
 A graphite dash and painted bone, with one stripe of team yellow and a zone ramp that only appears when there's heart rate to show.
 
 ### Primary
-- **Signal Yellow** (`#f2c230`, light theme `#e6ac00`): the team-car tape. The primary action button, the active set's plate and the current selection. Pressed state is `#d9ab1f` (light `#cc9900`). Text on it is graphite (`#16171a`). Where signal is text or a thin line on the page (the rest clock running over, a radio's dot), it uses Signal Ink: the same yellow in dark mode, `#7f5f00` in light, so it stays readable on cream. Focus rings use the focus token, the same yellow in dark mode and `#8e6a00` in light.
+- **Signal Yellow** (`#f2c230`, light theme `#e6ac00`): the team-car tape. The primary action button, the active set's plate and the current selection. Pressed state is `#d9ab1f` (light `#cc9900`). Text on it is graphite (`#16171a`). Where signal is text or a thin line on the page (the rest clock running over, a radio's dot), it uses Signal Ink: the same yellow in dark mode, `#7f5f00` in light, so it stays readable on cream. Where it is a small mark on the page (a dot, the plate ring, the map cursor), it uses Signal Mark: the same yellow in dark mode, `#b18400` in light, so the mark reaches 3:1 on cream. Focus rings use the focus token, the same yellow in dark mode and `#8e6a00` in light.
 - **Go and Stop** (green `#4fc283`, red `#f0656a`, pressed `#3fae73` and `#e5484d`; light theme `#1f7a49` and `#c8323a` with white text): the workout's set buttons. Start set is green, Finish set is red, so a glance from the bench says whether a set is running. Dark mode puts graphite text on them (8:1 and 5.8:1); light mode white (both above 5:1). They take the primary action's place and shape and are used nowhere else; Finish session stays signal yellow.
 
 ### Secondary
-- **Zone Ramp** (Z1 slate `#7d8590`, Z2 blue `#4f8fd9`, Z3 green `#45b07a`, Z4 amber `#f2a33a`, Z5 red `#e5484d`; light theme darkens each step): heart-rate effort, on time-in-zone bars, the heart-rate trace and per-set effort. Always paired with the zone number or label.
+- **Zone Ramp** (Z1 slate `#7d8590`, Z2 blue `#4f8fd9`, Z3 green `#45b07a`, Z4 amber `#f2a33a`, Z5 red `#e5484d`; light theme darkens each step, Z4 to `#c67912`, so every step reaches 3:1 on the page): heart-rate effort, on time-in-zone bars, the heart-rate trace and per-set effort. Always paired with the zone number or label.
 
 ### Tertiary
-- **Recovery** (green `#4fc283`, amber `#f0973a`, red `#f0656a`; light theme `#3fae73`, `#e8892a`, `#e5575d`): the day's Whoop recovery band, painted as a solid slab behind Today's verdict with dark ink on it (all at least 5:1). The same three hues mark form states: fresh, building, overreaching. Neutral form is zone slate.
+- **Recovery** (green `#4fc283`, amber `#f0973a`, red `#f0656a`; light theme `#399d68`, `#d07316`, `#e5575d`): the day's Whoop recovery band, painted as a solid slab behind Today's verdict with dark ink on it (all at least 4.5:1, about 5:1), and each slab at least 3:1 against the page. The same three hues mark form states: fresh, building, overreaching. Neutral form is zone slate.
 - **Sport Identity** (ride `#4f8fd9`, strength `#cf7a26`, other `#3fa88a`; light theme `#2f6fb9`, `#a65b14`, `#0f7f5c`): which sport something is. Solid blocks behind activity icons, the sport tag on an activity, the route line on its map, effort bars, week stripes, and chart series. Ink on a sport block is graphite in dark mode and white in light mode (all at least 5:1).
 - **Chart Roles** (fitness violet `#8c78ec`, fatigue rose `#de5a78`; light theme `#6a55d8`, `#c9476a`): the fitness and fatigue lines. Power wherever it's drawn uses the fitness violet; they never share a chart. Validated with the dataviz palette checks in both themes.
 - **Sleep Stages** (awake `#b08341`, light `#4b99d7`, deep `#6556c8`, REM `#009b95`; light theme `#a67628`, `#3284d0`, `#503ead`, `#009284`): the stages of a night, in the order they stack, on the Sleep screen only. Deep doubles as sleep's own colour for time-asleep and bed-to-wake bars. Validated with the dataviz palette checks (adjacent pairs, on the page background) in both themes; every stage is named with its time beside it.
@@ -234,10 +239,10 @@ A graphite dash and painted bone, with one stripe of team yellow and a zone ramp
 ### Neutral
 - **Graphite** (`#16171a`): page background, the tab bar, and the holes punched in race-number plates.
 - **Graphite Surface** (`#1f2126`) and **Raised** (`#272a30`): inputs, segment buttons, the export menu. The only second layer; there is no third.
-- **Tape Line** (`#2e3138`) and **Strong** (`#444852`): 1px rules between rows and sections, and button outlines. These do the structural work that cards would do elsewhere.
+- **Tape Line** (`#2e3138`) and **Strong** (`#6e7483`, light theme `#958b6c`): 1px rules between rows and sections, button outlines and the edge of a floating layer. Strong reaches 3:1 on every surface, so an outline marks a control on its own. These do the structural work that cards would do elsewhere.
 - **Bone** (`#ece8df`): all primary text, and the race-number plate at rest. Warm, not pure white, so a dark screen doesn't glare in a dim gym.
 - **Dust** (`#949aa3`, at least 5:1 on every surface): labels, units, secondary metadata and inactive tabs.
-- **Light theme**: background `#f4f1ea`, surface `#ffffff`, rules `#ddd8cc`, ink `#1b1c1f`, muted `#63676e`. The plate inverts to ink-on-light.
+- **Light theme**: background `#f4f1ea`, surface `#ffffff`, rules `#ddd8cc` (strong `#958b6c`), ink `#1b1c1f`, muted `#63676e`. The plate inverts to ink-on-light.
 
 ### Named Rules
 **The Tape Rule.** Signal yellow is only for "do this now" or "this one is active": the single primary action on screen, the plate of the set in progress, focus and selection. It never fills a card, a header, a chart series or decoration. If two things on one screen are yellow, one of them is wrong. During a workout the set buttons are green (start) and red (finish) instead; they're still the single primary action for that state. Under an Outpost theme the action is the theme's ink and the active state is marked by its accent (see Key Characteristics).
@@ -350,7 +355,7 @@ Used for picking one of a few ranges or filters: the spans on Sleep (weeks) and 
 ### Don't:
 - **Don't** use Strava's orange, social feeds, kudos or segment leaderboards.
 - **Don't** use neon-gradient fitness-app styling or purple-blue gradients, and don't use gradient text anywhere.
-- **Don't** use glassmorphism: no blurred translucent panels.
+- **Don't** use glassmorphism: no blurred translucent panels. In the native apps, system chrome (tab bar, toolbars, sidebars) keeps the platform's own material; content never does.
 - **Don't** build identical icon card grids; lists are ruled rows.
 - **Don't** add badges, streak flames, confetti, or gamification of any kind. Nothing celebrates for its own sake.
 - **Don't** use signal yellow for decoration, headers, chart series or more than one element on a screen.

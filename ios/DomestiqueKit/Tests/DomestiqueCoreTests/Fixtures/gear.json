@@ -1,0 +1,67 @@
+{
+  "bikes": [
+    {
+      "id": "bike-road",
+      "name": "Road bike",
+      "aliases": [
+        "Road"
+      ],
+      "default_ride": true,
+      "default_virtual": false,
+      "start_distance_m": 1200000,
+      "retired": false,
+      "created_at": 1798078405308,
+      "updated_at": 1798078405308,
+      "distance_m": 1236000,
+      "moving_s": 4499,
+      "rides": 1,
+      "status": "ok",
+      "components": [
+        {
+          "id": "comp-chain",
+          "bike_id": "bike-road",
+          "kind": "chain",
+          "name": "",
+          "installed_at": 1792894405000,
+          "removed_at": null,
+          "replace_at_m": 3000000,
+          "start_distance_m": 0,
+          "replaced_by": null,
+          "created_at": 1798078405316,
+          "updated_at": 1798078405316,
+          "label": "Chain",
+          "distance_m": 36000,
+          "moving_s": 4499,
+          "rides": 1,
+          "wear": 0.012,
+          "status": "ok"
+        }
+      ],
+      "history": []
+    }
+  ],
+  "sensors": [
+    {
+      "id": "sensor-strap",
+      "name": "Chest strap",
+      "kind": "hr_strap",
+      "device_match": "",
+      "battery_at": 1790302405000,
+      "battery_life_h": 300,
+      "retired": false,
+      "created_at": 1798078405324,
+      "updated_at": 1798078405324,
+      "used_s": 4499,
+      "activities": 1,
+      "wear": 0.004,
+      "status": "ok"
+    }
+  ],
+  "reminders": [],
+  "unassigned": {
+    "rides": 0,
+    "distance_m": 0
+  },
+  "unmatched_gear": [],
+  "rides": 1
+}

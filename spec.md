@@ -67,7 +67,7 @@ Strength sessions get heart rate from Whoop, since no Wahoo or Zwift record exis
 
 ## Strength Workout View
 
-A live logging screen, delivered as a progressive web app served by Outpost, records each set as it happens, timestamped to line up with Whoop heart rate. It runs on iPhone or iPad from the home screen.
+A live logging screen records each set as it happens, timestamped to line up with Whoop heart rate. It is a native screen in the iPhone, iPad and Mac apps (see Native Apps) and a progressive web app served by Outpost for any browser, where it runs on iPhone or iPad from the home screen.
 
 - Load a planned workout: exercises, target sets, reps, and weight
 - Follow along set by set; tap to start and finish each set
@@ -161,7 +161,7 @@ Sleep sits beside training, not under it: what Whoop measures overnight, what th
 
 ## iPhone App
 
-A native iPhone app, also called Domestique, that reads the Whoop band itself, so the band keeps working when the Whoop subscription ends. Domestique replaces the Whoop app and Whoop's cloud: the app moves bytes, Domestique works out the numbers. Its design is in docs/iphone-app.md.
+A native iPhone app, also called Domestique, that reads the Whoop band itself, so the band keeps working when the Whoop subscription ends. Domestique replaces the Whoop app and Whoop's cloud: the app moves bytes, Domestique works out the numbers. The app is built; 5.0 decoding and the derived sleep and recovery are still to come. Its design is in docs/iphone-app.md.
 
 **Bands.** WHOOP 4.0 and 5.0, both owned and tested.
 
@@ -173,7 +173,7 @@ A native iPhone app, also called Domestique, that reads the Whoop band itself, s
 
 - The app holds the Bluetooth connection, runs the sync handshake and uploads raw frames. It decodes nothing beyond what the handshake needs, plus live heart rate
 - Domestique decodes, stores and derives. Raw frames are kept like other raw files, so a better decoder can re-read old nights
-- The app's screens are the PWA in a web view. Native screens only for pairing and band status (connected, battery, on wrist, last sync)
+- The app's screens are native (see Native Apps below); pairing and band status (connected, battery, on wrist, last sync) are iPhone-only. iPad builds the band code but never starts Bluetooth; the Mac app leaves it out
 
 **Sync.**
 
@@ -182,7 +182,7 @@ A native iPhone app, also called Domestique, that reads the Whoop band itself, s
 - Uploads go to `POST /v1/band/frames` through Outpost with a personal access token kept in the Keychain (the phone must be on the tailnet). Frames wait on the phone until Domestique confirms them, and are kept 7 days after that
 - Never send the band's destructive commands (flash erase, firmware load, persistent optical)
 
-**Live heart rate.** While a strength session is open, the app streams live heart rate to the PWA through the web view bridge, so the logger can show it. This lifts the Web Bluetooth constraint under Visual Style inside the app; Safari stays as it is. Later: buzz the band when a rest ends.
+**Live heart rate.** While a strength session is open, the app turns on the band's realtime heart rate and shows it in the native logger and the session's Live Activity. This lifts the Web Bluetooth constraint under Visual Style inside the app; Safari stays as it is. Later: buzz the band when a rest ends.
 
 **What Domestique derives**, each stored with `source = band` beside Whoop's, from published methods only:
 
@@ -200,7 +200,22 @@ A native iPhone app, also called Domestique, that reads the Whoop band itself, s
 
 **Build order:** the upload endpoint and 4.0 decoding in Go (done: `POST /v1/band/frames`, docs/band.md); the protocol core in Swift (done: `ios/BandKit`); the app with background sync; heart rate into strength sets; sleep and recovery side by side with Whoop; 5.0 decoding.
 
-**Decided:** the app lives in this repo, under `ios/`. The 5.0 is the band on the Whoop subscription, so it's the reference during the side-by-side and the 4.0 runs on this app. The app is called Domestique (`net.domestique.app`). It keeps the band connected all day and drains it on every connect, whenever the app comes to the front, and on background refresh. If staying connected costs more than a day of band battery a week against the Whoop app, it connects only to drain.
+**Decided:** the app lives in this repo, under `ios/`. Its screens are native, not the PWA in a web view. The 5.0 is the band on the Whoop subscription, so it's the reference during the side-by-side and the 4.0 runs on this app. The app is called Domestique (`net.domestique.app`). It keeps the band connected all day and drains it on every connect, whenever the app comes to the front, and on background refresh. If staying connected costs more than a day of band battery a week against the Whoop app, it connects only to drain.
+
+## Native Apps
+
+Native SwiftUI apps for iPhone, iPad and Mac cover everything the PWA does: Today, the strength logger, Workouts, Activities, Sleep, Trends, Gear, Ask and Settings. The PWA stays for Safari and any other browser. Both read the same `/v1` API; the apps sign in with a personal access token kept in the Keychain. They live under `ios/` (ios/README.md): the iPhone and iPad app, a widget extension, a native Mac app (not Catalyst), and the `DomestiqueKit` and `BandKit` Swift packages.
+
+- Native platform conventions: a tab bar on iPhone, a sidebar on iPad and Mac, context menus, swipe actions, keyboard shortcuts, Dynamic Type and VoiceOver. DESIGN.md's tokens and type carry over; system chrome keeps the platform's own material. Links like `domestique://…` open the same screens
+- Offline like the PWA: reads fall back to the last saved copy and say how old it is. Logged sessions and sets are saved on the device before the screen moves on, then wait in an outbox until the server has them
+- The band is the iPhone's job. iPad and Mac never connect to it
+- Widgets for today's readiness and plan, fed by a snapshot the app writes; they never call the server. Without the App Group they show "Open Domestique"
+- A Live Activity for an open strength session, with Set done and Skip rest buttons that take the step in the app
+- Siri and Shortcuts actions (start today's workout or a named one, check recovery, open a screen), and workouts and recent activities in Spotlight
+- Local notifications per device for rest ends, bedtime and today's call, each off until turned on. Server push still covers browsers
+- Mac: a full menu bar, a Settings window, Ask and a workout in their own windows, Activities as a sortable table, and drop-to-import for activity files. No Mac widgets
+- You can delete any strength session after a confirmation, and edit the sets of one logged on another device. Resting heart rate is read-only; exercise names and muscle groups show what the API supports
+- Route maps use MapKit
 
 ## Interfaces
 
@@ -253,12 +268,12 @@ Structured as a design context for impeccable. Direction: **Team Car**, the insi
 | surface | #1F2126 | #FFFFFF | Panels, sheets |
 | line | #2E3138 | #DDD8CC | Dividers, borders |
 | text | #ECE8DF | #1B1C1F | Primary text, numerals |
-| text-muted | #8A8F98 | #6B6F76 | Labels, metadata |
-| signal | #F2C230 | #A87D00 | Active set, primary action, PRs |
+| text-muted | #949AA3 | #63676E | Labels, metadata |
+| signal | #F2C230 | #E6AC00 (fill), #7F5F00 (ink) | Active set, primary action, PRs |
 | zone-1 | #7D8590 | #7D8590 | HR zone 1 |
 | zone-2 | #4F8FD9 | #2F6FB9 | HR zone 2 |
 | zone-3 | #45B07A | #2A8A57 | HR zone 3 |
-| zone-4 | #F2A33A | #C77A12 | HR zone 4 |
+| zone-4 | #F2A33A | #C67912 | HR zone 4 |
 | zone-5 | #E5484D | #C8323A | HR zone 5 |
 
 **Typography:**
@@ -282,7 +297,7 @@ Structured as a design context for impeccable. Direction: **Team Car**, the insi
 
 **Signature element:** the Session Summary trace. Each set appears as a shaded band over the heart rate line, like a stage profile with climbs marked. It shows effort and recovery per set at a glance.
 
-**Constraint:** iOS Safari blocks Web Bluetooth, so the PWA shows no live heart rate. Heart rate attaches to sets after Whoop syncs.
+**Constraint:** iOS Safari blocks Web Bluetooth, so the PWA in Safari shows no live heart rate. Heart rate attaches to sets after the band or Whoop syncs. The native app shows it live (Band App).
 
 ## Security
 

@@ -1,0 +1,22 @@
+{
+  "providers": [
+    {
+      "provider": "whoop",
+      "configured": false,
+      "connected": false,
+      "last_sync": 0,
+      "syncing": false,
+      "credentials_from": ""
+    },
+    {
+      "provider": "wahoo",
+      "configured": false,
+      "connected": false,
+      "last_sync": 0,
+      "syncing": false,
+      "credentials_from": "",
+      "webhook_token": "demo-webhook-token"
+    }
+  ],
+  "redirect_base": "https://domestique.example.ts.net"
+}

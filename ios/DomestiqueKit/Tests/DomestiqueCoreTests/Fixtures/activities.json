@@ -1,0 +1,123 @@
+{
+  "activities": [
+    {
+      "id": "s_sess-demo-b",
+      "sport": "strength",
+      "name": "Lower A",
+      "start_at": 1797984000120,
+      "elapsed_s": 780,
+      "moving_s": 780,
+      "distance_m": 0,
+      "metrics": null,
+      "route": "",
+      "strain": 2.8,
+      "session_id": "sess-demo-b",
+      "ftp": 183,
+      "tss": 4,
+      "intensity": 0,
+      "load_method": "strain",
+      "updated_at": 1798078405935,
+      "sources": [
+        {
+          "source": "app",
+          "has_power": false,
+          "has_hr": true,
+          "has_gps": false
+        }
+      ],
+      "summary": {
+        "avg_power": 0,
+        "np": 0,
+        "avg_hr": 119,
+        "max_hr": 156,
+        "ascent_m": 0,
+        "kj": 0
+      },
+      "progress": {
+        "done": 4,
+        "short": 0,
+        "planned": 13
+      }
+    },
+    {
+      "id": "s_sess-demo-a",
+      "sport": "strength",
+      "name": "Lower A",
+      "start_at": 1797976800120,
+      "elapsed_s": 1860,
+      "moving_s": 1860,
+      "distance_m": 0,
+      "metrics": null,
+      "route": "",
+      "strain": 6.1,
+      "session_id": "sess-demo-a",
+      "ftp": 183,
+      "tss": 19,
+      "intensity": 0,
+      "load_method": "strain",
+      "updated_at": 1798078405919,
+      "sources": [
+        {
+          "source": "app",
+          "has_power": false,
+          "has_hr": true,
+          "has_gps": false
+        }
+      ],
+      "summary": {
+        "avg_power": 0,
+        "np": 0,
+        "avg_hr": 119,
+        "max_hr": 159,
+        "ascent_m": 0,
+        "kj": 0
+      },
+      "progress": {
+        "done": 10,
+        "short": 0,
+        "planned": 13
+      }
+    },
+    {
+      "id": "a_346aba6e839ce72085",
+      "sport": "ride",
+      "name": "Morning Ride",
+      "start_at": 1797940804000,
+      "elapsed_s": 4499,
+      "moving_s": 4499,
+      "distance_m": 36000,
+      "metrics": null,
+      "route": "",
+      "strain": null,
+      "session_id": null,
+      "ftp": 183,
+      "tss": 144.8,
+      "intensity": 1.08,
+      "load_method": "power",
+      "updated_at": 1798078405448,
+      "sources": [
+        {
+          "source": "garmin",
+          "has_power": true,
+          "has_hr": true,
+          "has_gps": true
+        },
+        {
+          "source": "wahoo",
+          "has_power": true,
+          "has_hr": true,
+          "has_gps": true
+        }
+      ],
+      "summary": {
+        "avg_power": 188,
+        "np": 197,
+        "avg_hr": 134,
+        "max_hr": 149,
+        "ascent_m": 236,
+        "kj": 843.8
+      }
+    }
+  ],
+  "next_before": 0
+}

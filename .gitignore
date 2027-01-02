@@ -8,3 +8,6 @@ internal/webui/dist/*
 /coverage.out
 ios/**/.build/
 ios/**/.swiftpm/
+ios/*.xcodeproj/
+ios/Local.xcconfig
+ios/build/

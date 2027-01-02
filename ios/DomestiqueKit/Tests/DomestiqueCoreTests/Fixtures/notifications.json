@@ -1,0 +1,8 @@
+{
+  "call": true,
+  "bedtime": true,
+  "checkin": false,
+  "evening": true,
+  "evening_at": "21:30",
+  "available": false
+}

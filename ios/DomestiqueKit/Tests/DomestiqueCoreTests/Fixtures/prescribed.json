@@ -1,0 +1,179 @@
+{
+  "date": "2026-12-23",
+  "plan": {
+    "id": "lower-a",
+    "name": "Lower A",
+    "exercises": [
+      {
+        "name": "Back squat",
+        "sets": [
+          {
+            "reps": 6,
+            "weight_kg": 100
+          },
+          {
+            "reps": 6,
+            "weight_kg": 100
+          },
+          {
+            "reps": 6,
+            "weight_kg": 100
+          },
+          {
+            "reps": 6,
+            "weight_kg": 100
+          }
+        ],
+        "rest_seconds": 180,
+        "change": "Hold 100 kg: every set hit last time, but recovery says wait"
+      },
+      {
+        "name": "Romanian deadlift",
+        "sets": [
+          {
+            "reps": 8,
+            "weight_kg": 80
+          },
+          {
+            "reps": 8,
+            "weight_kg": 80
+          },
+          {
+            "reps": 8,
+            "weight_kg": 80
+          }
+        ],
+        "rest_seconds": 120,
+        "change": "Hold 80 kg: every set hit last time, but recovery says wait"
+      },
+      {
+        "name": "Bulgarian split squat",
+        "sets": [
+          {
+            "reps": 8,
+            "weight_kg": 20
+          },
+          {
+            "reps": 8,
+            "weight_kg": 20
+          },
+          {
+            "reps": 8,
+            "weight_kg": 20
+          }
+        ],
+        "rest_seconds": 90,
+        "notes": "Weight per hand. Reps per leg.",
+        "change": "Hold 20 kg: every set hit last time, but recovery says wait"
+      },
+      {
+        "name": "Standing calf raise",
+        "sets": [
+          {
+            "reps": 12,
+            "weight_kg": 60
+          },
+          {
+            "reps": 12,
+            "weight_kg": 60
+          },
+          {
+            "reps": 12,
+            "weight_kg": 60
+          }
+        ],
+        "rest_seconds": 60
+      }
+    ],
+    "updated_at": 1798078405167
+  },
+  "readiness": {
+    "level": "hold",
+    "title": "Train, but hold the weights",
+    "detail": "Recovery is 35%. Train as planned, but hold the weights rather than adding load. Keep an eye on the knee niggle."
+  },
+  "template": {
+    "id": "lower-a",
+    "name": "Lower A",
+    "exercises": [
+      {
+        "name": "Back squat",
+        "sets": [
+          {
+            "reps": 6,
+            "weight_kg": 100
+          },
+          {
+            "reps": 6,
+            "weight_kg": 100
+          },
+          {
+            "reps": 6,
+            "weight_kg": 100
+          },
+          {
+            "reps": 6,
+            "weight_kg": 100
+          }
+        ],
+        "rest_seconds": 180
+      },
+      {
+        "name": "Romanian deadlift",
+        "sets": [
+          {
+            "reps": 8,
+            "weight_kg": 80
+          },
+          {
+            "reps": 8,
+            "weight_kg": 80
+          },
+          {
+            "reps": 8,
+            "weight_kg": 80
+          }
+        ],
+        "rest_seconds": 120
+      },
+      {
+        "name": "Bulgarian split squat",
+        "sets": [
+          {
+            "reps": 8,
+            "weight_kg": 20
+          },
+          {
+            "reps": 8,
+            "weight_kg": 20
+          },
+          {
+            "reps": 8,
+            "weight_kg": 20
+          }
+        ],
+        "rest_seconds": 90,
+        "notes": "Weight per hand. Reps per leg."
+      },
+      {
+        "name": "Standing calf raise",
+        "sets": [
+          {
+            "reps": 12,
+            "weight_kg": 60
+          },
+          {
+            "reps": 12,
+            "weight_kg": 60
+          },
+          {
+            "reps": 12,
+            "weight_kg": 60
+          }
+        ],
+        "rest_seconds": 60
+      }
+    ],
+    "updated_at": 1798078405167
+  }
+}

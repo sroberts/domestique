@@ -1,0 +1,226 @@
+[
+  {
+    "name": "Back squat",
+    "sets": [
+      {
+        "reps": 6,
+        "weight_kg": 100
+      },
+      {
+        "reps": 6,
+        "weight_kg": 100
+      },
+      {
+        "reps": 6,
+        "weight_kg": 100
+      },
+      {
+        "reps": 6,
+        "weight_kg": 100
+      }
+    ],
+    "rest_seconds": 180,
+    "last_at": 1797984060000
+  },
+  {
+    "name": "Bulgarian split squat",
+    "sets": [
+      {
+        "reps": 8,
+        "weight_kg": 20
+      },
+      {
+        "reps": 8,
+        "weight_kg": 20
+      },
+      {
+        "reps": 8,
+        "weight_kg": 20
+      }
+    ],
+    "rest_seconds": 90,
+    "last_at": 1797978120000
+  },
+  {
+    "name": "Romanian deadlift",
+    "sets": [
+      {
+        "reps": 8,
+        "weight_kg": 80
+      },
+      {
+        "reps": 8,
+        "weight_kg": 80
+      },
+      {
+        "reps": 8,
+        "weight_kg": 80
+      }
+    ],
+    "rest_seconds": 120,
+    "last_at": 1797977580000
+  },
+  {
+    "name": "Bench press",
+    "sets": [
+      {
+        "reps": 6,
+        "weight_kg": 80
+      },
+      {
+        "reps": 6,
+        "weight_kg": 80
+      },
+      {
+        "reps": 6,
+        "weight_kg": 80
+      },
+      {
+        "reps": 6,
+        "weight_kg": 80
+      }
+    ],
+    "rest_seconds": 180,
+    "last_at": 0
+  },
+  {
+    "name": "Chest-supported row",
+    "sets": [
+      {
+        "reps": 10,
+        "weight_kg": 60
+      },
+      {
+        "reps": 10,
+        "weight_kg": 60
+      },
+      {
+        "reps": 10,
+        "weight_kg": 60
+      }
+    ],
+    "rest_seconds": 90,
+    "last_at": 0
+  },
+  {
+    "name": "Goblet squat",
+    "sets": [
+      {
+        "reps": 10,
+        "weight_kg": 20
+      }
+    ],
+    "rest_seconds": 0,
+    "last_at": 0
+  },
+  {
+    "name": "Kettlebell swing",
+    "sets": [
+      {
+        "reps": 15,
+        "weight_kg": 24
+      },
+      {
+        "reps": 15,
+        "weight_kg": 24
+      },
+      {
+        "reps": 15,
+        "weight_kg": 24
+      }
+    ],
+    "rest_seconds": 0,
+    "last_at": 0
+  },
+  {
+    "name": "Overhead press",
+    "sets": [
+      {
+        "reps": 8,
+        "weight_kg": 45
+      },
+      {
+        "reps": 8,
+        "weight_kg": 45
+      },
+      {
+        "reps": 8,
+        "weight_kg": 45
+      }
+    ],
+    "rest_seconds": 120,
+    "last_at": 0
+  },
+  {
+    "name": "Plank",
+    "sets": [
+      {
+        "reps": 1,
+        "weight_kg": 0
+      }
+    ],
+    "rest_seconds": 30,
+    "last_at": 0
+  },
+  {
+    "name": "Pull-up",
+    "sets": [
+      {
+        "reps": 6,
+        "weight_kg": 0
+      },
+      {
+        "reps": 6,
+        "weight_kg": 0
+      },
+      {
+        "reps": 6,
+        "weight_kg": 0
+      },
+      {
+        "reps": 6,
+        "weight_kg": 0
+      }
+    ],
+    "rest_seconds": 120,
+    "last_at": 0
+  },
+  {
+    "name": "Push-up",
+    "sets": [
+      {
+        "reps": 12,
+        "weight_kg": 0
+      },
+      {
+        "reps": 12,
+        "weight_kg": 0
+      },
+      {
+        "reps": 12,
+        "weight_kg": 0
+      }
+    ],
+    "rest_seconds": 90,
+    "last_at": 0
+  },
+  {
+    "name": "Standing calf raise",
+    "sets": [
+      {
+        "reps": 12,
+        "weight_kg": 60
+      },
+      {
+        "reps": 12,
+        "weight_kg": 60
+      },
+      {
+        "reps": 12,
+        "weight_kg": 60
+      }
+    ],
+    "rest_seconds": 60,
+    "last_at": 0
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "file": "ride-edge.tcx",
+      "result": {
+        "source_id": "file:296368a001a57dadb8b5",
+        "activity_id": "a_346aba6e839ce72085",
+        "duplicate": false,
+        "merged": false
+      }
+    },
+    {
+      "file": "ride-bolt.tcx",
+      "result": {
+        "source_id": "file:c05a1d28d6b0eafe9a0d",
+        "activity_id": "a_346aba6e839ce72085",
+        "duplicate": false,
+        "merged": true
+      }
+    }
+  ]
+}

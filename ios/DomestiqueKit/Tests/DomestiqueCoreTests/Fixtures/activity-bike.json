@@ -1,0 +1,16 @@
+{
+  "activity_id": "a_346aba6e839ce72085",
+  "bike": {
+    "id": "bike-road",
+    "name": "Road bike",
+    "retired": false
+  },
+  "how": "default",
+  "bikes": [
+    {
+      "id": "bike-road",
+      "name": "Road bike",
+      "retired": false
+    }
+  ]
+}

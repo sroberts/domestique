@@ -1,0 +1,7 @@
+// The Mac app: native macOS, not Catalyst.
+#include "Common.xcconfig"
+
+MACOSX_DEPLOYMENT_TARGET = 15.0
+ENABLE_HARDENED_RUNTIME = YES
+
+#include? "../Local.xcconfig"

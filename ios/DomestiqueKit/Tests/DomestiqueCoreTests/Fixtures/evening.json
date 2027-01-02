@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-22",
+  "logged": true,
+  "items": [
+    "caffeine",
+    "screens"
+  ],
+  "choices": [
+    {
+      "key": "caffeine",
+      "label": "Caffeine after 2 pm"
+    },
+    {
+      "key": "alcohol",
+      "label": "Alcohol"
+    },
+    {
+      "key": "late_meal",
+      "label": "Late meal"
+    },
+    {
+      "key": "screens",
+      "label": "Screens in bed"
+    },
+    {
+      "key": "stressed",
+      "label": "Stressed"
+    },
+    {
+      "key": "ill",
+      "label": "Ill"
+    }
+  ]
+}
