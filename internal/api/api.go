@@ -102,6 +102,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /v1/sets/{id}", a.putSet)
 	a.registerMerges(mux)
 	a.registerRides(mux)
+	a.registerZwift(mux)
 	a.registerGroups(mux)
 	a.registerGoal(mux)
 	a.registerCheckIns(mux)

@@ -23,6 +23,19 @@ URL, and the features below, each with its section. Record the revision you
 built against. When it changes, read this document again. `outpost spec`
 prints the copy carried by the binary on disk.
 
+**How it is laid out.** Section numbers are stable: other documents, and
+`outpost.json`, point at them.
+
+| Sections | What | Applies to |
+|---|---|---|
+| §1–§8 | the contract: port, health, configuration, state, exit, signals, logs, foreground | every service |
+| §9–§10 | MCP and API conventions; what Outpost doesn't provide | every service, as reference |
+| §11–§13 | the checklist, a reference implementation, and how to verify | every service |
+| §14 | releases `outpost add` and `outpost update` can install | a service published on GitHub |
+| §15–§19 | AI models, email, notifications, the theme and frame, the event bus | a service that uses them |
+| §20 | keeping people's data apart | a service with more than one user |
+| §21 | a native app for your service | a service that ships one |
+
 ---
 
 ## 1. Listen on one TCP port, on loopback, in plain HTTP
@@ -32,9 +45,9 @@ prints the copy carried by the binary on disk.
 - **Loopback only.** Bind `127.0.0.1`, not `0.0.0.0`. Outpost reaches you on
   `127.0.0.1:<port>`, and when Tailscale is enabled your service gets its own
   `tsnet` node, `<tailscale_name>.<tailnet>.ts.net`, which reverse-proxies to
-  that same address, unless the manifest says `visibility = "gateway"`. With the login gateway on as well, that node serves HTTPS
-  and passes every request through the gateway's login before it reaches you
-  (§3). Binding a public interface defeats the model: nothing should be
+  that same address, unless the manifest says `visibility = "gateway"`. With
+  the login gateway on as well, that node serves HTTPS and passes every
+  request through the gateway's login before it reaches you (§3). Binding a public interface defeats the model: nothing should be
   reachable except through Tailscale and the gateway. An installation running
   with `tailscale.enabled = false` reaches services on loopback only, so the
   same rule holds.
@@ -55,7 +68,7 @@ args   = ["serve", "--port", "8081"]   # how your service learns the port
 port   = 8081                          # where Outpost probes
 ```
 
-Outpost now catches the common case: `outpost apply` rejects a manifest whose
+Outpost catches the common case: `outpost apply` rejects a manifest whose
 `port` disagrees with a `--port`/`-port` argument, because otherwise your service
 runs fine while Outpost health-checks a port nothing is listening on and
 restart-loops it forever.
@@ -162,8 +175,9 @@ Outpost injects, in this order:
 2. Every key in the manifest's `env` table
 3. Every secret bound to the service (see [Secrets](#secrets)), replacing a
    manifest `env` key of the same name
-4. `OUTPOST_AI_URL` and `OUTPOST_AI_TOKEN`, for the operator's models (see
-   [AI models](#ai-models))
+4. A URL and a credential for each shared service that is running: AI
+   models, email, notifications and the event bus (see
+   [Shared services](#shared-services))
 5. With the login gateway on: `OUTPOST_AUTH=gateway`, `OUTPOST_ISSUER` and
    `OUTPOST_JWKS_URL`
 6. `OUTPOST_SERVICE`, your own name from the manifest, and
@@ -188,16 +202,17 @@ request you receive, on every path, except its own healthcheck on loopback.
 This is how an operator gets one login for all their services, so:
 
 - **Present no login of your own.** Treat the request as signed in. If your
-  service has optional built-in authentication — a password flag, a users
-  table — leave it off when `OUTPOST_AUTH=gateway`, or the operator signs in
-  twice.
+  service has optional built-in authentication — a password flag, accounts
+  with passwords — leave it off when `OUTPOST_AUTH=gateway`, or the operator
+  signs in twice. That's about logins, not records: keep whatever you need to
+  know about each user, keyed on their username (§20).
 - **Learn who is calling from the headers.** Every request carries:
 
   | Header | Contents |
   |---|---|
   | `X-Outpost-User` | the username |
   | `X-Outpost-Name` | display name; may be empty |
-  | `X-Outpost-Email` | may be empty |
+  | `X-Outpost-Email` | may be empty; an address the user set themselves is left out until an admin confirms it |
   | `X-Outpost-Groups` | comma-separated; may be empty |
   | `X-Outpost-Identity` | an Ed25519-signed JWT (`alg` `EdDSA`) |
   | `X-Outpost-Request-Id` | the gateway's id for this request |
@@ -220,6 +235,9 @@ This is how an operator gets one login for all their services, so:
   you can't know every host you're served at (Tailscale renames a node whose
   name is taken, after you've started), which is what `svc` is for. Trust none of these
   headers when `OUTPOST_AUTH` is unset — nothing strips them then.
+- **Decide whose data is whose.** Being signed in says who someone is, not
+  what they may see. More than one person can use you, and keeping their data
+  apart is your job: §20 is how.
 - **Log the request id.** `X-Outpost-Request-Id` is the id the gateway
   gave this request: it is in the gateway's access log and its own log, and
   goes back to the client in the response's header of the same name. Put it
@@ -254,14 +272,35 @@ None of this covers a raw TCP port (§1): no headers reach you there, and
 `OUTPOST_AUTH=gateway` says nothing about who opened the connection. Treat
 those ports as authenticated by you alone.
 
-Non-browser clients sign in with a personal access token instead
-(`outpost token create`), sent as `Authorization: Bearer opat_...` or in
-`Outpost-Token`. A request carrying one reaches you exactly as a signed-in
-browser's does, with the same identity headers and identity token, and the
-token itself is removed first. A bearer token without the `opat_` prefix is
-left alone, so your own API keys still reach you in `Authorization`. With no
-credential at all, an unauthenticated `GET` is redirected to the sign-in page
-and anything else is refused with `401`.
+#### Access tokens
+
+Anything that isn't a browser signs in with a personal access token instead:
+a script, a CLI, an MCP client (§9), a native app (§21). Each user makes
+their own on their Outpost account page, under Access tokens, or the operator
+does with `outpost token create <user>`. A token can be limited to some apps
+(`--app`) and given an expiry (`--expires 90d`).
+
+- **A request carrying one reaches you exactly as a signed-in browser's
+  does,** with the same identity headers and identity token. The client sends
+  it as `Authorization: Bearer opat_…` or in `Outpost-Token`, and the gateway
+  removes it first: you never see it and have nothing to verify. A bearer
+  token without the `opat_` prefix is left alone, so your own API keys still
+  reach you in `Authorization`.
+- **A token that doesn't work gets `401`, never a redirect.** The answer is
+  `401` with `WWW-Authenticate: Bearer`, whether the token is mistyped,
+  expired, revoked or not allowed your app. A request presenting a token is
+  never treated as anonymous, so a wrong one can't fall through to a public
+  path. Wrong guesses from one address are slowed down, so a client
+  shouldn't retry one.
+- **No credential at all gets the sign-in page.** A `GET` is redirected to
+  the portal's sign-in, which is HTML; anything else is refused with `401`.
+- **Tokens end when the login does.** Changing a password, signing out
+  everywhere or removing the user revokes that user's tokens. A token can
+  also be rotated: the new one replaces it, and the old one goes on working
+  for a day so a device can be moved across.
+
+Responses are passed on as you write them, for every client: the gateway
+doesn't buffer, so server-sent events and long polls work through it.
 
 #### Public paths and webhooks
 
@@ -298,7 +337,10 @@ secret instead (`outpost secret set`, or your app's Secrets under its Manage men
 reaches you as an ordinary environment variable, under whatever name you
 document, without being in the manifest. The operator can give a secret to your
 app alone, or share one with every app; when both set the same variable, the
-one given to your app wins.
+one given to your app wins. Your manifest can ask for secrets by name,
+`secrets = ["openai-key"]`, so a new install works from its first start once
+the operator has set them; document which ones you need. That's the
+operator's manifest, not your `outpost.toml` (§14), which can't.
 
 Read it once at startup. When the operator replaces a secret's value, Outpost restarts
 you with the new value rather than changing anything under a running process,
@@ -306,28 +348,24 @@ so you don't need to watch for it; you do need to start cleanly when that
 happens, which section 6 already asks. Like anything else in your environment,
 don't log it and don't echo it back in a response.
 
-### AI models
+### Shared services
 
-Every service is also started with `OUTPOST_AI_URL` and `OUTPOST_AI_TOKEN`,
-which reach the two models the operator chose for the whole installation: an
-LLM and a System 1 model. You don't need them. If you want them, §15 is how
-to call them and what to expect back.
+Outpost also runs a few services for its apps, and starts you with the
+address and a credential of your own for each one that is on. You need none
+of them. When a variable is unset, treat that service as off, not as an
+error:
 
-### Email
+| Variables | Gives you | Section |
+|---|---|---|
+| `OUTPOST_AI_URL`, `OUTPOST_AI_TOKEN` | the operator's two models, an LLM and a System 1 model | §15 |
+| `OUTPOST_MAIL_URL`, `OUTPOST_MAIL_TOKEN` | mail to your own addresses on the operator's Gmail account, and sending from them | §16 |
+| `OUTPOST_PUSH_URL`, `OUTPOST_PUSH_TOKEN` | notifications to the browsers and phones of the people who use you; needs the login gateway | §17 |
+| `OUTPOST_BUS_URL`, `OUTPOST_BUS_CREDS`, `OUTPOST_APP` | durable events between apps | §19 |
 
-Every service is also started with `OUTPOST_MAIL_URL` and
-`OUTPOST_MAIL_TOKEN`, which reach the mail sent to your own addresses on the
-operator's Gmail account, such as `you+yourservice@gmail.com`, and, if the
-operator allows it, send mail from them. You don't need them either. §16 is
-how to use them.
-
-### Notifications
-
-With the login gateway on, every service is also started with
-`OUTPOST_PUSH_URL` and `OUTPOST_PUSH_TOKEN`, which send a notification to the
-phones and computers of the people who use you: Safari on a Mac, Outpost on
-an iPhone's Home Screen, Chrome, Firefox. You never see a device or a
-subscription; you name users. §17 is how.
+The operator decides which apps may use the models (`[ai] llm = true` or
+`system1 = true` in your manifest) and which may send mail
+(`[mail] send = true`), and the event bus carries only what your manifest's
+`[bus]` declares.
 
 ---
 
@@ -353,6 +391,10 @@ Two consequences worth designing for:
   schema version anywhere but inside the directory itself.
 - **State written anywhere else is invisible to backup and lost on restore.**
   Not `$HOME`, not `/tmp`, not next to your binary, not a system-wide path.
+
+There is one directory for the service, not one per user. If you keep data for
+more than one person, separating it inside that directory is up to you (§20),
+and a backup or restore covers everyone's at once.
 
 Symlinks inside your storage directory are preserved by backup, but a restore
 refuses any archive whose entries escape the directory. Keep symlinks internal.
@@ -475,8 +517,8 @@ zero, that it stopped deliberately.
 
 ## 9. Optional, and forward-looking
 
-None of this is required to be supervised. It matters for how a service is
-*presented* once the remaining Outpost features land.
+None of this is required to be supervised. It decides how a service is
+reached by MCP clients, and by anything else that isn't a browser.
 
 **MCP endpoint.** If you serve MCP, use the Streamable HTTP transport at a
 single path, `/mcp` by convention, and say where in the manifest:
@@ -514,8 +556,8 @@ means your service needs no hand-written skill content later.
 
 **REST conventions.** The parent personal-utils framework puts REST under
 `/v1/*`, MCP at `/mcp`, and health at `/up`. A service following that shape
-satisfies this document automatically and will need no per-service configuration
-when Outpost gains the ability to add services from a repository URL.
+satisfies this document automatically, needs the least in its `outpost.toml`
+(§14), and gives a native app (§21) the API it should use.
 
 ---
 
@@ -529,7 +571,7 @@ Do not build expecting any of this:
 | Identity on raw TCP | The gateway admits only allowed users' devices to a `tcp` forward, but tells you nothing about them; authenticate on those ports yourself |
 | A bind address | You bind loopback; Outpost never binds your port |
 | Webhook verification | Funnel can put your public paths on the internet, but Outpost can't check a sender's signature; verify it yourself (§3) |
-| Authorization | With the login gateway on, Outpost authenticates every request and tells you who it is (§3), but every user can open every app; decide what each may do yourself. Without the gateway, tailnet membership is the boundary |
+| Authorization | With the login gateway on, Outpost authenticates every request and tells you who it is (§3), and lets in only the users and groups the operator allows to open your app: everyone, unless they've set `allow` in your manifest or the portal. Admins can always open it. What each may see and do once inside is yours to decide (§20). Without the gateway, tailnet membership is the boundary |
 | Secrets in a file, or rotated in place | Outpost hands secrets over as environment variables and restarts you to change one; if you need a credential as a file, write it into your storage directory yourself |
 | A choice of AI model | Outpost gives you one LLM and one System 1 model, chosen by the operator from Ollama or a hosted provider (§15); for a model of your own choosing, bring its provider and key as a secret |
 | Service discovery | No registry; addresses are the operator's business |
@@ -537,6 +579,7 @@ Do not build expecting any of this:
 | Scheduling or cron | Not yet decided (`spec.md` open question 2) |
 | Multiple instances, scaling, load balancing | Exactly one process per declared service |
 | Config file management | Read env and flags |
+| A native app's build, signing, distribution or Apple push | Outpost never runs or ships the app; to it, the app is a client with an access token (§3, §21) |
 | Metrics, tracing, log shipping | Lines are captured, stamped and read for a level; nothing is sent anywhere |
 
 Outpost supervises **native processes only**. There is no container runtime and
@@ -546,7 +589,10 @@ none is planned; `runtime` accepts only `"process"`.
 
 ## 11. Conformance checklist
 
-A service conforms when all of these are true.
+A service conforms when everything under Required is true, and so is each
+group under Optional that applies to it.
+
+### Required
 
 **Networking**
 - [ ] Listens on exactly the port the operator declares
@@ -583,6 +629,16 @@ A service conforms when all of these are true.
 - [ ] Runs in the foreground; never daemonizes or writes a pidfile
 - [ ] Restarts cleanly and repeatedly with no manual repair
 
+**Logging**
+- [ ] Logs to stdout and stderr only
+- [ ] Does not buffer log output for long periods
+- [ ] Writes one event per line, saying its level (JSON with `level` and `msg` is best)
+- [ ] Puts trouble on stderr
+- [ ] Emits no ANSI escape sequences
+- [ ] Never logs a token, password or key
+
+### Optional
+
 **Behind the gateway** (when `OUTPOST_AUTH=gateway`)
 - [ ] Presents no login of its own
 - [ ] Takes the user from `X-Outpost-User`, or from the verified `X-Outpost-Identity`
@@ -593,6 +649,16 @@ A service conforms when all of these are true.
 - [ ] Serves nothing under `/.outpost/` and sets no cookie named `outpost` or `__Host-outpost`
 - [ ] Treats requests on public paths as anonymous, and verifies each webhook's signature
 - [ ] Authenticates every connection on a `tcp` port itself, and doesn't trust its source address
+
+**Multiple users** (§20)
+- [ ] Documents whether its data is shared, per-user or both
+- [ ] Keys per-user data on the username, never on email, display name or groups
+- [ ] Creates a user's record the first time it sees them, with no setup step
+- [ ] Checks ownership on the server, on every path to the data: pages, API, MCP, search, exports, feeds, events and background jobs
+- [ ] Answers a request for another user's object as if it didn't exist
+- [ ] Doesn't treat the first user, or any user, as an administrator unless configured to
+- [ ] With no gateway, keeps data under one local owner that can't be mistaken for a username
+- [ ] Passes the two-user check in §20
 
 **Updates** (when installed from a release, §14)
 - [ ] Every release has its binaries attached by the time it is published
@@ -607,6 +673,12 @@ A service conforms when all of these are true.
 - [ ] Sticks to what every provider takes: the OpenAI chat API if it can, and System 1 questions with instructions, two or more labels, and two to ten levels
 - [ ] Allows minutes for a first request, while Ollama loads the model
 - [ ] Doesn't log the token, or send it anywhere but `OUTPOST_AI_URL`
+
+**Email** (if it uses it, §16)
+- [ ] Reads `OUTPOST_MAIL_URL` and `OUTPOST_MAIL_TOKEN`, and treats mail as off when they're unset
+- [ ] Polls with the last id it saw, about once a minute, and deletes a message once it has dealt with it
+- [ ] Keeps running, and stays healthy, when mail is unavailable or it may not send (503, 502, 403)
+- [ ] Doesn't work out which user a message is for from its sender
 
 **Notifications** (if it sends them, §17)
 - [ ] Reads `OUTPOST_PUSH_URL` and `OUTPOST_PUSH_TOKEN`, and treats notifications as off when they're unset
@@ -631,14 +703,20 @@ A service conforms when all of these are true.
 - [ ] SHOULD link back to the portal from every page, at the start, from `portal.url` in `/.outpost/frame.json` rather than a hard-coded URL
 - [ ] SHOULD show the signed-in user and sign-out at the end, posting to `sign_out.url`
 
-**Logging**
-- [ ] Logs to stdout and stderr only
-- [ ] Does not buffer log output for long periods
-- [ ] Writes one event per line, saying its level (JSON with `level` and `msg` is best)
-- [ ] Puts trouble on stderr
-- [ ] Emits no ANSI escape sequences
-- [ ] Never logs a token, password or key
+**Event bus** (if it uses it, §19)
+- [ ] Declares everything it publishes and subscribes to in `[bus]`, and treats the bus as off when `OUTPOST_BUS_URL` is unset
+- [ ] Deduplicates on the CloudEvents `id`, per publishing app, and acks only after its side effect commits
+- [ ] Sets `outpostuser` on what it publishes, and acts only on that user's data when it receives
+- [ ] Ignores event types and versions it doesn't know
+- [ ] Refuses an event that can never succeed with a reason fit for an admin to read
 
+**Native app** (if it has one, §21)
+- [ ] The app uses the same API as every other client, and the service takes identity from `X-Outpost-User`, never from the app
+- [ ] The app asks for the server's address and an access token, and keeps the token in the Keychain
+- [ ] The app follows no redirects, and treats one, or a `401`, as signed out
+- [ ] Lives in `apple/`, with the Xcode project generated and not committed
+- [ ] Builds from the top with `apple-project`, `apple-test`, `apple-build` and `mac-build`, none of them part of the service's own checks
+- [ ] App releases are tagged `apple-v*`, and never published as the repository's latest release
 ---
 
 ## 12. Reference implementation
@@ -811,6 +889,8 @@ OUTPOST_STORAGE_DIR=/tmp/probe ./myservice --port 8099   # must start clean
 ./myservice --port 8099 & echo "started $!" ; sleep 2 ; ps -p $!
 ```
 
+If you keep anything per user, run the two-user check in §20 as well.
+
 Then let Outpost exercise it for real:
 
 ```sh
@@ -827,6 +907,8 @@ outpost logs myservice       # expect: your stdout and stderr
 conforming service that can be told to crash, stall its startup, or go unhealthy
 on demand. It is useful both as a worked example and as something to test
 Outpost's own behaviour against.
+
+---
 
 ## 14. Publishing releases `outpost add` can install
 
@@ -846,7 +928,9 @@ when added with `--binary`. This only removes a manual step.
 ### Publish a release with per-platform binaries
 
 `outpost add` reads your repository's **latest non-prerelease GitHub release**
-and installs one asset from it. It never builds from source: running a
+and installs one asset from it, whatever its tag, so a repository that also
+releases something else, such as a native app, must keep that out of the
+latest release (§21). It never builds from source: running a
 repository's build scripts is a much larger trust decision than downloading a
 binary its author published, and Outpost does not make it on the operator's
 behalf.
@@ -912,7 +996,14 @@ mcp         = true                             # you serve /mcp
 restart_policy = "on-failure"                  # on-failure | always | never
 start_grace_seconds = 15                       # if you are slow to bind
 asset       = "yourservice-${GOOS}-${GOARCH}"  # only if your names are unusual
+
+[bus]                                          # if you use the event bus (§19)
+publishes  = ["workout.moved"]
+subscribes = ["outpost.span.block.moved"]
 ```
+
+`outpost add` names any key it doesn't read, and leaves it out of the manifest,
+so check its output after adding a field that's new to you.
 
 **`${PORT}` is the important one.** Outpost assigns the port — that is how it
 keeps services from colliding (§1) — so a service that takes its port as a flag
@@ -926,6 +1017,11 @@ a hand-written manifest gets `OUTPOST_PORT` only if it says so.
 
 Setting a fixed `port` is possible and usually wrong: it removes Outpost's
 ability to avoid a collision with another service on the same machine.
+
+A `[bus]` here is copied into the manifest when the service is added, and the
+operator is shown what it grants. A later release that changes it isn't applied
+for them: `outpost update` shows the new table and the operator pastes it in.
+Your release notes should say when it changes.
 
 Every field is optional, and an operator's explicit flag always wins over what
 you declare here — `--healthcheck /ready` overrides your `healthcheck`. What
@@ -964,6 +1060,8 @@ Adding a service that already exists refuses unless given `--force`; to move
 an installed service to a newer release, use `outpost update`. Private
 repositories work if the operator has the `gh` CLI authenticated, or
 `GITHUB_TOKEN` set; Outpost stores no credentials of its own.
+
+---
 
 ## 15. Using the operator's AI models
 
@@ -1400,7 +1498,8 @@ told which applied: whether someone has notifications on is theirs.
 Tapping a notification opens the `path` you gave, on your own host, behind
 the login like any other visit.
 
-Everything here is optional, and needs the login gateway.
+Everything here is optional, and needs the login gateway. It is Web Push, to
+browsers: a native app's own notifications are §21's.
 
 ### What you're given
 
@@ -1743,12 +1842,14 @@ durable app-to-app events without running an extra broker. Events use the
 CloudEvents 1.0 JSON structured envelope, retain for 7 days, and move to a
 dead-letter stream (`outpost.dlq.<app>`) after 5 failed deliveries (the
 operator's `[bus] max_deliver`), or at once when you refuse one with a reason
-(see §5).
+(see Subscribe).
 
-### 1. Declare in the manifest
+### Declare in the manifest
 
 Declare the events your app publishes (relative to `outpost.<app>.`) and the
-full subjects it subscribes to in `services/<app>.toml`:
+full subjects it subscribes to in `services/<app>.toml`. If you also put the
+same `[bus]` in your release's `outpost.toml` (§14), `outpost add` writes it
+into the manifest for the operator:
 
 ```toml
 [bus]
@@ -1764,10 +1865,13 @@ subscribes = [
 
 Outpost validates these declarations on `outpost apply`, provisions one durable
 pull consumer per subscription on stream `OUTPOST`, and mints a NATS
-credentials file granting exactly those rights. Undeclared subscriptions and
-dynamic consumers are rejected by the broker.
+credentials file granting exactly those rights. Undeclared publishes,
+undeclared subscriptions and dynamic consumers are rejected by the broker: an
+app publishes only the events it lists, plus `notification.created` (see Publish),
+which every app may send without declaring it. Changing either list mints new
+credentials, and the app is restarted to pick them up.
 
-### 2. Get connection details
+### Get connection details
 
 Outpost injects three environment variables into every managed app when the
 bus is running:
@@ -1781,13 +1885,13 @@ OUTPOST_APP=<app>
 Keep the credentials path private and do not log its contents. When
 `OUTPOST_BUS_URL` is unset, carry on without the event bus.
 
-### 3. Event envelope and subjects
+### Event envelope and subjects
 
 Subjects follow `outpost.<app>.<object>.<action>` (for example
 `outpost.domestique.workout.moved`), with at most two more words after the
 action; the bus keeps nothing shorter or longer, so such a publish fails.
 `outpost.dlq.*` is reserved for dead letters. An event is at most 1 MiB
-unless the operator raises it (see below).
+unless the operator raises it (see Publish).
 Payloads use CloudEvents 1.0 in JSON structured mode:
 
 | Field | Use |
@@ -1805,7 +1909,7 @@ Payloads use CloudEvents 1.0 in JSON structured mode:
 Schema versions live in the `type` suffix (`.v1`, `.v2`). Breaking changes
 require a new version; publishers emit both versions during migration.
 
-### 4. Publish
+### Publish
 
 ```go
 nc, err := nats.Connect(
@@ -1840,7 +1944,7 @@ the bus, publish a CloudEvent under `outpost.<app>.notification.created` with
 and `data` matching §17's notification JSON (`title`, `body`, `path`, `tag`,
 `urgency`, etc.).
 
-### 5. Subscribe
+### Subscribe
 
 For each subject in `[bus].subscribes`, Outpost provisions a durable pull
 consumer named `<app>-<subject-without-outpost-prefix>` (with `.` replaced by
@@ -1894,17 +1998,17 @@ that subject, not only yours, with an `Outpost-Replayed-From-DLQ` header
 naming the dead letter. Deduplicating on `id` (rule 1 below) is what keeps
 the apps that already handled it from handling it twice.
 
-### 6. Rules for every client
+### Rules for every client
 
 1. **Deduplicate on CloudEvents `id`, per publishing app:** delivery is at-least-once; record processed IDs in your app's own database, keyed by the app the subject names (`outpost.<app>.…`) as well as the `id`. An `id` is whatever its publisher wrote, so an app that has seen another's could otherwise publish it first and have the real event skipped.
 2. **Filter on `outpostuser`:** users are not isolated at the subject level; never act on another user's objects.
 3. **Ack only after the side effect commits:** crash or error before committing must result in redelivery.
 4. **Ignore unknown versions:** never crash on a `.v2` or unrecognized `type`.
-5. **Publish only under your own prefix:** Outpost enforces `outpost.<app>.>` in NATS credentials. To get the bus at all, an app's name must be letters, digits, `-` or `_` (and not `dlq`), since it becomes a subject token.
-6. **Trust the subject, not the envelope, for who published:** Outpost enforces only the `<app>` token of the subject. `source`, `type` and `outpostuser` are what the publisher wrote, and an admin's test events (`outpost bus publish`, the Event bus page) can be published on any app's subject. Act on `outpostuser` only as far as you trust the app the subject names to say who it was for.
+5. **Publish only what you declare:** Outpost's NATS credentials let an app publish exactly the subjects in its `[bus] publishes`, under `outpost.<app>.`, and `outpost.<app>.notification.created`; anything else is refused. A subscriber can read from an app's manifest every event it can emit. To get the bus at all, an app's name must be letters, digits, `-` or `_` (and not `dlq`), since it becomes a subject token.
+6. **Trust the subject, not the envelope, for who published:** Outpost enforces the subject, which names the publishing app and an event it declared. `source`, `type` and `outpostuser` are what the publisher wrote, and an admin's test events (`outpost bus publish`, the Event bus page) can be published on any app's subject. Act on `outpostuser` only as far as you trust the app the subject names to say who it was for.
 7. **Re-read the credentials file on reconnect:** Outpost mints new credentials when the daemon restarts and when your `[bus]` table changes; the old ones stop working. `nats.UserCredentials(path)` already reads the file each time it connects.
 
-### 7. Testing
+### Testing
 
 Go apps can use `github.com/sroberts/outpost/pkg/bustest` to run publish and
 subscribe tests against an in-process JetStream bus with real credentials and
@@ -1918,3 +2022,306 @@ b := bustest.Start(t,
 _, domJS := b.Connect(t, "domestique")
 _, spanJS := b.Connect(t, "span")
 ```
+
+---
+
+## 20. Handling multiple users
+
+An Outpost can have several users, and unless the operator says otherwise
+every one of them can open your app. The gateway settles who is calling (§3)
+and whether they may open you at all. It knows nothing about your data, so
+what each person sees once inside is up to you. An app that ignores this
+section still runs, and shows everyone the same thing.
+
+There is one of you, not one per user: one process, one port, one storage
+directory, serving everybody.
+
+### Decide whose data it is
+
+Choose one, and say which in your README, so an operator knows before
+inviting a second person:
+
+| Model | Means | Suits |
+|---|---|---|
+| **Shared** | everyone who can open you sees and changes the same data | a household recipe box, a shared shopping list |
+| **Per-user** | each person has their own, and nobody sees anyone else's | a training log, a journal, a reading list |
+| **Both** | some of each; say which is which | shared recipes with each person's own favourites |
+
+Shared is a fine answer when it's a decision. It isn't one to arrive at by
+not asking. Even in a shared app, preferences, read marks and drafts are
+usually each person's own, and it helps to record who added or changed a
+thing.
+
+Where people can share particular things, make private the default and
+sharing something a person does.
+
+### Key on the username
+
+`X-Outpost-User`, which is `sub` in the identity token, is the one identifier
+for a person. It is 1 to 32 characters of `a-z`, `0-9`, `.`, `_` and `-`,
+starting with a letter or digit, so it's safe as a database key, and Outpost
+has no way to change it once the user exists.
+
+- **Never key on the email, the display name or a group.** All of them
+  change, the email and name can be empty, and two people can have the same
+  name. Update your copy of them when they differ from what a request says.
+- **Create a user's record when you first see them.** There's no list of
+  users to fetch and no notice when one is added. Whoever arrives with a
+  username you don't know has been let in by the gateway: set up what they
+  need and carry on. Make it safe to happen twice at once, since a browser's
+  first page sends several requests together.
+- **Give nobody special treatment for being first.** The first person to
+  open you may not be the operator.
+
+**When a user is removed, you aren't told.** They stop arriving, and their
+data stays until you delete it. Outpost also lets a removed username be given
+out again, and nothing in the headers or the token tells the new person from
+the old one: they would open your app to the previous owner's data. So give
+the operator a way to delete, and ideally export, everything you hold for one
+username, and document it as a step to take when removing someone. Don't
+delete by yourself because someone has been away for a while.
+
+### Check ownership everywhere
+
+- **On the server, in the query.** Put the owner in the `WHERE` clause, or in
+  one data-access layer that every caller goes through, rather than
+  filtering a page after loading everything. Hiding a button isn't a check.
+- **Take the owner from the identity, never from the request.** A username in
+  a URL, a form or a JSON body, or an argument to an MCP tool, is something
+  the caller typed.
+- **Answer `404` for someone else's object,** just as for one that doesn't
+  exist, so guessing ids tells nobody what's there.
+- **Cover every way in:** the API and MCP as well as the pages, and search,
+  counts, exports, attachments and autocomplete, which are where leaks hide.
+  An access token arrives as its user (§3), so an agent sees what that person
+  would and no more.
+- **Tie sessions and connections to a user.** Record the username an
+  `Mcp-Session-Id` was made for and refuse it from anyone else. A WebSocket
+  or event stream belongs to whoever opened it: send it only their data.
+- **Put the user in cache keys.** A cached page, query or AI answer made from
+  one person's data must not be served to another. Send per-user responses
+  with `Cache-Control: private` or `no-store`, and remember that people share
+  browsers: clear what your page keeps in local storage or a service worker
+  when `user.username` in `/.outpost/frame.json` (§18) changes.
+- **Keep private data out of the logs.** Every admin can read them (§7).
+
+If keeping people's data apart matters, verify `X-Outpost-Identity` rather
+than trusting the plain header: without that, another process on the machine
+can connect to your port as anyone (§3).
+
+### Work with no request behind it
+
+Identity comes with a request, so anything that runs later has to carry it.
+
+- **Background jobs:** store the owner's username with the job when you queue
+  it, not the identity token, which lasts 60 seconds. An import or a sync
+  with an outside service belongs to the user who connected it, and so do the
+  credentials it uses. A secret from Outpost (§3) is the app's, so everyone
+  shares it.
+- **Public paths:** the request is anonymous whoever sent it (§3). If a feed
+  or webhook is one person's, give it an unguessable key of its own, find the
+  owner by the key, and let them replace it.
+- **Mail (§16):** addresses are the app's, and nothing says which user a
+  message is for. Don't work it out from the sender's address, which is easily
+  forged. If mail is per-user, let an alias be assigned to a user in your
+  settings.
+- **Notifications (§17):** always give `to`. Leaving it out sends to everyone
+  who can open you, which is right only for something everyone may see.
+- **Events (§19):** set `outpostuser` to the owner on everything that has one,
+  and when you receive one, act only on that user's data.
+- **Raw TCP (§1):** no user is named, so map your own keys or passwords to
+  usernames.
+
+### Who may do more
+
+Outpost doesn't tell you who its admins are: there is no such header or claim,
+and an Outpost admin can open every app without being on its list. What it
+gives you is `X-Outpost-Groups`, the same as `groups` in the token.
+
+If some people may do more than others, such as changing settings or deleting
+a user's data, take the names from configuration, an environment variable
+listing usernames or a group, and compare. Don't assume a group called
+`admin` means anything: groups are the operator's to name. With nothing
+configured, refuse those actions and say what to set, rather than allowing
+them to everyone. Read groups on each request, since they change, and never
+use one as the owner of data.
+
+### With no gateway
+
+When `OUTPOST_AUTH` is unset there are no users. Trust no identity header (§3)
+and treat everything as belonging to one local owner. Store it under a key no
+username can be, such as `_local`: usernames can't start with an underscore.
+
+An operator can turn the gateway on later, and that data then needs an owner.
+Don't give it to whoever signs in first. Let the operator name the username it
+goes to, in a setting or a command, and until they do, leave it where it is
+and log that it's waiting.
+
+### Check it with two users
+
+The mistakes here can't be seen with one user, so automate this. Run your app
+with `OUTPOST_AUTH=gateway` and send the headers yourself, or a token signed
+by a test key if you verify it:
+
+1. As `alice`, create one of everything you keep per user.
+2. As `bob`, never seen before, open the app. It works, and is empty.
+3. As `bob`, list, search, export, and call every MCP tool. Nothing of
+   Alice's appears, counts included.
+4. As `bob`, read, change and delete Alice's objects by id, on every path.
+   Each answers as an id that doesn't exist does.
+5. As `alice`, confirm nothing changed.
+6. Run the background jobs, and confirm each result went to its owner.
+7. Delete Alice's data as the operator would, and return as `alice`. It's
+   empty, and Bob's is untouched.
+
+---
+
+## 21. Shipping a native app
+
+A service can have a native client: an iPhone, iPad or Mac app that does what
+its web pages do. Outpost doesn't build, install, sign or update it, and
+never runs it. To the gateway it is one more client with an access token, and
+what the gateway does with those is in §3: the app calls your tailnet HTTPS
+address, a working token arrives as its user, a wrong one gets `401`, and no
+credential gets a redirect to the sign-in page. There is no second door to
+build.
+
+So this section is convention, and Outpost enforces none of it: how the app
+should behave as that client, and how the services that have one lay it out
+and build it, so that the next one looks the same. Everything here is
+optional.
+
+### One API, and the server decides
+
+- **Serve the app from the API your other clients use.** A versioned prefix
+  such as `/v1`, with an OpenAPI document if you can. When the app needs
+  something, add it to the API first, in the same pull request, and never
+  to an endpoint only the app knows.
+- **Build no second login.** No app passwords, no device pairing secrets,
+  no API keys of your own for the app. The access token is the credential
+  (in `Outpost-Token`, if your API wants `Authorization` for itself), and
+  `X-Outpost-User` is who is calling. Take nothing about identity from
+  the request body. The app is one more way in for each user, so everything
+  in §20 applies to what it is shown.
+- **Expect the two to be different versions.** An app on a phone is updated
+  on its own schedule, and the operator updates you on theirs. Ignore
+  fields you don't know, in both directions. Keep an endpoint's meaning
+  once an app has shipped against it, and when the app uses something
+  newer, have it fall back when an older server answers `404`.
+- **Follow the Outpost's look if you like.** `/.outpost/theme.json` on
+  your host is public and carries both renditions (§18).
+
+### Signing in
+
+- **Ask for the server's address. Never build one in.** The host is the
+  operator's tailnet name, and Tailscale renames a node whose name is taken
+  (§3). Take it as typed, require `https`, and let it be changed later.
+- **Keep the token in the Keychain.** Not in preferences, a file, or an App
+  Group container. Say in your README where to make it, and suggest one
+  token per device, limited to your app, so a lost phone is one revocation.
+- **Don't follow redirects.** A redirect means the request carried no
+  credential and is on its way to a sign-in page; followed, it hands your
+  JSON decoder a page of HTML. Treat it as signed out.
+- **On `401`, stop and ask for a new token.** Keep what the user has typed
+  and anything waiting to be sent. Don't retry with the same token.
+- **Tell "can't reach" from "refused".** A phone that has left the tailnet
+  can't connect at all, and that is the common case, not an error to
+  alarm anyone with. Only a `401` means the token is at fault.
+- **Let a debug build talk to `http://127.0.0.1`.** That is your service run
+  outside Outpost, with no gateway and no token. Release builds take
+  `https` only.
+
+### Away from the tailnet
+
+The app will be opened with no route to you more often than a web page is.
+
+- **Show the last copy, and say how old it is.** Cache what you read.
+- **Save a write on the device before the screen moves on,** then send it
+  when you can. Give each queued write an id the server can recognise, so
+  sending it twice does nothing the second time.
+- **Use a stream for liveness, and don't depend on it.** Reconnect with
+  backoff, and read again whenever the app comes to the front.
+- **Widgets and extensions read a snapshot the app wrote,** in the App
+  Group. They hold no token and make no requests. Keep a database out of
+  the App Group: iOS kills an app that holds a lock on a shared file while
+  suspended.
+
+### Notifications
+
+Web Push from §17 keeps working for browsers and needs nothing from the app.
+For the app itself there are two ways, and they can coexist:
+
+- **Local notifications** the app schedules for itself. No server, no Apple
+  key, and they fire with no network.
+- **Apple's push service,** sent by your service. Take the APNs key, key id,
+  team id and topic as Outpost secrets (§3), and treat push as off when
+  they're unset. The app registers its device token through your API,
+  saying whether it is a development or production build, and you store it
+  against `X-Outpost-User`. Delete a device Apple says is gone (`410`).
+  Apple can read what you send, so put nothing in a title or body you
+  wouldn't show on a lock screen, as with §17.
+
+### Where it lives
+
+The app lives in the service's repository, in **`apple/`** at the top, so a
+change to the API and the app that uses it is one pull request. `apple/`
+and not `ios/`: most of these apps run on the Mac too.
+
+| Path | What |
+|---|---|
+| `apple/project.yml` | the [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec; the `.xcodeproj` is generated and never committed |
+| `apple/.gitignore` | the generated project, `.build/`, `.swiftpm/`, `DerivedData/`, `xcuserdata/`, and the signing file below |
+| `apple/README.md` | what the app is, its layout, and how to build and sign it |
+| a Swift package, `<Name>Kit` | models, the API client, the offline store and sync. No UIKit or SwiftUI, so `swift test` runs on a Mac with no simulator |
+| the app, widget and test targets | thin: views, and the glue to the system |
+| a `Local.xcconfig`, ignored, with a committed `.example` | the developer's signing team, which stays out of the repository |
+
+Most of the logic belongs in the package. It is the part that can be tested
+in seconds, on any Mac and in CI, and the part a widget or a second app
+target can share.
+
+### Building it
+
+The repository's `Makefile` builds the app from the top, with the same
+target names in every service, so nobody has to learn one app's commands:
+
+| Target | Does |
+|---|---|
+| `apple-project` | generates the Xcode project from `apple/project.yml` |
+| `apple-test` | `swift test` on each package |
+| `apple-build` | builds the iPhone and iPad app for the simulator, ad-hoc signed |
+| `mac-build` | builds the Mac app |
+| `apple-open` | generates the project and opens it in Xcode |
+
+- **Keep them out of `check`.** They need a Mac, Xcode and XcodeGen, and
+  the service's own checks must still run on Linux.
+- **Sign ad hoc where you can** (`CODE_SIGN_IDENTITY=-`), so a build needs
+  no team and the simulator's Keychain still works. Where the entitlements
+  need a real certificate, as the Mac sandbox and App Groups do, build
+  unsigned (`CODE_SIGNING_ALLOWED=NO`): it proves the code compiles.
+- **Give the app its own CI job, on a Mac runner,** running the first four
+  targets. Start it only when `apple/`, the `Makefile` or the workflow
+  change: Mac runners cost several times a Linux one, and the service's
+  checks never need one. Install XcodeGen from a pinned release with a
+  checksum.
+- **Build with the oldest Xcode you say you support.** CI's Xcode is often
+  older than yours, and Swift's type checker gives up on long expressions
+  that a newer one accepts. If your README says Xcode 26, CI should prove
+  it.
+
+### Releases
+
+- **Tag the app `apple-vX.Y.Z`.** Plain `v*` tags are the service's, and
+  are the only ones your release workflow should match.
+- **Don't publish a GitHub release for an app tag.** `outpost update`
+  takes the latest published release (§14), finds no binary for the operator's
+  machine on it, and refuses, for every operator, until your next service
+  release. If you want release notes for the app, mark the release as a
+  prerelease, which `outpost update` passes over. The app itself ships
+  through TestFlight or the App Store, not through GitHub.
+- **Let a pull request that only touches `apple/` skip the service's
+  release checks,** and one that doesn't touch it skip the Mac job.
+- **Ship the server side first.** When an app version needs a new
+  endpoint, release the service, give operators time to update, and then
+  release the app. The reverse leaves people with an app their server
+  can't answer.

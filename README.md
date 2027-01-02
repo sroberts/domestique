@@ -34,7 +34,7 @@ Ride with a Wahoo head unit and a Whoop strap and the same hour shows up twice, 
 
 - **One workout, however many devices recorded it.** Recordings that overlap by at least 80% are matched, and heart-rate correlation decides partial overlaps. Every source record and raw file is kept. ([internal/ingest/merge.go](internal/ingest/merge.go))
 - **Heart rate lined up against every set.** The phone's clock offset is measured on each request, and the heart-rate curve is shifted to where it best fits the logged sets, only when the fit is clear. ([internal/strength/align.go](internal/strength/align.go))
-- **Built to be read by a coach.** 23 MCP tools give Claude your activities, load, recovery, sleep, gear and plans. ([docs/mcp.md](docs/mcp.md))
+- **Built to be read by a coach.** 27 MCP tools give Claude your activities, load, recovery, sleep, gear and plans. ([docs/mcp.md](docs/mcp.md))
 - **A logged set is never lost.** The phone app writes each set to the device and queues it until the server is reachable, so a basement gym with no signal is fine. ([web/src/lib/sync.svelte.ts](web/src/lib/sync.svelte.ts))
 
 ## Features
@@ -49,6 +49,7 @@ Ride with a Wahoo head unit and a Whoop strap and the same hour shows up twice, 
 - **Live strength log:** one tap to start a set, one to finish it, a rest timer between. Circuits, and AMRAP rounds with an optional time cap.
 - **A call for the day:** Whoop recovery, read against your own HRV and resting heart rate, becomes a plain call such as "Train, but hold the weights."
 - **Templates that progress:** last session's weights fill in, and the next increase waits for a session where every set was hit.
+- **Zwift routes:** plan a ride on any Zwift route, for some laps, and see its distance and climbing with the lead-in, and about how long it takes you. Route data is from [zwift-data](https://github.com/andipaetzold/zwift-data) (MIT).
 
 ### Review
 - **One training load:** fitness, fatigue and form across rides (TSS from power) and lifts (from Whoop strain or heart rate).
@@ -134,8 +135,9 @@ Domestique reads its configuration from the environment. Outpost sets the `OUTPO
 |---|---|
 | `OUTPOST_PORT` / `--port` | Loopback port |
 | `OUTPOST_STORAGE_DIR` | All state: SQLite, raw files (`raw/`), OAuth tokens |
-| `DOMESTIQUE_WHOOP_CLIENT_ID`, `DOMESTIQUE_WHOOP_CLIENT_SECRET_FILE` | Whoop developer app (scopes incl. `offline`) |
-| `DOMESTIQUE_WAHOO_CLIENT_ID`, `DOMESTIQUE_WAHOO_CLIENT_SECRET_FILE` | Wahoo Cloud API app |
+| `DOMESTIQUE_OWNER` | The Outpost username of the athlete whose install this is: events and notifications are theirs. Unset, it is the first user to sign in through Outpost, and stays them. See [Who can see what](#who-can-see-what) |
+| `DOMESTIQUE_WHOOP_CLIENT_ID`, `DOMESTIQUE_WHOOP_CLIENT_SECRET` | Whoop developer app (scopes incl. `offline`). Set the secret as an Outpost secret (`outpost secret set`), not in the manifest's `env`; `DOMESTIQUE_WHOOP_CLIENT_SECRET_FILE`, naming a `chmod 600` file, still works |
+| `DOMESTIQUE_WAHOO_CLIENT_ID`, `DOMESTIQUE_WAHOO_CLIENT_SECRET` | Wahoo Cloud API app; the secret as for Whoop, or `DOMESTIQUE_WAHOO_CLIENT_SECRET_FILE` |
 | `DOMESTIQUE_WATCH_DIRS` | `:`-separated folders polled for FIT/GPX/TCX files |
 | `DOMESTIQUE_PUBLIC_URL` | The address to register with Whoop and Wahoo as the OAuth redirect base, e.g. `https://domestique.tail1234.ts.net` (default: the address you browsed from). Without the gateway it is also an allowed host, as below. It plays no part in checking identity |
 | `DOMESTIQUE_ALLOWED_HOSTS` | Without the gateway only: comma-separated extra host names Domestique is reached at (a custom name); requests for any other non-local name are refused (DNS-rebinding guard). Behind the gateway it is ignored |
@@ -154,6 +156,12 @@ More detail:
 - [docs/strength-hr.md](docs/strength-hr.md): posting heart rate for strength sets, and clock alignment
 - [docs/bus.md](docs/bus.md): the event contract for apps that build on Domestique
 
+### Who can see what
+
+The data is one athlete's, and it is shared: everyone the operator lets open Domestique sees and can change all of it, including the Whoop and Wahoo connections. Nothing is kept apart per person. To limit who can open it, set `allow` in the Outpost manifest or in the portal.
+
+Events on the bus and phone notifications go to one person, the owner. That is `DOMESTIQUE_OWNER` when it is set (an Outpost username), and otherwise the first user to sign in through Outpost, who stays the owner whoever opens the app later. Set `DOMESTIQUE_OWNER` and restart to change it.
+
 ## Development
 
 ```sh
@@ -170,8 +178,11 @@ make help     # every target
 **`no port: pass --port or set OUTPOST_PORT`**
 Domestique has no default port. Under Outpost it is set for you; run by hand, pass `--port 8099` or use `make run`.
 
-**`..._CLIENT_SECRET is set in the environment`**
-Client secrets are read only from files. Put the secret in a file, `chmod 600` it, and set `DOMESTIQUE_WHOOP_CLIENT_SECRET_FILE` or `DOMESTIQUE_WAHOO_CLIENT_SECRET_FILE` to its path. Or paste it in Settings → Connections. See [docs/connections.md](docs/connections.md#secrets).
+**`..._CLIENT_ID is set but the client secret isn't`**
+Set the Outpost secret `DOMESTIQUE_WHOOP_CLIENT_SECRET` or `DOMESTIQUE_WAHOO_CLIENT_SECRET` (`outpost secret set`, or Secrets under the app's Manage menu in the portal). Or put the secret in a file, `chmod 600` it, and set `DOMESTIQUE_WHOOP_CLIENT_SECRET_FILE` or `DOMESTIQUE_WAHOO_CLIENT_SECRET_FILE` to its path. Or paste it in Settings → Connections. See [docs/connections.md](docs/connections.md#secrets).
+
+**`DOMESTIQUE_OWNER is not an Outpost username`**
+It takes one username as Outpost shows it: 1 to 32 of `a-z`, `0-9`, `.`, `_` and `-`, starting with a letter or digit.
 
 **`... is readable by other users (mode 0644)`**
 The secret file must be readable only by you. Run `chmod 600` on it.
@@ -192,7 +203,7 @@ Something else? [Open an issue](https://github.com/sroberts/domestique/issues/ne
 
 ## Status and roadmap
 
-Pre-1.0 and used daily by one athlete. One install holds one athlete. Releases ship static binaries for macOS on Apple silicon and Linux on amd64 and arm64. [spec.md](spec.md) is the working product spec.
+Pre-1.0 and used daily by one athlete. One install holds one athlete ([Who can see what](#who-can-see-what)). Releases ship static binaries for macOS on Apple silicon and Linux on amd64 and arm64. [spec.md](spec.md) is the working product spec.
 
 ## Contributing · Security · License
 

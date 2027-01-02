@@ -219,7 +219,7 @@
           </div>
           <p class="note">{spanLine(span)}</p>
           {#if pl.last_4_weeks.planned && pl.last_12_weeks.planned > pl.last_4_weeks.planned}<p class="note">Over 12 weeks: {spanLine(pl.last_12_weeks)}</p>{/if}
-          <p class="note">As planned means as long, near enough, and at the planned intensity, read from power or, without it, heart rate.</p>
+          <p class="note">As planned means as long, near enough, and at the planned intensity, read from power or, without it, heart rate. On a Zwift route, its distance and climbing have to match too.</p>
         </section>
       {/if}
 
