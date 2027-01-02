@@ -34,7 +34,7 @@ Ride with a Wahoo head unit and a Whoop strap and the same hour shows up twice, 
 
 - **One workout, however many devices recorded it.** Recordings that overlap by at least 80% are matched, and heart-rate correlation decides partial overlaps. Every source record and raw file is kept. ([internal/ingest/merge.go](internal/ingest/merge.go))
 - **Heart rate lined up against every set.** The phone's clock offset is measured on each request, and the heart-rate curve is shifted to where it best fits the logged sets, only when the fit is clear. ([internal/strength/align.go](internal/strength/align.go))
-- **Built to be read by a coach.** 23 MCP tools give Claude your activities, load, recovery, sleep, gear and plans. ([docs/mcp.md](docs/mcp.md))
+- **Built to be read by a coach.** 27 MCP tools give Claude your activities, load, recovery, sleep, gear and plans. ([docs/mcp.md](docs/mcp.md))
 - **A logged set is never lost.** The phone app writes each set to the device and queues it until the server is reachable, so a basement gym with no signal is fine. ([web/src/lib/sync.svelte.ts](web/src/lib/sync.svelte.ts))
 
 ## Features
@@ -49,6 +49,7 @@ Ride with a Wahoo head unit and a Whoop strap and the same hour shows up twice, 
 - **Live strength log:** one tap to start a set, one to finish it, a rest timer between. Circuits, and AMRAP rounds with an optional time cap.
 - **A call for the day:** Whoop recovery, read against your own HRV and resting heart rate, becomes a plain call such as "Train, but hold the weights."
 - **Templates that progress:** last session's weights fill in, and the next increase waits for a session where every set was hit.
+- **Zwift routes:** plan a ride on any Zwift route, for some laps, and see its distance and climbing with the lead-in, and about how long it takes you. Route data is from [zwift-data](https://github.com/andipaetzold/zwift-data) (MIT).
 
 ### Review
 - **One training load:** fitness, fatigue and form across rides (TSS from power) and lifts (from Whoop strain or heart rate).

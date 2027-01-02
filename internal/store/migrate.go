@@ -384,6 +384,12 @@ var migrations = []string{
 	);
 	CREATE INDEX steps_date ON steps(date);
 	`,
+	// 13: a planned ride can point at a Zwift route (internal/zwift) and how
+	// many laps of it.
+	`
+	ALTER TABLE ride_plans ADD COLUMN route TEXT NOT NULL DEFAULT '';
+	ALTER TABLE ride_plans ADD COLUMN laps INTEGER NOT NULL DEFAULT 0;
+	`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

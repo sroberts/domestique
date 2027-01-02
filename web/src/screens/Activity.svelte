@@ -1,6 +1,6 @@
 <script lang="ts">
   import { driftLine } from '../lib/durability';
-  import { rideMeta, zoneText } from '../lib/rides';
+  import { rideMeta, routeLine, zoneText } from '../lib/rides';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import BikePicker from '../components/BikePicker.svelte';
   import CheckIn from '../components/CheckIn.svelte';
@@ -160,6 +160,7 @@
 
   let a = $derived(d?.activity);
   let m = $derived(d?.metrics);
+  let toRide = $derived(d?.stray ? undefined : d?.planned?.plan.route_info); // the planned route's figures
   let isRide = $derived(a?.sport === 'ride' || a?.sport === 'virtual_ride');
   let kind = $derived(isRide ? 'ride' : a?.sport === 'strength' ? 'strength' : 'other');
   let hrZoneBounds = $derived(d ? [0.5, 0.6, 0.7, 0.8, 0.9].map((p) => Math.round(p * d!.max_hr)) : undefined);
@@ -249,11 +250,11 @@
 
     <dl class="stats">
       {#if a.distance_m > 0}
-        <div><dt class="label">Distance</dt><dd><span class="num">{km(a.distance_m)}</span><span class="unit">km</span></dd></div>
+        <div><dt class="label">Distance</dt><dd><span class="num">{km(a.distance_m)}</span><span class="unit">{toRide ? `of ${toRide.distance_km.toFixed(1)} km` : 'km'}</span></dd></div>
       {/if}
       <div><dt class="label">Moving</dt><dd><span class="num">{duration(a.moving_s || a.elapsed_s)}</span></dd></div>
-      {#if m.ascent_m > 0 && a.sport !== 'virtual_ride'}
-        <div><dt class="label">Climbing</dt><dd><span class="num">{thousands(m.ascent_m)}</span><span class="unit">m</span></dd></div>
+      {#if m.ascent_m > 0}
+        <div><dt class="label">Climbing</dt><dd><span class="num">{thousands(m.ascent_m)}</span><span class="unit">{toRide ? `of ${thousands(toRide.climb_m)} m` : 'm'}</span></dd></div>
       {/if}
       {#if m.np > 0}
         <div><dt class="label">Norm. power</dt><dd><span class="num">{m.np}</span><span class="unit">W</span></dd></div>
@@ -290,7 +291,7 @@
     {/if}
     {#if m.durability && !d.stray}<p class="note">{driftLine(m.durability)}</p>{/if}
     {#if d.planned && !d.stray}
-      <p class="note planned"><span class="tag">Planned</span> {d.planned.plan.name}: {rideMeta(d.planned.plan, false)}</p>
+      <p class="note planned"><span class="tag">Planned</span> {d.planned.plan.name}: {[rideMeta(d.planned.plan, false), routeLine(d.planned.plan, !(a.distance_m > 0 && m.ascent_m > 0))].filter(Boolean).join(' · ')}</p>
       <p class="note">{[d.planned.line, zoneText(d.planned)].filter(Boolean).join(' ')}</p>
     {/if}
     {#if badLines.length && !d.view}

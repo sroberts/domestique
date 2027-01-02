@@ -36,7 +36,8 @@ Read-only tools carry the `readOnlyHint` annotation. The app's own Ask screen of
 | `plan_strength_session` | no | Plan a template for a date. |
 | `get_checkin` | yes | How the athlete said a workout went (their check-in), the questions that fit it, and session RPE load (srpe = CR-10 effort x minutes). |
 | `save_checkin` | no | Record how a workout went, from the athlete's answers in chat. |
-| `plan_ride` | no | Plan a bike ride for a date (one per day, beside any strength session; planning again replaces it). |
+| `plan_ride` | no | Plan a bike ride for a date (one per day, beside any strength session; planning again replaces it), on a Zwift route for some laps if given one. |
+| `find_zwift_routes` | yes | Find Zwift cycling routes by name, world, distance or climbing, with about how long each takes the athlete, to plan with `plan_ride`. |
 | `get_planned_rides` | yes | List the bike rides planned from a date (default today) to another (default two weeks on, at most 62 days). |
 | `clear_planned_ride` | no | Remove the bike ride planned for a date. |
 | `move_planned_workout` | no | Move the ride or strength session planned for one date to another, keeping it the same plan (a time block for it in a calendar moves too). |

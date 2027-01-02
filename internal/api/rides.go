@@ -145,6 +145,13 @@ func (a *API) putRidePlan(w http.ResponseWriter, r *http.Request) {
 	p.Notes = strings.TrimSpace(p.Notes)
 	p.Kind = strings.ToLower(strings.TrimSpace(p.Kind))
 	p.Intensity = strings.ToLower(strings.TrimSpace(p.Intensity))
+	if msg, err := a.fillRoute(r.Context(), &p); err != nil {
+		a.fail(w, r, err)
+		return
+	} else if msg != "" {
+		writeErr(w, http.StatusBadRequest, msg)
+		return
+	}
 	if msg := checkRidePlan(p); msg != "" {
 		writeErr(w, http.StatusBadRequest, msg)
 		return
@@ -321,6 +328,9 @@ func rideFact(p store.RidePlan) string {
 	}
 	if p.TSS > 0 {
 		parts = append(parts, strconv.Itoa(p.TSS)+" TSS")
+	}
+	if x := p.RouteInfo; x != nil {
+		parts = append(parts, strconv.FormatFloat(x.DistanceKm, 'f', -1, 64)+" km with "+strconv.Itoa(x.ClimbM)+" m of climbing")
 	}
 	return strings.Join(parts, ", ")
 }
