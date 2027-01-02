@@ -32,8 +32,9 @@ enum AppSettings {
     }
 
     /// Turns what was typed into a server root. Adds `https://` when there is
-    /// no scheme. Only https is accepted, except http for localhost and
-    /// 127.0.0.1 (`make run` on the simulator). Nil if there is no host.
+    /// no scheme. Only https is accepted; a debug build also takes http for
+    /// localhost and 127.0.0.1 (`make run` on the simulator, with no gateway
+    /// in front). Nil if there is no host.
     static func normalize(_ text: String) -> URL? {
         var s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return nil }
@@ -45,7 +46,12 @@ enum AppSettings {
         else { return nil }
         switch scheme {
         case "https": break
-        case "http": guard host == "localhost" || host == "127.0.0.1" else { return nil }
+        case "http":
+            #if DEBUG
+            guard host == "localhost" || host == "127.0.0.1" else { return nil }
+            #else
+            return nil
+            #endif
         default: return nil
         }
         c.scheme = scheme

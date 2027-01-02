@@ -269,7 +269,7 @@ final class AppModel {
         switch e {
         case .notConfigured: "Enter the server and a token."
         case .offline: "Couldn't reach Domestique. Check the address, and that this device is on the tailnet."
-        case .auth: "The token wasn't accepted. Make a new one with outpost token create."
+        case .auth: "The token wasn't accepted. Make a new one on your Outpost account page."
         case .http(let status, _, _): "The server answered with an error (HTTP \(status))."
         case .mergedInto, .decoding: "Something answered, but not Domestique. Check the address."
         }

@@ -85,7 +85,10 @@ make mac-build     # the Mac app, ad-hoc signed
 make apple-open      # open the project in Xcode
 ```
 
-Needs Xcode and `brew install xcodegen`.
+Needs Xcode 26 and `brew install xcodegen`. CI builds with its runner's
+default Xcode, in its own workflow (`.github/workflows/apple.yml`), which runs
+only when `apple/`, the `Makefile` or that workflow change. A pull request that
+touches only `apple/` skips the service's checks (`ci.yml`).
 
 ## Signing and a device
 
@@ -103,8 +106,23 @@ share `widget.json` with the widgets, and they show "Open Domestique". The
 ad-hoc signed simulator and Mac builds work the same way.
 
 First launch asks for the server address (like `domestique.example.ts.net`) and
-a personal access token (made in Outpost). The token goes in the Keychain. The
-device must be on the tailnet.
+a personal access token. Make one on your Outpost account page, under Access
+tokens, or have the operator run
+`outpost token create <user> --name <device> --app domestique`. Use one token
+per device, limited to Domestique, so a lost phone is one revocation. The token
+goes in the Keychain. The device must be on the tailnet. Only https addresses
+are accepted; a Debug build also takes `http://127.0.0.1` and
+`http://localhost`, for `make run`.
+
+## Releases
+
+- App versions are tagged `apple-vX.Y.Z`. Plain `v*` tags are the service's.
+- Don't publish a GitHub release for an app tag, or mark it a prerelease if
+  you want notes: `outpost update` installs the repository's latest release
+  that isn't a prerelease, and an app release has no server binary.
+- The app ships through TestFlight.
+- Ship the server side first. When an app version needs a new endpoint,
+  release the service, give operators time to update, then release the app.
 
 ## Headless checks
 

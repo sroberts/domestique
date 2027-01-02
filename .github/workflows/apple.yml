@@ -1,0 +1,48 @@
+name: Apple
+
+# The native apps (apple/). macOS only; `make check` doesn't cover it. Mac
+# runners cost several times a Linux one, so this runs only when the apps, the
+# Makefile that builds them or this workflow change.
+on:
+  push:
+    branches: [main]
+    paths: ['apple/**', 'Makefile', '.github/workflows/apple.yml']
+  pull_request:
+    paths: ['apple/**', 'Makefile', '.github/workflows/apple.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every step is a make target, so the same commands run locally.
+jobs:
+  apple:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The runner's default Xcode, which is the one whose simulator runtime is
+      # installed. An older Xcode on the image has none, so it can't build for
+      # the simulator.
+      - name: Xcode version
+        run: xcodebuild -version
+
+      # Pinned release zip with a checksum, rather than brew's moving target.
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
+          echo "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Test (BandKit, DomestiqueKit)
+        run: make apple-test
+
+      - name: Build (simulator, unsigned)
+        run: make apple-build
+
+      - name: Build (Mac, ad-hoc signed)
+        run: make mac-build

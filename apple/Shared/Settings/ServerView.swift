@@ -70,7 +70,7 @@ struct ServerView: View {
                         .onSubmit { Task { await check() } }
                         .accessibilityLabel("Token")
                         .modifier(SignInField())
-                    Text("Make a token on the server with `outpost token create`. It stays in this device's Keychain and signs every request to Domestique. The device must be on the tailnet.")
+                    Text("Make a token on your Outpost account page, under Access tokens: one per device, limited to Domestique. It stays in this device's Keychain and signs every request. The device must be on the tailnet.")
                         .font(.smallText)
                         .foregroundStyle(.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
