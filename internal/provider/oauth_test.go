@@ -29,8 +29,10 @@ func TestLoadConfigSecrets(t *testing.T) {
 	}{
 		{name: "not configured", env: map[string]string{}},
 		{name: "secret from file", env: map[string]string{pre + "_CLIENT_ID": "id", pre + "_CLIENT_SECRET_FILE": writeSecret(t, "s3cret\n", 0o600)}, secret: "s3cret"},
-		{name: "plain env secret refused", env: map[string]string{pre + "_CLIENT_ID": "id", pre + "_CLIENT_SECRET": "s3cret"}, wantErr: "_CLIENT_SECRET_FILE"},
-		{name: "plain env secret refused even unconfigured", env: map[string]string{pre + "_CLIENT_SECRET": "s3cret"}, wantErr: "_CLIENT_SECRET_FILE"},
+		{name: "secret from the environment", env: map[string]string{pre + "_CLIENT_ID": "id", pre + "_CLIENT_SECRET": " s3cret\n"}, secret: "s3cret"},
+		{name: "environment secret unconfigured", env: map[string]string{pre + "_CLIENT_SECRET": "s3cret"}},
+		{name: "environment wins over file", env: map[string]string{pre + "_CLIENT_ID": "id", pre + "_CLIENT_SECRET": "s3cret", pre + "_CLIENT_SECRET_FILE": writeSecret(t, "older\n", 0o600)}, secret: "s3cret"},
+		{name: "environment wins over an unreadable file", env: map[string]string{pre + "_CLIENT_ID": "id", pre + "_CLIENT_SECRET": "s3cret", pre + "_CLIENT_SECRET_FILE": "/nonexistent/secret"}, secret: "s3cret"},
 		{name: "id without secret file", env: map[string]string{pre + "_CLIENT_ID": "id"}, wantErr: "isn't"},
 		{name: "world-readable file", env: map[string]string{pre + "_CLIENT_ID": "id", pre + "_CLIENT_SECRET_FILE": writeSecret(t, "s3cret", 0o644)}, wantErr: "chmod 600"},
 		{name: "empty file", env: map[string]string{pre + "_CLIENT_ID": "id", pre + "_CLIENT_SECRET_FILE": writeSecret(t, " \n", 0o600)}, wantErr: "empty"},

@@ -60,6 +60,22 @@ type Event struct {
 	// App is the app whose subject the event came on: the only part of an
 	// incoming event Outpost vouches for (rule 6). Not part of the JSON.
 	App string `json:"-"`
+
+	// refused is where Refuse leaves its reason; set only on an event the
+	// bus delivered.
+	refused *string
+}
+
+// Refuse marks an event of a type the handler does handle as one it can
+// never act on (a payload it can't read): once the handler returns nil the
+// bus sends it to the dead letters with reason, rather than acknowledge it
+// as handled or redeliver it to fail again. The operator reads reason, so
+// it says what is wrong and carries nothing from the payload. On an event
+// that didn't come from the bus it does nothing.
+func (e Event) Refuse(reason string) {
+	if e.refused != nil {
+		*e.refused = reason
+	}
 }
 
 // Bus is a connection to the event bus.
@@ -234,7 +250,8 @@ func (b *Bus) prune(ctx context.Context) {
 
 // Handler acts on one event. It must act only on Event.OutpostUser's data
 // (rule 2), ignore types and versions it doesn't know (rule 4) by returning
-// nil, and return an error only for a failure worth redelivering. An event
+// nil, call Event.Refuse for one it handles but can never read, and return
+// an error only for a failure worth redelivering. An event
 // can arrive again if Domestique stops between the handler's writes and the
 // acknowledgement, so a handler must tolerate repeats.
 type Handler func(ctx context.Context, e Event) error
@@ -285,22 +302,37 @@ func (b *Bus) Subscribe(ctx context.Context, subject string, h Handler) (done <-
 	return ch
 }
 
+// term refuses an event that can never succeed (§19): it goes to the dead
+// letters at once with why, which the operator reads, instead of failing
+// five more deliveries first.
+func (b *Bus) term(m jetstream.Msg, why string) {
+	if err := m.TermWithReason(why); err != nil && !errors.Is(err, nats.ErrConnectionClosed) {
+		b.Log.Warn("bus term", "err", err.Error()) // redelivered, and refused again
+	}
+}
+
 func (b *Bus) handle(ctx context.Context, m jetstream.Msg, h Handler) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	var e Event
 	if err := json.Unmarshal(m.Data(), &e); err != nil {
-		b.Log.Warn("bus event unreadable", "subject", m.Subject(), "err", err.Error())
-		_ = m.Nak() // after five deliveries Outpost moves it to the dead-letter stream
+		// The decoder's error can quote the payload, so only its kind is kept.
+		b.Log.Warn("bus event refused", "subject", m.Subject(), "why", "not a CloudEvents JSON envelope")
+		b.term(m, "not a CloudEvents JSON envelope")
 		return
 	}
 	if tok := strings.SplitN(m.Subject(), ".", 3); len(tok) == 3 && tok[0] == "outpost" {
 		e.App = tok[1]
 	}
-	if e.App == "" || e.ID == "" || e.OutpostUser == "" {
-		// Nothing to deduplicate on or no one it's for: no handler could
-		// act on it safely, and redelivering won't change that.
-		b.Log.Warn("bus event ignored", "subject", m.Subject(), "why", "no app, id or outpostuser")
+	if e.ID == "" {
+		// Nothing to deduplicate on, and redelivering won't change that.
+		b.Log.Warn("bus event refused", "subject", m.Subject(), "why", "no CloudEvents id")
+		b.term(m, "no CloudEvents id: it cannot be deduplicated")
+		return
+	}
+	if e.App == "" || e.OutpostUser == "" {
+		// No one it's for: not ours to act on, and not a fault to report.
+		b.Log.Warn("bus event ignored", "subject", m.Subject(), "why", "no app or outpostuser")
 		_ = m.Ack() // a failed ack means a redelivery, which lands here again
 		return
 	}
@@ -314,9 +346,15 @@ func (b *Bus) handle(ctx context.Context, m jetstream.Msg, h Handler) {
 		_ = m.Ack() // handled before; a failed ack means another harmless redelivery
 		return
 	}
+	e.refused = new(string)
 	if err := h(ctx, e); err != nil {
 		b.Log.Warn("bus handler", "subject", m.Subject(), "id", e.ID, "err", err.Error())
 		_ = m.NakWithDelay(5 * time.Second) // redelivered, up to five times
+		return
+	}
+	if why := *e.refused; why != "" {
+		b.Log.Warn("bus event refused", "subject", m.Subject(), "id", e.ID, "why", why)
+		b.term(m, why)
 		return
 	}
 	if err := b.Store.MarkSeen(ctx, e.App, e.ID); err != nil {

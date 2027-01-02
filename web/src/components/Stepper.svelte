@@ -1,6 +1,7 @@
 <script lang="ts">
   import Minus from '@lucide/svelte/icons/minus';
   import Plus from '@lucide/svelte/icons/plus';
+  import { tick } from 'svelte';
 
   interface Props {
     label: string;
@@ -11,16 +12,26 @@
     canIncrease?: boolean;
   }
   let { label, value, unit = '', onstep, canDecrease = true, canIncrease = true }: Props = $props();
+
+  // At the last step the button pressed is disabled and would drop keyboard
+  // focus, so the other one takes it.
+  async function press(e: MouseEvent, dir: -1 | 1) {
+    const b = e.currentTarget as HTMLButtonElement;
+    const focused = document.activeElement === b;
+    onstep(dir);
+    await tick();
+    if (focused && b.disabled) b.parentElement?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }
 </script>
 
 <div class="wrap" role="group" aria-label={label}>
   <span class="label head" aria-hidden="true">{unit || label}</span>
   <div class="stepper">
-  <button class="step" aria-label={`Fewer ${label.toLowerCase()}`} disabled={!canDecrease} onclick={() => onstep(-1)}>
+  <button type="button" class="step" aria-label={`Fewer ${label.toLowerCase()}`} disabled={!canDecrease} onclick={(e) => press(e, -1)}>
     <Minus size={24} strokeWidth={2.25} aria-hidden="true" data-icon-fixed />
   </button>
   <output class="value" aria-live="polite"><span class="num">{value}</span><span class="visually-hidden"> {unit || label}</span></output>
-  <button class="step" aria-label={`More ${label.toLowerCase()}`} disabled={!canIncrease} onclick={() => onstep(1)}>
+  <button type="button" class="step" aria-label={`More ${label.toLowerCase()}`} disabled={!canIncrease} onclick={(e) => press(e, 1)}>
     <Plus size={24} strokeWidth={2.25} aria-hidden="true" data-icon-fixed />
   </button>
   </div>

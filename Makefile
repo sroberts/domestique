@@ -15,7 +15,7 @@ GOLANGCI ?= $(shell command -v golangci-lint 2>/dev/null || echo "go run github.
 # coverage grows, never lower it to make a change pass.
 COVER_MIN := 61
 
-.PHONY: help all web web-check build test ios-test ios-project ios-build mac-build ios-run ios-open test-race cover vet lint fmt fmt-check tidy conformance check eval run dev release clean
+.PHONY: help all web web-check build test ios-test ios-project ios-build mac-build ios-run ios-open test-race cover vet lint fmt fmt-check tidy conformance check zwift-routes eval run dev release clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -87,6 +87,16 @@ conformance: ## Run the built binary against the Outpost service checklist
 	bash scripts/conformance.sh
 
 check: fmt-check tidy lint cover test-race web-check conformance ## Everything CI runs
+
+# Zwift adds routes a few times a year. To pick them up, raise this version of
+# the zwift-data package (MIT) and run the target. The package's code runs with
+# nothing but read access.
+ZWIFT_DATA := 2.3.0
+zwift-routes: ## Refresh internal/zwift/routes.json from zwift-data
+	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+	(cd "$$tmp" && npm pack --silent zwift-data@$(ZWIFT_DATA) >/dev/null && tar xzf zwift-data-*.tgz) && \
+	node --permission --allow-fs-read="*" scripts/zwift-routes.mjs "$$tmp/package" > "$$tmp/routes.json" && \
+	cp "$$tmp/routes.json" internal/zwift/routes.json && cp "$$tmp/package/LICENSE" internal/zwift/LICENSE.zwift-data
 
 # Score the models on Domestique's questions (internal/coach/eval). With
 # SYSTEM1 or LLM set, against Ollama on this machine; otherwise through

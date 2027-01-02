@@ -28,9 +28,16 @@ type Nudger struct {
 	Push  Sender
 	Loc   *time.Location
 	Log   *slog.Logger
+	// Owner is the Outpost user every nudge is sent to: they carry recovery
+	// and sleep, and a message naming no one goes to everyone who can open
+	// the app (service spec §20). "" means no owner is known yet, and
+	// nothing is sent. Run needs it; Tick alone, with none, names no one.
+	Owner func(context.Context) (string, error)
 
-	mu    sync.Mutex
-	asked map[string]time.Time // when a slow check was last made, by kind
+	mu      sync.Mutex
+	asked   map[string]time.Time // when a slow check was last made, by kind
+	to      string               // the owner this tick's nudges go to
+	waiting bool                 // the wait for an owner has been logged
 }
 
 // Windows and pacing. A nudge outside its window is stale and isn't sent.
@@ -48,6 +55,10 @@ const (
 // Run checks every minute until ctx ends, starting a minute in so startup
 // has finished.
 func (n *Nudger) Run(ctx context.Context) {
+	if n.Owner == nil {
+		n.Log.Error("nudges off: nothing says who they are for")
+		return
+	}
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
@@ -63,7 +74,7 @@ func (n *Nudger) Run(ctx context.Context) {
 // Tick sends whatever is due at now.
 func (n *Nudger) Tick(ctx context.Context, now time.Time) {
 	s := Load(ctx, n.Store)
-	if !s.Any() {
+	if !s.Any() || !n.addressed(ctx) {
 		return
 	}
 	now = now.In(n.loc())
@@ -79,6 +90,31 @@ func (n *Nudger) Tick(ctx context.Context, now time.Time) {
 	if s.CheckIn {
 		n.checkIn(ctx, now)
 	}
+}
+
+// addressed notes who this tick's nudges are for, and is false when that
+// should be known and isn't: said once, then asked again each minute, so
+// the nudges start when someone signs in.
+func (n *Nudger) addressed(ctx context.Context) bool {
+	if n.Owner == nil {
+		return true
+	}
+	to, err := n.Owner(ctx)
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.to = to
+	switch {
+	case err != nil:
+		n.Log.Warn("nudge: owner", "err", err.Error())
+		return false
+	case to != "":
+		n.waiting = false
+		return true
+	case !n.waiting:
+		n.waiting = true
+		n.Log.Info("nudges held: no owner yet to send them to. Sign in through Outpost, or set DOMESTIQUE_OWNER")
+	}
+	return false
 }
 
 func (n *Nudger) loc() *time.Location {
@@ -218,6 +254,11 @@ func (n *Nudger) mark(ctx context.Context, key string) {
 // next minute; one Outpost refuses outright is marked, so it isn't retried
 // every minute.
 func (n *Nudger) send(ctx context.Context, key string, m push.Message) {
+	n.mu.Lock()
+	if n.to != "" {
+		m.To = []string{n.to}
+	}
+	n.mu.Unlock()
 	devices, err := n.Push.Send(ctx, m)
 	if err != nil {
 		n.Log.Warn("nudge: send", "kind", m.Tag, "err", err.Error())

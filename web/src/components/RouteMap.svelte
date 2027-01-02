@@ -156,7 +156,8 @@
   });
 
   $effect(() => {
-    if (!map || !ready) return;
+    // ready first: map isn't reactive, so stopping at it would never run this again.
+    if (!ready || !map) return;
     const src = map.getSource('cursor') as GeoJSONSource | undefined;
     src?.setData(
       cursor
