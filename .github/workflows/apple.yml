@@ -24,18 +24,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The oldest Xcode 26 on the runner: apple/README.md says Xcode 26, and an
-      # older Swift type checker rejects expressions a newer one accepts.
-      - name: Select Xcode 26
-        run: |
-          xcode="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | head -1)"
-          if [ -z "$xcode" ]; then
-            echo "::error::No Xcode 26 on this runner. Installed:"
-            ls -d /Applications/Xcode*.app
-            exit 1
-          fi
-          sudo xcode-select -s "$xcode"
-          xcodebuild -version
+      # The runner's default Xcode, which is the one whose simulator runtime is
+      # installed. An older Xcode on the image has none, so it can't build for
+      # the simulator.
+      - name: Xcode version
+        run: xcodebuild -version
 
       # Pinned release zip with a checksum, rather than brew's moving target.
       - name: Install XcodeGen

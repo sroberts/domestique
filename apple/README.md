@@ -85,8 +85,8 @@ make mac-build     # the Mac app, ad-hoc signed
 make apple-open      # open the project in Xcode
 ```
 
-Needs Xcode 26 and `brew install xcodegen`. CI builds with the oldest Xcode 26
-on its runner, in its own workflow (`.github/workflows/apple.yml`), which runs
+Needs Xcode 26 and `brew install xcodegen`. CI builds with its runner's
+default Xcode, in its own workflow (`.github/workflows/apple.yml`), which runs
 only when `apple/`, the `Makefile` or that workflow change. A pull request that
 touches only `apple/` skips the service's checks (`ci.yml`).
 
