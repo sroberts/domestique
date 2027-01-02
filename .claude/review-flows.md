@@ -80,4 +80,5 @@ sessions. Each step lists its expected outcome.
 4. Type a Length, then change laps. → Length stays as typed, and "Use N min" offers the estimate.
 5. Tap Outdoor, then Indoor. → The route goes and comes back with its laps. "Remove route" puts back the name and 60 min.
 6. Plan it for a later day. → "Rides coming up" shows the route's line in full under the name, with no horizontal scroll at 320.
-7. Open a ride planned on a route and ridden that day. → Ride Detail's "Planned" note carries the laps, distance and climbing.
+7. Plan a route for today, before riding. → Today shows distance, climbing and time as large figures.
+8. Open a ride planned on a route and ridden that day. → Distance and Climbing read "34.0 of 29.5 km" and "250 of 266 m"; the line under "Planned" gives both. A ride with far less climbing than the route, or short of its distance, isn't "Ridden as planned".

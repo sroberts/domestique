@@ -114,6 +114,14 @@
     if (form && r && form.minutes === filled) form.minutes = filled = String(routeMinutes(r, Number(form.laps) || 1));
   }
 
+  let lengthInput = $state<HTMLInputElement>();
+
+  /** Takes the route's estimate. Its button goes, so focus moves to the length it set. */
+  function useEstimate() {
+    if (form) form.minutes = filled = String(estimate);
+    lengthInput?.focus();
+  }
+
   function stepLaps(d: number) {
     if (!form) return;
     form.laps = String(Math.min(20, Math.max(1, laps + d)));
@@ -203,7 +211,10 @@
       </fieldset>
       {#if form.kind === 'indoor' && (routes.length || form.route)}
         <div class="f" role="group" aria-labelledby="ride-route-h" bind:this={routeField}>
-          <span class="label" id="ride-route-h">Zwift route <span class="opt">optional</span></span>
+          <div class="route-head" class:picking>
+            <span class="label" id="ride-route-h">Zwift route <span class="opt">optional</span></span>
+            {#if picking}<button class="btn btn-quiet" type="button" onclick={() => showPicker(false)}>Close the list</button>{/if}
+          </div>
           {#if form.route && !picking}
             <div class="route">
               <p class="route-name">{info ? routeTitle(info) : form.route}</p>
@@ -219,7 +230,6 @@
             </div>
           {:else if picking}
             <RoutePicker {routes} {recent} minutes={wanted} current={form.route} onpick={pick} />
-            <button class="btn btn-quiet" type="button" onclick={() => showPicker(false)}>{info ? `Keep ${info.name}` : 'Close the list'}</button>
           {:else}
             <button class="btn" type="button" data-route-focus onclick={() => showPicker(true)}>Choose a route</button>
           {/if}
@@ -235,7 +245,7 @@
       <div class="two">
         <label class="f">
           <span class="label">Length</span>
-          <span class="field"><input class="mono" inputmode="numeric" bind:value={form.minutes} required /><span class="unit">min</span></span>
+          <span class="field"><input class="mono" inputmode="numeric" bind:this={lengthInput} bind:value={form.minutes} required /><span class="unit">min</span></span>
         </label>
         <label class="f">
           <span class="label">Target <span class="opt">optional</span></span>
@@ -246,7 +256,7 @@
         <div class="estimate">
           <p class="help">{ownPace ? 'This route takes you about' : 'This route takes about'} {minutesText(estimate)}{ownPace ? ', going by your recent indoor rides' : ''}.</p>
           {#if form.minutes !== String(estimate)}
-            <button class="btn" type="button" onclick={() => form && (form.minutes = filled = String(estimate))}>Use {estimate} min</button>
+            <button class="btn" type="button" onclick={useEstimate}>Use {estimate} min</button>
           {/if}
         </div>
       {/if}
@@ -373,6 +383,16 @@
   }
   [role='group'] {
     scroll-margin-top: var(--space-4);
+  }
+  /* The way out of the list stays at the top, clear of a phone's keyboard. */
+  .route-head.picking {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--layer);
   }
   .route {
     display: grid;

@@ -128,6 +128,7 @@ var tools = []tool{
 			"planned, on the day's longest ride when a ride was planned that day, sets the plan against it: minutes, " +
 			"TSS and intensity factor ridden, ridden_as (the plan intensity it came out at, by power or heart rate; " +
 			"threshold and vo2 count as one), time in the planned intensity's zone, as_planned, and a one-line verdict. " +
+			"On a planned Zwift route it also has distance_km and climb_m ridden, and off_route when they don't match the route, which is then not as planned. " +
 			"Streams are omitted unless include_stream is true (then ~120 points).",
 		InputSchema: obj(map[string]any{
 			"id":             str("Activity ID from get_recent_activities"),

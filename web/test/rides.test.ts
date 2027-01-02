@@ -37,9 +37,10 @@ test('the form says what is wrong', () => {
 });
 
 test('a span of planned rides reads in words', () => {
-  const s = { planned: 7, ridden: 6, as_planned: 4, harder: 1, easier: 0, short: 1, unknown: 0 };
+  const s = { planned: 7, ridden: 6, as_planned: 4, harder: 1, easier: 0, short: 1, off_route: 0, unknown: 0 };
   assert.equal(spanLine(s), '4 of 7 planned rides ridden as planned; 1 harder, 1 cut short, 1 missed.');
   assert.equal(spanLine({ ...s, planned: 1, ridden: 1, as_planned: 1, harder: 0, short: 0 }), '1 of 1 planned ride ridden as planned.');
+  assert.equal(spanLine({ ...s, as_planned: 3, off_route: 1 }), '3 of 7 planned rides ridden as planned; 1 harder, 1 cut short, 1 off the planned route, 1 missed.');
   assert.equal(spanLine({ ...s, planned: 0 }), '');
 });
 
@@ -67,6 +68,7 @@ test('the route line leaves out what the plan already says', () => {
   assert.equal(routeLine({ name: 'Jungle Circuit in Watopia', laps: 3, route_info }), '3 laps · 29.5\u00a0km · 266\u00a0m\u00a0up');
   assert.equal(routeLine({ name: 'Tempo', laps: 1, route_info }), 'Jungle Circuit · 29.5\u00a0km · 266\u00a0m\u00a0up');
   assert.equal(routeLine({ name: 'Tempo' }), '');
+  assert.equal(routeLine({ name: 'Tempo', laps: 3, route_info }, false), 'Jungle Circuit · 3 laps');
 });
 
 test('routes are found by name or world, and ordered', () => {

@@ -17,7 +17,7 @@
   import { checkInPath, fetchRidePlans } from '../lib/data';
   import { askText } from '../lib/checkin';
   import { activeSession, cacheToday, cachedToday, sessionSets } from '../lib/db';
-  import { day, duration, recoveryBand, thousands, time, weight } from '../lib/format';
+  import { day, duration, km, recoveryBand, thousands, time, weight } from '../lib/format';
   import { addDays, dateMs, minutesText, rideMeta, routeLine } from '../lib/rides';
   import { formCaption, formRange, goalWhen, phaseTag, signed } from '../lib/goal';
   import { link, router } from '../lib/router.svelte';
@@ -88,6 +88,8 @@
   let band = $derived(today?.recovery ? recoveryBand(today.recovery.score) : null);
   let plan = $derived(today?.plan ?? null);
   let ride = $derived(today?.ride ?? null);
+  // A route still to ride: its distance and climbing are what to pace by. Once ridden, the check gives them.
+  let figures = $derived(ride && !ride.done ? ride.route_info : undefined);
   let ld = $derived(today?.load ?? null);
   // Today's planned session, already finished: done, or ended early with
   // something lifted. One where nothing counted is left to discard.
@@ -322,12 +324,18 @@
           <h2 id="ride-h" class="plan-name">{ride.name}</h2>
           <button class="more" onclick={() => rideSheet?.open(ride)} aria-label="Change today's ride">Change</button>
         </div>
-        <p class="mono plan-meta"><span class="sport-tag">Ride</span>{' '}{rideMeta(ride)}</p>
-        {#if ride.route_info}<p class="mono plan-meta">{routeLine(ride)}</p>{/if}
+        <p class="mono plan-meta"><span class="sport-tag">Ride</span>{' '}{[rideMeta(ride, true, !figures), routeLine(ride, !figures)].filter(Boolean).join(' · ')}</p>
+        {#if figures}
+          <dl class="vitals route-figures">
+            <div><dt class="label">Distance</dt><dd><span class="num">{figures.distance_km.toFixed(1)}</span> <span class="unit">km</span></dd></div>
+            <div><dt class="label">Climbing</dt><dd><span class="num">{thousands(figures.climb_m)}</span> <span class="unit">m</span></dd></div>
+            <div><dt class="label">Time</dt><dd><span class="num">{ride.duration_min}</span> <span class="unit">min</span></dd></div>
+          </dl>
+        {/if}
         {#if ride.done}
           <a class="ride-done" href={`/activity/${ride.done.id}`} use:link>
             <span class="tick" aria-hidden="true">✓</span>
-            <span>Done: {ride.done.name || 'Ride'} · {duration(ride.done.moving_s || ride.done.elapsed_s)}{#if ride.done.tss > 0} · {Math.round(ride.done.tss)} TSS{/if}</span>
+            <span>Done: {[ride.done.name || 'Ride', ride.done.distance_m > 0 && `${km(ride.done.distance_m)} km`, duration(ride.done.moving_s || ride.done.elapsed_s), ride.done.tss > 0 && `${Math.round(ride.done.tss)} TSS`].filter(Boolean).join(' · ')}</span>
             <ChevronRight size={16} aria-hidden="true" />
           </a>
           {#if ride.check}<p class="small ride-check">{ride.check.line}</p>{/if}
@@ -663,6 +671,9 @@
   }
   .vitals .num {
     font-size: var(--size-heading);
+  }
+  .route-figures {
+    margin: var(--space-3) 0;
   }
   /* Wide: the body's numbers spread over the plan's column, not bunched in
      a corner under a slab that spans the page. */
@@ -1032,6 +1043,12 @@
     text-align: left;
     cursor: pointer;
   }
+  /* The smallest phones: the date gives the name room for a whole word. */
+  @media (max-width: 22.5rem) {
+    .ride-row {
+      grid-template-columns: 5.25rem minmax(0, 1fr) auto;
+    }
+  }
   .rd,
   .rm {
     font-size: var(--size-small);
@@ -1046,6 +1063,8 @@
   /* A route's name tells it from its reverse, so it isn't cut short. */
   .rn.whole {
     white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
   }
   /* The route gets the rest of the row under the name, and wraps. */
   .rr {

@@ -734,6 +734,10 @@ export interface PlanCheck {
   /** The planned intensity's zone (1-5) and seconds in it; Ride Detail only. */
   zone?: number;
   zone_seconds?: number;
+  /** Ridden, on a planned Zwift route, when recorded; off_route when they don't match it. */
+  distance_km?: number;
+  climb_m?: number;
+  off_route?: boolean;
   /** Absent when how hard it was ridden can't be told. */
   as_planned?: boolean;
   line: string;
@@ -747,6 +751,7 @@ export interface PlanSpan {
   harder: number;
   easier: number;
   short: number;
+  off_route: number;
   unknown: number;
 }
 

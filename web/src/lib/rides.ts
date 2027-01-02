@@ -22,9 +22,9 @@ export function minutesText(min: number): string {
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
-/** "Indoor · 90 min · Threshold · 95 TSS". */
-export function rideMeta(p: Pick<RidePlan, 'kind' | 'duration_min' | 'intensity' | 'tss'>, withKind = true): string {
-  const parts = [minutesText(p.duration_min)];
+/** "Indoor · 90 min · Threshold · 95 TSS"; the kind or the time left out when it's shown elsewhere. */
+export function rideMeta(p: Pick<RidePlan, 'kind' | 'duration_min' | 'intensity' | 'tss'>, withKind = true, withTime = true): string {
+  const parts = withTime ? [minutesText(p.duration_min)] : [];
   if (withKind) parts.unshift(p.kind === 'indoor' ? 'Indoor' : 'Outdoor');
   if (p.intensity) parts.push(intensityLabel(p.intensity));
   if (p.tss > 0) parts.push(`${p.tss} TSS`);
@@ -36,11 +36,11 @@ export function routeText(r: Pick<RouteInfo, 'distance_km' | 'climb_m'>): string
   return `${r.distance_km.toFixed(1)}\u00a0km · ${r.climb_m.toLocaleString('en-GB')}\u00a0m\u00a0up`;
 }
 
-/** The plan's Zwift route: "Jungle Circuit · 3 laps · 29.5 km · 266 m up", without the route when the plan is named for it. */
-export function routeLine(p: Pick<RidePlan, 'name' | 'laps' | 'route_info'>): string {
+/** The plan's Zwift route: "Jungle Circuit · 3 laps · 29.5 km · 266 m up", without the route when the plan is named for it, or the figures when they're shown elsewhere. */
+export function routeLine(p: Pick<RidePlan, 'name' | 'laps' | 'route_info'>, withFigures = true): string {
   const r = p.route_info;
   if (!r) return '';
-  const parts = [routeText(r)];
+  const parts = withFigures ? [routeText(r)] : [];
   if ((p.laps ?? 1) > 1) parts.unshift(`${p.laps} laps`);
   if (!p.name.toLowerCase().includes(r.name.toLowerCase())) parts.unshift(r.name);
   return parts.join(' · ');
@@ -181,6 +181,7 @@ export function spanLine(s: PlanSpan): string {
   if (s.harder) rest.push(`${s.harder} harder`);
   if (s.easier) rest.push(`${s.easier} easier`);
   if (s.short) rest.push(`${s.short} cut short`);
+  if (s.off_route) rest.push(`${s.off_route} off the planned route`);
   if (s.planned - s.ridden) rest.push(`${s.planned - s.ridden} missed`);
   if (s.unknown) rest.push(`${s.unknown} with no power or heart rate`);
   return rest.length ? `${head}; ${rest.join(', ')}.` : `${head}.`;

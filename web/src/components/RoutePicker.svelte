@@ -158,6 +158,7 @@
   }
   .name {
     font-weight: 600;
+    overflow-wrap: anywhere; /* "WhatYumeziWe'reLost?" on a small phone */
   }
   .world,
   .time,
