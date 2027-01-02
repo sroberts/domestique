@@ -50,6 +50,14 @@ public enum UploadFailure: Error, Sendable, Equatable {
     /// The upload was accepted but the batch couldn't be moved to sent/. It
     /// goes again next run, which is harmless.
     case store(String)
+
+    /// Outpost refused the token: a 401, or a redirect on its way to the
+    /// sign-in page (the app's transport doesn't follow them). Sending again
+    /// with the same token gets the same answer.
+    public var isAuth: Bool {
+        if case let .status(code) = self { return code == 401 || (300..<400).contains(code) }
+        return false
+    }
 }
 
 /// What one run did.
@@ -83,6 +91,9 @@ public actor Uploader {
     let now: @Sendable () -> Date
     private var running: Task<UploadReport, Never>?
     private var queued: Task<UploadReport, Never>?
+    /// The server and token Outpost last refused, and how. Nothing is sent
+    /// while they stay the same; what's pending waits on the phone.
+    private var refused: (config: UploadConfig, failure: UploadFailure)?
 
     public init(store: FrameStore, config: @escaping @Sendable () -> UploadConfig?,
                 transport: any Transport = URLSessionTransport(), now: @escaping @Sendable () -> Date = { Date() }) {
@@ -133,6 +144,11 @@ public actor Uploader {
             report.failure = .notConfigured
             return
         }
+        if let refused, refused.config == cfg {
+            report.failure = refused.failure
+            return
+        }
+        refused = nil
         for req in UploadPlan.make(batches) {
             var r = URLRequest(url: cfg.endpoint)
             r.httpMethod = "POST"
@@ -145,7 +161,9 @@ public actor Uploader {
                 return
             }
             guard resp.statusCode == 200 else {
-                report.failure = .status(resp.statusCode)
+                let failure = UploadFailure.status(resp.statusCode)
+                if failure.isAuth { refused = (cfg, failure) }
+                report.failure = failure
                 return
             }
             guard let res = try? JSONDecoder().decode(UploadResult.self, from: data) else {

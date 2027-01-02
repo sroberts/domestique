@@ -207,7 +207,8 @@ saved still upload after a band is forgotten.
 
 TestFlight, internal testing, on the paid developer account. One build per
 change worth wearing; no App Store release. Until then, run it on a phone from
-Xcode (`make apple-open`).
+Xcode (`make apple-open`). App versions are tagged `apple-vX.Y.Z` and get no
+GitHub release (apple/README.md, Releases).
 
 ## Build order
 

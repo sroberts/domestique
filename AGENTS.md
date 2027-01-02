@@ -10,7 +10,7 @@ make build     # web, then go build into bin/domestique
 make run       # build and serve on :8099 with demo data (STORAGE defaults to ./.data)
 make test      # go test ./...
 make lint      # go vet + golangci-lint (pinned version)
-make check     # the Go and web checks CI runs (CI's macOS `apple` job is separate)
+make check     # the Go and web checks CI runs (the macOS `apple` job is its own workflow, apple.yml)
 make apple-test  # BandKit and DomestiqueKit tests (Swift; needs Xcode)
 make apple-project  # generate apple/Domestique.xcodeproj from apple/project.yml (needs xcodegen)
 make apple-build # build the iPhone/iPad app and widgets for the simulator, ad-hoc signed

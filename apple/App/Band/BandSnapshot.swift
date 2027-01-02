@@ -62,7 +62,7 @@ extension UploadFailure {
     var message: String {
         switch self {
         case .notConfigured: "Add a server and token in Settings."
-        case .status(let code) where code == 401 || (300..<400).contains(code): "Token not accepted."
+        case .status where isAuth: "Token not accepted. Save a new one in Settings."
         case .status(let code): "Server answered \(code)."
         case .network: "Couldn't reach Domestique. Check that the phone is on the tailnet."
         case .badBody: "Token not accepted."
